@@ -8,7 +8,7 @@ The backend is the authoritative application layer for FaceAttend, a kiosk-only 
 - Spring Boot 4.2.0
 - Maven 3.9+
 - Spring MVC, Jakarta Validation and Actuator
-- PostgreSQL and Flyway are introduced in the subsequent database foundation issues.
+- PostgreSQL 17 and Flyway for versioned schema migrations.
 
 ## Architecture
 
@@ -38,7 +38,8 @@ docker compose ps
 ~~~
 
 Edit .env and replace the placeholder database password before starting the container.
-See [the local development guide](docs/development/LOCAL_DEVELOPMENT.md) for Windows
+See [the database conventions](docs/database/DATABASE_CONVENTIONS.md) and
+[the local development guide](docs/development/LOCAL_DEVELOPMENT.md) for Windows
 PowerShell commands, connection settings, health checks, shutdown and local database reset.
 
 Run the backend:
