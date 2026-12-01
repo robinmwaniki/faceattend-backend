@@ -27,37 +27,49 @@ See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and [engineer
 
 ## Local development
 
-Requirements: JDK 21 and Maven 3.9 or newer.
+Requirements: JDK 21, Maven 3.9+ and Docker Compose.
 
-```bash
-java -version
-mvn -version
+Prepare the local environment file and start PostgreSQL:
+
+~~~bash
+cp .env.example .env
+docker compose up -d postgres
+docker compose ps
+~~~
+
+Edit .env and replace the placeholder database password before starting the container.
+See [the local development guide](docs/development/LOCAL_DEVELOPMENT.md) for Windows
+PowerShell commands, connection settings, health checks, shutdown and local database reset.
+
+Run the backend:
+
+~~~bash
 mvn clean verify
 mvn spring-boot:run
-```
+~~~
 
-The default profile is `local`. The application listens on port 8080 by default; override it with `SERVER_PORT`.
+The default profile is local. The application listens on port 8080 by default; override it with SERVER_PORT.
 
 Health probes:
 
-- `GET /actuator/health`
-- `GET /actuator/health/liveness`
-- `GET /actuator/health/readiness`
+- GET /actuator/health
+- GET /actuator/health/liveness
+- GET /actuator/health/readiness
 
-Every HTTP response includes a server-generated `X-Correlation-ID`. Health responses intentionally do not expose internal dependency details.
+Every HTTP response includes a server-generated X-Correlation-ID. Health responses intentionally do not expose internal dependency details.
 
 ## Configuration profiles
 
-- `local`: developer-friendly logging, safe error responses.
-- `test`: quiet deterministic test configuration.
-- `prod`: structured JSON logging and hardened error responses.
+- local: developer-friendly logging, safe error responses.
+- test: quiet deterministic test configuration.
+- prod: structured JSON logging and hardened error responses.
 
 Secrets are supplied through environment variables or a managed secret store. Do not commit credentials, production data, employee records, camera captures or biometric templates.
 
 ## Branch workflow
 
-- `main`: release branch.
-- `develop`: integration branch.
-- `feature/issue-<number>-<description>`: issue-scoped work; open a PR into `develop`.
+- main: release branch.
+- develop: integration branch.
+- feature/issue-<number>-<description>: issue-scoped work; open a PR into develop.
 
 Do not bypass failed checks. A missing check is not a passing check.
