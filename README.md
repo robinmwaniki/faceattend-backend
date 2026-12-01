@@ -2,37 +2,62 @@
 
 The backend is the authoritative application layer for FaceAttend, a kiosk-only employee attendance platform for one company operating multiple registered kiosks at one physical location.
 
-## Planned stack
+## Technology
 
 - Java 21
-- Spring Boot
-- PostgreSQL
-- Flyway database migrations
-- REST API
-- Docker for local development
+- Spring Boot 4.2.0
+- Maven 3.9+
+- Spring MVC, Jakarta Validation and Actuator
+- PostgreSQL and Flyway are introduced in the subsequent database foundation issues.
 
-## Responsibilities
+## Architecture
 
-- Authentication and backend-enforced role-based access control
-- Employee, department, shift and attendance management
-- Kiosk registration, authentication, health and revocation
-- Integration with the separate recognition service
-- Audit logging, reporting and operational health endpoints
+FaceAttend uses a **modular monolith**. Business capabilities are separated into modules within one deployable backend:
 
-## Security principles
+- Identity and access control
+- Employees and departments
+- Kiosk fleet and device identity
+- Attendance and corrections
+- Biometric enrollment metadata and recognition integration
+- Reporting, notifications and audit
 
-- Only active, registered kiosks may submit attendance events.
-- The backend is the source of truth for attendance timestamps and policy decisions.
-- Biometric templates and credentials must never be stored in plaintext.
-- Attendance events are auditable; corrections use a separate approval workflow.
-- Personal devices are not permitted to clock attendance.
+The backend owns authorization, attendance policy, authoritative timestamps and attendance records. The recognition service cannot write attendance records.
 
-## Repository status
+See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
-Foundation work has not started. Architecture decisions, API contracts, data protection requirements and CI gates must be documented and reviewed before feature implementation.
+## Local development
 
-## Development
+Requirements: JDK 21 and Maven 3.9 or newer.
 
-The `develop` branch is the integration branch. `main` is the production/release branch. Feature branches should reference a GitHub issue and target `develop`.
+```bash
+java -version
+mvn -version
+mvn clean verify
+mvn spring-boot:run
+```
 
-Do not commit secrets, real employee data, biometric samples or production credentials.
+The default profile is `local`. The application listens on port 8080 by default; override it with `SERVER_PORT`.
+
+Health probes:
+
+- `GET /actuator/health`
+- `GET /actuator/health/liveness`
+- `GET /actuator/health/readiness`
+
+Every HTTP response includes a server-generated `X-Correlation-ID`. Health responses intentionally do not expose internal dependency details.
+
+## Configuration profiles
+
+- `local`: developer-friendly logging, safe error responses.
+- `test`: quiet deterministic test configuration.
+- `prod`: structured JSON logging and hardened error responses.
+
+Secrets are supplied through environment variables or a managed secret store. Do not commit credentials, production data, employee records, camera captures or biometric templates.
+
+## Branch workflow
+
+- `main`: release branch.
+- `develop`: integration branch.
+- `feature/issue-<number>-<description>`: issue-scoped work; open a PR into `develop`.
+
+Do not bypass failed checks. A missing check is not a passing check.
