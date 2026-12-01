@@ -1,0 +1,15 @@
+logging:
+  structured:
+    format:
+      console: ecs
+
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never
+
+management:
+  endpoint:
+    health:
+      show-details: never
