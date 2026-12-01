@@ -52,9 +52,31 @@ configured database and user.
 The port is bound to loopback only; it is not exposed on the machine's external network
 interfaces. If port 5432 is already in use, change POSTGRES_PORT in .env.
 
-The backend's PostgreSQL/Flyway integration is introduced separately in F06. Until that
-work is merged, this container is a standalone local database service and the application
-does not yet use it.
+The backend uses these credentials through DB_URL, DB_USERNAME and DB_PASSWORD. The
+Compose .env file is read by Docker Compose, not automatically exported into a shell
+running the Java process. Set the variables in your shell before starting the backend.
+For PowerShell:
+
+~~~powershell
+$env:DB_URL = "jdbc:postgresql://localhost:5432/faceattend"
+$env:DB_USERNAME = "faceattend_local"
+$env:DB_PASSWORD = "<the password you set in .env>"
+mvn spring-boot:run
+~~~
+
+For Bash:
+
+~~~bash
+export DB_URL=jdbc:postgresql://localhost:5432/faceattend
+export DB_USERNAME=faceattend_local
+export DB_PASSWORD='<the password you set in .env>'
+mvn spring-boot:run
+~~~
+
+On first startup, Flyway applies the versioned migrations from
+src/main/resources/db/migration. The application validates migration history and
+does not enable Flyway clean or automatic baseline adoption. See the database conventions
+document for migration authoring, UTC handling and recovery rules.
 
 ## Stop and reset
 
