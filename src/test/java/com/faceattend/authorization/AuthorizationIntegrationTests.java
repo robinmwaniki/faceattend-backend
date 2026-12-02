@@ -17,8 +17,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -104,12 +104,9 @@ class AuthorizationIntegrationTests {
         managerId);
     jdbc.update(
         "DELETE FROM user_session WHERE user_id IN (?, ?, ?)", adminId, employeeId, managerId);
-    jdbc.update(
-        "DELETE FROM user_role WHERE user_id IN (?, ?, ?)", adminId, employeeId, managerId);
-    jdbc.update(
-        "DELETE FROM user_account WHERE id IN (?, ?, ?)", adminId, employeeId, managerId);
-    jdbc.update(
-        "DELETE FROM department WHERE id IN (?, ?)", departmentId, otherDepartmentId);
+    jdbc.update("DELETE FROM user_role WHERE user_id IN (?, ?, ?)", adminId, employeeId, managerId);
+    jdbc.update("DELETE FROM user_account WHERE id IN (?, ?, ?)", adminId, employeeId, managerId);
+    jdbc.update("DELETE FROM department WHERE id IN (?, ?)", departmentId, otherDepartmentId);
   }
 
   @Test
