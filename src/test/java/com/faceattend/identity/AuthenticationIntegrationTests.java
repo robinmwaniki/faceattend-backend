@@ -82,7 +82,8 @@ class AuthenticationIntegrationTests {
             .perform(
                 post("/api/v1/auth/login")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                    .content(
+                        "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
@@ -119,8 +120,7 @@ class AuthenticationIntegrationTests {
         .andExpect(status().isOk());
 
     mockMvc
-        .perform(
-            delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
+        .perform(delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isNoContent());
     mockMvc
         .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
@@ -144,9 +144,7 @@ class AuthenticationIntegrationTests {
         jdbc.queryForObject("SELECT status FROM user_account WHERE id = ?", String.class, userId);
     java.sql.Timestamp lockedUntil =
         jdbc.queryForObject(
-            "SELECT locked_until FROM user_account WHERE id = ?",
-            java.sql.Timestamp.class,
-            userId);
+            "SELECT locked_until FROM user_account WHERE id = ?", java.sql.Timestamp.class, userId);
     org.junit.jupiter.api.Assertions.assertEquals(5, attempts);
     org.junit.jupiter.api.Assertions.assertEquals("ACTIVE", accountStatus);
     org.junit.jupiter.api.Assertions.assertNotNull(lockedUntil);
