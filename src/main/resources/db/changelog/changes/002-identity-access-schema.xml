@@ -1,0 +1,130 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="002-identity-access-schema" author="robin">
+        <sql>
+            CREATE TABLE department (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                code VARCHAR(50) NOT NULL,
+                name VARCHAR(150) NOT NULL,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_department_code UNIQUE (code),
+                CONSTRAINT ck_department_code_not_blank CHECK (length(trim(code)) > 0),
+                CONSTRAINT ck_department_name_not_blank CHECK (length(trim(name)) > 0)
+            );
+
+            CREATE TABLE user_account (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                username VARCHAR(80) NOT NULL,
+                username_normalized VARCHAR(80) NOT NULL,
+                email VARCHAR(254),
+                email_normalized VARCHAR(254),
+                password_hash VARCHAR(255) NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                password_changed_at TIMESTAMPTZ,
+                last_login_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_user_account_username_normalized UNIQUE (username_normalized),
+                CONSTRAINT uq_user_account_email_normalized UNIQUE (email_normalized),
+                CONSTRAINT ck_user_account_username_not_blank CHECK (length(trim(username)) > 0),
+                CONSTRAINT ck_user_account_password_hash_not_blank CHECK (length(trim(password_hash)) > 0),
+                CONSTRAINT ck_user_account_status CHECK (status IN ('PENDING', 'ACTIVE', 'LOCKED', 'DISABLED'))
+            );
+
+            CREATE TABLE role (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                code VARCHAR(40) NOT NULL,
+                name VARCHAR(100) NOT NULL,
+                description VARCHAR(500),
+                system_role BOOLEAN NOT NULL DEFAULT TRUE,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_role_code UNIQUE (code),
+                CONSTRAINT ck_role_code_not_blank CHECK (length(trim(code)) > 0),
+                CONSTRAINT ck_role_name_not_blank CHECK (length(trim(name)) > 0)
+            );
+
+            CREATE TABLE user_role (
+                user_id UUID NOT NULL,
+                role_id UUID NOT NULL,
+                assigned_by_user_id UUID,
+                assigned_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                PRIMARY KEY (user_id, role_id),
+                CONSTRAINT fk_user_role_user FOREIGN KEY (user_id) REFERENCES user_account(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_user_role_role FOREIGN KEY (role_id) REFERENCES role(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_user_role_assigned_by FOREIGN KEY (assigned_by_user_id) REFERENCES user_account(id) ON DELETE SET NULL
+            );
+
+            CREATE TABLE manager_scope (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL,
+                department_id UUID NOT NULL,
+                granted_by_user_id UUID,
+                granted_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                revoked_at TIMESTAMPTZ,
+                CONSTRAINT fk_manager_scope_user FOREIGN KEY (user_id) REFERENCES user_account(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_manager_scope_department FOREIGN KEY (department_id) REFERENCES department(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_manager_scope_granted_by FOREIGN KEY (granted_by_user_id) REFERENCES user_account(id) ON DELETE SET NULL,
+                CONSTRAINT ck_manager_scope_revocation CHECK (revoked_at IS NULL OR revoked_at >= granted_at)
+            );
+
+            CREATE TABLE account_recovery_token (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL,
+                token_hash VARCHAR(255) NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                consumed_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT fk_account_recovery_token_user FOREIGN KEY (user_id) REFERENCES user_account(id) ON DELETE RESTRICT,
+                CONSTRAINT uq_account_recovery_token_hash UNIQUE (token_hash),
+                CONSTRAINT ck_account_recovery_token_hash_not_blank CHECK (length(trim(token_hash)) > 0),
+                CONSTRAINT ck_account_recovery_token_expiry CHECK (expires_at > created_at),
+                CONSTRAINT ck_account_recovery_token_consumed CHECK (consumed_at IS NULL OR consumed_at >= created_at)
+            );
+
+            CREATE TABLE user_session (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                user_id UUID NOT NULL,
+                token_hash VARCHAR(255) NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                revoked_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                last_used_at TIMESTAMPTZ,
+                CONSTRAINT fk_user_session_user FOREIGN KEY (user_id) REFERENCES user_account(id) ON DELETE RESTRICT,
+                CONSTRAINT uq_user_session_token_hash UNIQUE (token_hash),
+                CONSTRAINT ck_user_session_token_hash_not_blank CHECK (length(trim(token_hash)) > 0),
+                CONSTRAINT ck_user_session_expiry CHECK (expires_at > created_at),
+                CONSTRAINT ck_user_session_revocation CHECK (revoked_at IS NULL OR revoked_at >= created_at)
+            );
+        </sql>
+        <sql>
+            CREATE INDEX ix_user_role_role_id ON user_role(role_id);
+            CREATE INDEX ix_manager_scope_active_user ON manager_scope(user_id, department_id) WHERE revoked_at IS NULL;
+            CREATE INDEX ix_manager_scope_department ON manager_scope(department_id);
+            CREATE INDEX ix_account_recovery_token_user_expiry ON account_recovery_token(user_id, expires_at DESC);
+            CREATE INDEX ix_account_recovery_token_active ON account_recovery_token(user_id, expires_at) WHERE consumed_at IS NULL;
+            CREATE INDEX ix_user_session_active_user_expiry ON user_session(user_id, expires_at DESC) WHERE revoked_at IS NULL;
+        </sql>
+        <sql>
+            INSERT INTO role (code, name, description) VALUES
+                ('SUPER_ADMIN', 'Super Administrator', 'Full platform administration'),
+                ('HR_MANAGER', 'HR Manager', 'Human resources administration'),
+                ('DEPARTMENT_MANAGER', 'Department Manager', 'Access limited to explicitly assigned departments'),
+                ('EMPLOYEE', 'Employee', 'Employee self-service access');
+        </sql>
+        <rollback>
+            <dropTable tableName="user_session"/>
+            <dropTable tableName="account_recovery_token"/>
+            <dropTable tableName="manager_scope"/>
+            <dropTable tableName="user_role"/>
+            <dropTable tableName="role"/>
+            <dropTable tableName="user_account"/>
+            <dropTable tableName="department"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
