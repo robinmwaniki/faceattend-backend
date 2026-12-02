@@ -19,6 +19,8 @@ import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -36,6 +38,13 @@ class AuthenticationIntegrationTests {
           .withDatabaseName("faceattend_auth_test")
           .withUsername("faceattend_test")
           .withPassword("test-only-password");
+
+  @DynamicPropertySource
+  static void registerDatabaseProperties(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
 
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
@@ -89,7 +98,7 @@ class AuthenticationIntegrationTests {
     String secondToken = tokenFrom(refreshed);
 
     mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isUnauthorized());
     mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isOk());
 
