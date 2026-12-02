@@ -1,7 +1,7 @@
 package com.faceattend.modules.employee;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -195,7 +195,7 @@ class EmployeeIntegrationTests {
             "SELECT EXISTS (SELECT 1 FROM employee WHERE id = ?)",
             Boolean.class,
             employeeRecordId);
-    assertFalse(!Boolean.TRUE.equals(stillExists));
+    assertTrue(Boolean.TRUE.equals(stillExists));
   }
 
   @Test
