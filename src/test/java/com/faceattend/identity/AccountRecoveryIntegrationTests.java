@@ -147,6 +147,40 @@ class AccountRecoveryIntegrationTests {
   }
 
   @Test
+  void issuingANewTokenInvalidatesThePreviousToken() throws Exception {
+    String adminToken = authService.login(adminUsername, adminPassword).accessToken();
+    MvcResult firstIssue =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/users/" + employeeId + "/recovery-tokens")
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String firstToken = recoveryTokenFrom(firstIssue);
+    MvcResult secondIssue =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/users/" + employeeId + "/recovery-tokens")
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isCreated())
+            .andReturn();
+    String secondToken = recoveryTokenFrom(secondIssue);
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/password-reset")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(resetBody(firstToken, "First-new-password-456!")))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(
+            post("/api/v1/auth/password-reset")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(resetBody(secondToken, "Second-new-password-456!")))
+        .andExpect(status().isNoContent());
+  }
+
+  @Test
   void recoveryTokenExpiresAndCannotBeUsed() throws Exception {
     String adminToken = authService.login(adminUsername, adminPassword).accessToken();
     MvcResult issued =
