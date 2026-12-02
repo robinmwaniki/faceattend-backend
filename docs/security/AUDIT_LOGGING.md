@@ -6,7 +6,7 @@ F13 introduces a general, append-only security audit trail with a SHA-256 hash c
 
 Each event records a monotonically increasing sequence, event ID, optional actor account, event type, target type and ID, outcome, correlation ID, UTC timestamp, previous hash and event hash. Event types and outcomes are validated against strict, non-sensitive formats.
 
-The audit event schema deliberately has no free-form request body, credential, image, biometric payload or arbitrary metadata field. Do not add secrets, passwords, bearer tokens, camera frames, embeddings or other sensitive payloads to audit events.
+The actor is retained as a UUID snapshot without a cascading account foreign key, so account deactivation or retention cleanup cannot erase or block the historical audit trail. The audit event schema deliberately has no free-form request body, credential, image, biometric payload or arbitrary metadata field. Do not add secrets, passwords, bearer tokens, camera frames, embeddings or other sensitive payloads to audit events.
 
 ## Integrity model
 
