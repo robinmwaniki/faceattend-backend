@@ -9,7 +9,6 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read
 
 concurrency:
   group: backend-ci-${{ github.workflow }}-${{ github.ref }}
@@ -34,15 +33,14 @@ jobs:
       - name: Verify build, formatting, unit tests and Liquibase migrations
         run: mvn --batch-mode --no-transfer-progress --color=never clean verify
 
-  dependency-review:
-    name: Dependency review
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-
-      - name: Review dependency changes for known vulnerabilities
-        uses: actions/dependency-review-action@v4
-        with:
-          fail-on-severity: high
+  dependency-scan:
+    name: OSV dependency vulnerability scan
+    permissions:
+      contents: read
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@v2.7.1
+    with:
+      scan-args: |-
+        --recursive
+        ./
+      upload-sarif: false
+      fail-on-vuln: true
