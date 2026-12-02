@@ -46,21 +46,24 @@ class FaceAttendApplicationTests {
 
   @Test
   void livenessEndpointIsAvailable() throws Exception {
-    mockMvc.perform(get("/actuator/health/liveness"))
+    mockMvc
+        .perform(get("/actuator/health/liveness"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"));
   }
 
   @Test
   void readinessEndpointIsAvailable() throws Exception {
-    mockMvc.perform(get("/actuator/health/readiness"))
+    mockMvc
+        .perform(get("/actuator/health/readiness"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("UP"));
   }
 
   @Test
   void responsesIncludeGeneratedCorrelationId() throws Exception {
-    mockMvc.perform(get("/actuator/health"))
+    mockMvc
+        .perform(get("/actuator/health"))
         .andExpect(status().isOk())
         .andExpect(header().exists("X-Correlation-ID"));
   }
