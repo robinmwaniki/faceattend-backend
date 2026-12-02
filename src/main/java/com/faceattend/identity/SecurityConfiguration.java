@@ -25,8 +25,10 @@ public class SecurityConfiguration {
         .csrf(csrf -> csrf.disable())
         .cors(Customizer.withDefaults())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+        .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(
+            (request, response, exception) -> response.sendError(401)))
         .authorizeHttpRequests(authorize -> authorize
-            .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
+            .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info").permitAll()
             .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh").permitAll()
             .anyRequest().authenticated())
         .addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class)
