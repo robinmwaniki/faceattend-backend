@@ -7,11 +7,11 @@ F11 adds backend-enforced authorization. Frontend visibility is never an authori
 | Role | Access policy |
 |---|---|
 | `SUPER_ADMIN` | Full administrative access, including role administration |
-| `HR_MANAGER` | Employee, kiosk and attendance administration; access across departments |
+| `HR_MANAGER` | Employee and attendance administration; access across departments |
 | `DEPARTMENT_MANAGER` | Department data only when an active `manager_scope` grant exists |
 | `EMPLOYEE` | Own account only; no administrative operations |
 
-The policy component exposes reusable checks for access-control administration, employee administration, kiosk administration, attendance review, department scope and own-account access. Business controllers/services must use these checks with Spring method security, for example:
+The policy component exposes reusable checks for access-control administration, employee administration, kiosk administration (Super Admin only), attendance review, department scope and own-account access. Business controllers/services must use these checks with Spring method security, for example:
 
 ```java
 @PreAuthorize("@authorizationPolicy.canAccessDepartment(authentication, #departmentId)")
