@@ -146,8 +146,10 @@ public class EmployeeService {
             """
              AND e.department_id IN (
                SELECT ms.department_id FROM manager_scope ms
+               JOIN department scoped_department ON scoped_department.id = ms.department_id
                WHERE ms.user_id = ? AND ms.revoked_at IS NULL
                  AND ms.granted_at <= CURRENT_TIMESTAMP
+                 AND scoped_department.active = TRUE
              )
             """);
         parameters.add(faceAttendPrincipal.userId());
