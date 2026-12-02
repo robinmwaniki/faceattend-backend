@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+ xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+ <changeSet id="003-authentication-lockout" author="robin">
+  <addColumn tableName="user_account">
+   <column name="failed_login_attempts" type="INTEGER" defaultValueNumeric="0"><constraints nullable="false"/></column>
+   <column name="locked_until" type="TIMESTAMPTZ"/>
+  </addColumn>
+  <sql>ALTER TABLE user_account ADD CONSTRAINT ck_user_account_failed_attempts CHECK (failed_login_attempts &gt;= 0);</sql>
+  <rollback>
+   <sql>ALTER TABLE user_account DROP CONSTRAINT IF EXISTS ck_user_account_failed_attempts;</sql>
+   <dropColumn tableName="user_account" columnName="locked_until"/>
+   <dropColumn tableName="user_account" columnName="failed_login_attempts"/>
+  </rollback>
+ </changeSet>
+</databaseChangeLog>
