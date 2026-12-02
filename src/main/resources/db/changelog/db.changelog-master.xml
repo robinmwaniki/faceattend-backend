@@ -7,4 +7,5 @@
     <include file="db/changelog/changes/001-platform-metadata-baseline.xml"/>
     <include file="db/changelog/changes/002-identity-access-schema.xml"/>
     <include file="db/changelog/changes/003-authentication-lockout.xml"/>
+    <include file="db/changelog/changes/004-access-control-audit.xml"/>
 </databaseChangeLog>
