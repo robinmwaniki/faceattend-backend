@@ -4,7 +4,6 @@ import com.faceattend.identity.AccountRecoveryModels.RecoveryTokenResponse;
 import com.faceattend.identity.AccountRecoveryModels.SessionRevocationResponse;
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.audit.AuditEventService;
-import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -64,16 +63,16 @@ public class AccountRecoveryService {
     }
 
     String rawToken = tokens.newToken();
-    Instant now = Instant.now();
-    Instant expiresAt = now.plus(RECOVERY_TOKEN_TTL);
-    jdbc.update(
-        """
-        INSERT INTO account_recovery_token (user_id, token_hash, expires_at)
-        VALUES (?, ?, ?)
-        """,
-        userId,
-        tokens.hash(rawToken),
-        Timestamp.from(expiresAt));
+    Instant expiresAt =
+        jdbc.queryForObject(
+            """
+            INSERT INTO account_recovery_token (user_id, token_hash, expires_at)
+            VALUES (?, ?, CURRENT_TIMESTAMP + INTERVAL '15 minutes')
+            RETURNING expires_at
+            """,
+            (rs, row) -> rs.getTimestamp("expires_at").toInstant(),
+            userId,
+            tokens.hash(rawToken));
     auditEventService.record(
         actor.userId(), "RECOVERY_TOKEN_ISSUED", "USER_ACCOUNT", userId, "SUCCESS");
     return new RecoveryTokenResponse(rawToken, expiresAt);
@@ -101,10 +100,6 @@ public class AccountRecoveryService {
     }
 
     RecoveryToken recoveryToken = recoveryTokens.getFirst();
-    Instant now = Instant.now();
-    if (!recoveryToken.expiresAt().isAfter(now)) {
-      throw invalidRecoveryToken();
-    }
     String accountStatus = lockAccount(recoveryToken.userId());
     if ("DISABLED".equals(accountStatus)) {
       throw invalidRecoveryToken();
@@ -114,12 +109,10 @@ public class AccountRecoveryService {
         jdbc.update(
             """
             UPDATE account_recovery_token
-            SET consumed_at = ?
-            WHERE id = ? AND consumed_at IS NULL AND expires_at > ?
+            SET consumed_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND consumed_at IS NULL AND expires_at > CURRENT_TIMESTAMP
             """,
-            Timestamp.from(now),
-            recoveryToken.id(),
-            Timestamp.from(now));
+            recoveryToken.id());
     if (consumed != 1) {
       throw invalidRecoveryToken();
     }
@@ -127,20 +120,18 @@ public class AccountRecoveryService {
     jdbc.update(
         """
         UPDATE user_account
-        SET password_hash = ?, password_changed_at = ?, failed_login_attempts = 0,
-            locked_until = NULL, updated_at = CURRENT_TIMESTAMP
+        SET password_hash = ?, password_changed_at = CURRENT_TIMESTAMP,
+            failed_login_attempts = 0, locked_until = NULL, updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
         """,
         passwordEncoder.encode(newPassword),
-        Timestamp.from(now),
         recoveryToken.userId());
     jdbc.update(
         """
         UPDATE user_session
-        SET revoked_at = ?
+        SET revoked_at = CURRENT_TIMESTAMP
         WHERE user_id = ? AND revoked_at IS NULL
         """,
-        Timestamp.from(now),
         recoveryToken.userId());
     auditEventService.record(
         null, "PASSWORD_RESET", "USER_ACCOUNT", recoveryToken.userId(), "SUCCESS");
