@@ -180,6 +180,5 @@ public class AuthService {
       int failedAttempts,
       Instant lockedUntil) {}
 
-  private record Session(
-      UUID id, UUID userId, Instant expiresAt, String username, String status) {}
+  private record Session(UUID id, UUID userId, Instant expiresAt, String username, String status) {}
 }
