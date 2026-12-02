@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="007-employee-lifecycle" author="robin">
+        <createTable tableName="employee">
+            <column name="id" type="UUID" defaultValueComputed="gen_random_uuid()">
+                <constraints primaryKey="true" primaryKeyName="pk_employee" nullable="false"/>
+            </column>
+            <column name="employee_number" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="employee_number_normalized" type="VARCHAR(50)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="first_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="last_name" type="VARCHAR(100)">
+                <constraints nullable="false"/>
+            </column>
+            <column name="work_email" type="VARCHAR(254)"/>
+            <column name="phone" type="VARCHAR(30)"/>
+            <column name="department_id" type="UUID">
+                <constraints nullable="false"/>
+            </column>
+            <column name="user_account_id" type="UUID"/>
+            <column name="hire_date" type="DATE">
+                <constraints nullable="false"/>
+            </column>
+            <column name="active" type="BOOLEAN" defaultValueBoolean="true">
+                <constraints nullable="false"/>
+            </column>
+            <column name="deactivated_at" type="TIMESTAMPTZ"/>
+            <column name="created_at" type="TIMESTAMPTZ" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+            <column name="updated_at" type="TIMESTAMPTZ" defaultValueComputed="CURRENT_TIMESTAMP">
+                <constraints nullable="false"/>
+            </column>
+        </createTable>
+        <addUniqueConstraint
+                tableName="employee"
+                columnNames="employee_number_normalized"
+                constraintName="uq_employee_number_normalized"/>
+        <addUniqueConstraint
+                tableName="employee"
+                columnNames="user_account_id"
+                constraintName="uq_employee_user_account"/>
+        <addForeignKeyConstraint
+                baseTableName="employee"
+                baseColumnNames="department_id"
+                referencedTableName="department"
+                referencedColumnNames="id"
+                constraintName="fk_employee_department"
+                onDelete="RESTRICT"/>
+        <addForeignKeyConstraint
+                baseTableName="employee"
+                baseColumnNames="user_account_id"
+                referencedTableName="user_account"
+                referencedColumnNames="id"
+                constraintName="fk_employee_user_account"
+                onDelete="RESTRICT"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_number_not_blank"
+                checkConstraint="length(trim(employee_number)) > 0"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_number_normalized"
+                checkConstraint="employee_number_normalized = upper(trim(employee_number))"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_first_name_not_blank"
+                checkConstraint="length(trim(first_name)) > 0"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_last_name_not_blank"
+                checkConstraint="length(trim(last_name)) > 0"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_work_email_not_blank"
+                checkConstraint="work_email IS NULL OR length(trim(work_email)) > 0"/>
+        <addCheckConstraint
+                tableName="employee"
+                constraintName="ck_employee_deactivation_state"
+                checkConstraint="(active = TRUE AND deactivated_at IS NULL) OR (active = FALSE AND deactivated_at IS NOT NULL)"/>
+        <createIndex indexName="ix_employee_department_active_number" tableName="employee">
+            <column name="department_id"/>
+            <column name="active"/>
+            <column name="employee_number_normalized"/>
+        </createIndex>
+        <rollback>
+            <dropTable tableName="employee"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
