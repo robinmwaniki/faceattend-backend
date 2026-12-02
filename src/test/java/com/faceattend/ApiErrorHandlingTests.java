@@ -24,7 +24,8 @@ class ApiErrorHandlingTests {
             .setControllerAdvice(new GlobalExceptionHandler())
             .build();
 
-    mockMvc.perform(
+    mockMvc
+        .perform(
             post("/__test/validation")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"value\":\"\"}"))
