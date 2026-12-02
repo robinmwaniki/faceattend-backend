@@ -112,8 +112,7 @@ class LiquibaseMigrationIntegrationTest {
 
   @Test
   void seedsTheFourPlatformRoles() {
-    Integer roleCount =
-        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
+    Integer roleCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
 
     assertThat(roleCount).isEqualTo(4);
   }
