@@ -1,0 +1,207 @@
+package com.faceattend.authorization;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.faceattend.identity.AuthModels.Principal;
+import com.faceattend.identity.AuthService;
+import java.util.List;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class AuthorizationIntegrationTests {
+  @Container
+  static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:17.6-alpine")
+          .withDatabaseName("faceattend_rbac_test")
+          .withUsername("faceattend_test")
+          .withPassword("test-only-password");
+
+  @DynamicPropertySource
+  static void registerDatabaseProperties(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private PasswordEncoder passwordEncoder;
+  @Autowired private AuthService authService;
+  @Autowired private AuthorizationPolicy authorizationPolicy;
+
+  private final UUID adminId = UUID.randomUUID();
+  private final UUID employeeId = UUID.randomUUID();
+  private final UUID managerId = UUID.randomUUID();
+  private final UUID departmentId = UUID.randomUUID();
+  private final UUID otherDepartmentId = UUID.randomUUID();
+  private final String password = "Strong-test-password-123!";
+  private final String adminUsername = "rbac-admin-" + UUID.randomUUID();
+  private final String employeeUsername = "rbac-employee-" + UUID.randomUUID();
+
+  @BeforeEach
+  void setUp() {
+    insertAccount(adminId, adminUsername, "SUPER_ADMIN");
+    insertAccount(employeeId, employeeUsername, "EMPLOYEE");
+    insertAccount(managerId, "rbac-manager-" + UUID.randomUUID(), "DEPARTMENT_MANAGER");
+    jdbc.update(
+        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
+        departmentId,
+        "D-" + departmentId,
+        "Scoped department");
+    jdbc.update(
+        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
+        otherDepartmentId,
+        "D-" + otherDepartmentId,
+        "Other department");
+    jdbc.update(
+        "INSERT INTO manager_scope (user_id, department_id, granted_by_user_id) VALUES (?, ?, ?)",
+        managerId,
+        departmentId,
+        adminId);
+  }
+
+  @AfterEach
+  void cleanUp() {
+    jdbc.update(
+        "DELETE FROM access_control_audit WHERE actor_user_id IN (?, ?, ?) OR target_user_id IN (?, ?, ?)",
+        adminId,
+        employeeId,
+        managerId,
+        adminId,
+        employeeId,
+        managerId);
+    jdbc.update(
+        "DELETE FROM manager_scope WHERE user_id IN (?, ?, ?) OR granted_by_user_id IN (?, ?, ?)",
+        adminId,
+        employeeId,
+        managerId,
+        adminId,
+        employeeId,
+        managerId);
+    jdbc.update(
+        "DELETE FROM user_session WHERE user_id IN (?, ?, ?)", adminId, employeeId, managerId);
+    jdbc.update("DELETE FROM user_role WHERE user_id IN (?, ?, ?)", adminId, employeeId, managerId);
+    jdbc.update("DELETE FROM user_account WHERE id IN (?, ?, ?)", adminId, employeeId, managerId);
+    jdbc.update("DELETE FROM department WHERE id IN (?, ?)", departmentId, otherDepartmentId);
+  }
+
+  @Test
+  void departmentManagerCanAccessOnlyAnActiveExplicitlyGrantedDepartment() {
+    var managerAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(managerId, "department-manager", List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_DEPARTMENT_MANAGER")));
+
+    assertTrue(authorizationPolicy.canAccessDepartment(managerAuthentication, departmentId));
+    assertFalse(authorizationPolicy.canAccessDepartment(managerAuthentication, otherDepartmentId));
+
+    jdbc.update(
+        "UPDATE manager_scope SET revoked_at = CURRENT_TIMESTAMP WHERE user_id = ? AND department_id = ?",
+        managerId,
+        departmentId);
+    assertFalse(authorizationPolicy.canAccessDepartment(managerAuthentication, departmentId));
+  }
+
+  @Test
+  void employeeCannotGrantRolesButSuperAdminCanAndChangesAreAudited() throws Exception {
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            post("/api/v1/admin/users/" + employeeId + "/roles/HR_MANAGER")
+                .header("Authorization", "Bearer " + employeeToken))
+        .andExpect(status().isForbidden());
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            post("/api/v1/admin/users/" + employeeId + "/roles/HR_MANAGER")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isNoContent());
+
+    mockMvc
+        .perform(
+            post("/api/v1/admin/users/" + employeeId + "/roles/HR_MANAGER")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isNoContent());
+
+    Integer grants =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM access_control_audit WHERE actor_user_id = ? AND target_user_id = ? AND action = 'ROLE_GRANTED' AND role_code = 'HR_MANAGER'",
+            Integer.class,
+            adminId,
+            employeeId);
+    org.junit.jupiter.api.Assertions.assertEquals(1, grants);
+  }
+
+  @Test
+  void lastActiveSuperAdminCannotRevokeTheirOwnRole() throws Exception {
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            delete("/api/v1/admin/users/" + adminId + "/roles/SUPER_ADMIN")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isConflict());
+
+    Integer remaining =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM user_role ur JOIN role r ON r.id = ur.role_id WHERE ur.user_id = ? AND r.code = 'SUPER_ADMIN'",
+            Integer.class,
+            adminId);
+    org.junit.jupiter.api.Assertions.assertEquals(1, remaining);
+  }
+
+  @Test
+  void humanResourcesRoleHasCrossDepartmentAccessButEmployeeDoesNot() {
+    var hrAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(employeeId, employeeUsername, List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_HR_MANAGER")));
+    var employeeAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(employeeId, employeeUsername, List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+
+    assertTrue(authorizationPolicy.canAccessDepartment(hrAuthentication, otherDepartmentId));
+    assertFalse(authorizationPolicy.canAccessDepartment(employeeAuthentication, otherDepartmentId));
+  }
+
+  private void insertAccount(UUID id, String username, String roleCode) {
+    jdbc.update(
+        "INSERT INTO user_account (id, username, username_normalized, password_hash, status) VALUES (?, ?, ?, ?, 'ACTIVE')",
+        id,
+        username,
+        username.toLowerCase(java.util.Locale.ROOT),
+        passwordEncoder.encode(password));
+    jdbc.update(
+        "INSERT INTO user_role (user_id, role_id) SELECT ?, id FROM role WHERE code = ?",
+        id,
+        roleCode);
+  }
+}
