@@ -35,7 +35,7 @@ class ApiErrorHandlingTests {
     }
 
     @RestController
-    static class ValidationController {
+    public static class ValidationController {
 
         @PostMapping("/__test/validation")
         void validate(@Valid @RequestBody ValidationRequest request) {}
