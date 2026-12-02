@@ -155,6 +155,25 @@ class AuthenticationIntegrationTests {
     org.junit.jupiter.api.Assertions.assertNotNull(lockedUntil);
   }
 
+  @Test
+  void expiredTemporaryLockoutDoesNotReactivateAdministrativelyLockedAccount() throws Exception {
+    jdbc.update(
+        "UPDATE user_account SET status = 'LOCKED', locked_until = CURRENT_TIMESTAMP - INTERVAL '1 minute' "
+            + "WHERE id = ?",
+        userId);
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+        .andExpect(status().isUnauthorized());
+
+    String accountStatus =
+        jdbc.queryForObject("SELECT status FROM user_account WHERE id = ?", String.class, userId);
+    org.junit.jupiter.api.Assertions.assertEquals("LOCKED", accountStatus);
+  }
+
   private String tokenFrom(MvcResult result) throws Exception {
     Matcher matcher =
         Pattern.compile("\"accessToken\":\"([^\"]+)\"")
