@@ -103,7 +103,7 @@ class AuthenticationIntegrationTests {
     mockMvc.perform(delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isNoContent());
     mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
-        .andExpect(status().isForbidden());
+        .andExpect(status().isUnauthorized());
   }
 
   @Test
