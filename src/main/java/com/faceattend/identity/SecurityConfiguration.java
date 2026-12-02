@@ -21,10 +21,9 @@ public class SecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(
-      HttpSecurity http, BearerTokenFilter bearerTokenFilter) throws Exception {
-    return http
-        .csrf(csrf -> csrf.disable())
+  SecurityFilterChain securityFilterChain(HttpSecurity http, BearerTokenFilter bearerTokenFilter)
+      throws Exception {
+    return http.csrf(csrf -> csrf.disable())
         .cors(Customizer.withDefaults())
         .sessionManagement(
             session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -35,11 +34,9 @@ public class SecurityConfiguration {
         .authorizeHttpRequests(
             authorize ->
                 authorize
-                    .requestMatchers(
-                        "/actuator/health", "/actuator/health/**", "/actuator/info")
+                    .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                     .permitAll()
-                    .requestMatchers(
-                        HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh")
+                    .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh")
                     .permitAll()
                     .anyRequest()
                     .authenticated())
