@@ -2,6 +2,8 @@
 
 ## Ownership and scope
 
+See [the domain schema and data ownership proposal](DOMAIN_SCHEMA.md) for the ERD, data dictionary, table ownership, privacy classifications and migration sequencing.
+
 PostgreSQL is the persistent system of record for FaceAttend. Liquibase owns schema
 evolution. Hibernate schema generation is not used to create or update production
 schemas. The baseline is intentionally domain-neutral: it creates only platform_metadata.

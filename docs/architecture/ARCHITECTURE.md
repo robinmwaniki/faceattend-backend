@@ -17,7 +17,7 @@
 | Kiosks | Multiple fixed, registered kiosks |
 | Attendance channel | Kiosk-only; personal phones and unregistered devices must not clock attendance |
 | Backend | Java 21, Spring Boot, modular monolith |
-| Database | PostgreSQL, schema managed with Flyway |
+| Database | PostgreSQL, schema managed with Liquibase |
 | Web UI | React, TypeScript, Vite |
 | Recognition | Python and OpenCV service; model not yet selected |
 | Source control | Three separate private GitHub repositories |
