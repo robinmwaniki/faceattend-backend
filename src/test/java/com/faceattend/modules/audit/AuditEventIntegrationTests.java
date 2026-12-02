@@ -128,8 +128,7 @@ class AuditEventIntegrationTests {
 
     String adminToken = authService.login(adminUsername, password).accessToken();
     mockMvc
-        .perform(
-            get("/api/v1/admin/audit-events").header("Authorization", "Bearer " + adminToken))
+        .perform(get("/api/v1/admin/audit-events").header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk());
     mockMvc
         .perform(
