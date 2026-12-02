@@ -85,6 +85,20 @@ public class AccountRecoveryService {
   @Transactional
   public void resetPassword(String rawToken, String newPassword) {
     String tokenHash = tokens.hash(rawToken);
+    List<UUID> userIds =
+        jdbc.query(
+            "SELECT user_id FROM account_recovery_token WHERE token_hash = ? AND consumed_at IS NULL",
+            (rs, row) -> rs.getObject("user_id", UUID.class),
+            tokenHash);
+    if (userIds.isEmpty()) {
+      throw invalidRecoveryToken();
+    }
+
+    UUID userId = userIds.getFirst();
+    String accountStatus = lockAccount(userId);
+    if (!"ACTIVE".equals(accountStatus) && !"LOCKED".equals(accountStatus)) {
+      throw invalidRecoveryToken();
+    }
     List<RecoveryToken> recoveryTokens =
         jdbc.query(
             """
@@ -100,12 +114,7 @@ public class AccountRecoveryService {
     if (recoveryTokens.isEmpty()) {
       throw invalidRecoveryToken();
     }
-
     RecoveryToken recoveryToken = recoveryTokens.getFirst();
-    String accountStatus = lockAccount(recoveryToken.userId());
-    if (!"ACTIVE".equals(accountStatus) && !"LOCKED".equals(accountStatus)) {
-      throw invalidRecoveryToken();
-    }
 
     int consumed =
         jdbc.update(
@@ -177,6 +186,13 @@ public class AccountRecoveryService {
         SET status = 'ACTIVE', failed_login_attempts = 0, locked_until = NULL,
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND status = 'LOCKED'
+        """,
+        userId);
+    jdbc.update(
+        """
+        UPDATE user_session
+        SET revoked_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND revoked_at IS NULL
         """,
         userId);
     auditEventService.record(actor.userId(), "ACCOUNT_UNLOCKED", "USER_ACCOUNT", userId, "SUCCESS");
