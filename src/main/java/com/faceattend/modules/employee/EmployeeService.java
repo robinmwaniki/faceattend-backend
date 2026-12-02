@@ -132,6 +132,9 @@ public class EmployeeService {
     if (page < 0 || page > 100000 || size < 1 || size > MAX_PAGE_SIZE) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid pagination parameters");
     }
+    if (departmentId != null) {
+      ensureDepartmentExists(departmentId);
+    }
     if (departmentId != null && !canFilterByDepartment(authentication, departmentId)) {
       throw new AccessDeniedException("Department access denied");
     }
@@ -245,6 +248,17 @@ public class EmployeeService {
       return Boolean.TRUE.equals(linked);
     }
     return false;
+  }
+
+  private void ensureDepartmentExists(UUID departmentId) {
+    Boolean exists =
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM department WHERE id = ?)",
+            Boolean.class,
+            departmentId);
+    if (!Boolean.TRUE.equals(exists)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found");
+    }
   }
 
   private void validateDepartment(UUID departmentId) {
