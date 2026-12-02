@@ -5,6 +5,7 @@ import com.faceattend.identity.AuthModels.CurrentUser;
 import com.faceattend.identity.AuthModels.Principal;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -56,7 +57,7 @@ public class AuthService {
       if (attempts >= MAX_FAILED_ATTEMPTS) {
         jdbc.update("UPDATE user_account SET failed_login_attempts = ?, status = 'LOCKED', "
             + "locked_until = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
-            attempts, now.plus(Duration.ofMinutes(15)), account.id());
+            attempts, Timestamp.from(now.plus(Duration.ofMinutes(15))), account.id());
       } else {
         jdbc.update("UPDATE user_account SET failed_login_attempts = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
             attempts, account.id());
@@ -98,7 +99,7 @@ public class AuthService {
     String rawToken = tokens.newToken();
     Instant expires = Instant.now().plus(SESSION_TTL);
     jdbc.update("INSERT INTO user_session (user_id, token_hash, expires_at) VALUES (?, ?, ?)",
-        userId, tokens.hash(rawToken), expires);
+        userId, tokens.hash(rawToken), Timestamp.from(expires));
     List<String> roles = jdbc.query(
         "SELECT r.code FROM role r JOIN user_role ur ON ur.role_id = r.id WHERE ur.user_id = ? ORDER BY r.code",
         (rs, row) -> rs.getString("code"), userId);
