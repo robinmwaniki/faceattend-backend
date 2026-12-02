@@ -36,8 +36,7 @@ public class AdminAccountRecoveryController {
 
   @PostMapping("/unlock")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void unlockAccount(
-      @PathVariable UUID userId, @AuthenticationPrincipal Principal actor) {
+  public void unlockAccount(@PathVariable UUID userId, @AuthenticationPrincipal Principal actor) {
     accountRecoveryService.unlockAccount(userId, actor);
   }
 }
