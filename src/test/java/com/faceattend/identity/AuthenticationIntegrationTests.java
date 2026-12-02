@@ -59,7 +59,9 @@ class AuthenticationIntegrationTests {
     jdbc.update(
         "INSERT INTO user_account (id, username, username_normalized, password_hash, status) "
             + "VALUES (?, ?, ?, ?, 'ACTIVE')",
-        userId, username, username.toLowerCase(java.util.Locale.ROOT),
+        userId,
+        username,
+        username.toLowerCase(java.util.Locale.ROOT),
         passwordEncoder.encode(password));
     jdbc.update(
         "INSERT INTO user_role (user_id, role_id) SELECT ?, id FROM role WHERE code = 'EMPLOYEE'",
@@ -80,12 +82,7 @@ class AuthenticationIntegrationTests {
             .perform(
                 post("/api/v1/auth/login")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content(
-                        "{\"username\":\""
-                            + username
-                            + "\",\"password\":\""
-                            + password
-                            + "\"}"))
+                    .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
@@ -102,7 +99,7 @@ class AuthenticationIntegrationTests {
             .perform(
                 post("/api/v1/auth/refresh")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"token\":\"" + firstToken + "\"}"))
+                    .content("{\\"token\\":\\"" + firstToken + "\\"}"))
             .andExpect(status().isOk())
             .andReturn();
     String secondToken = tokenFrom(refreshed);
@@ -111,7 +108,7 @@ class AuthenticationIntegrationTests {
         .perform(
             post("/api/v1/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"token\":\"" + firstToken + "\"}"))
+                .content("{\\"token\\":\\"" + firstToken + "\\"}"))
         .andExpect(status().isUnauthorized());
 
     mockMvc
@@ -122,7 +119,8 @@ class AuthenticationIntegrationTests {
         .andExpect(status().isOk());
 
     mockMvc
-        .perform(delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
+        .perform(
+            delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isNoContent());
     mockMvc
         .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
@@ -136,10 +134,7 @@ class AuthenticationIntegrationTests {
           .perform(
               post("/api/v1/auth/login")
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content(
-                      "{\"username\":\""
-                          + username
-                          + "\",\"password\":\"incorrect\"}"))
+                  .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"incorrect\\"}"))
           .andExpect(status().isUnauthorized());
     }
     Integer attempts =
@@ -149,7 +144,9 @@ class AuthenticationIntegrationTests {
         jdbc.queryForObject("SELECT status FROM user_account WHERE id = ?", String.class, userId);
     java.sql.Timestamp lockedUntil =
         jdbc.queryForObject(
-            "SELECT locked_until FROM user_account WHERE id = ?", java.sql.Timestamp.class, userId);
+            "SELECT locked_until FROM user_account WHERE id = ?",
+            java.sql.Timestamp.class,
+            userId);
     org.junit.jupiter.api.Assertions.assertEquals(5, attempts);
     org.junit.jupiter.api.Assertions.assertEquals("ACTIVE", accountStatus);
     org.junit.jupiter.api.Assertions.assertNotNull(lockedUntil);
@@ -158,15 +155,15 @@ class AuthenticationIntegrationTests {
   @Test
   void expiredTemporaryLockoutDoesNotReactivateAdministrativelyLockedAccount() throws Exception {
     jdbc.update(
-        "UPDATE user_account SET status = 'LOCKED', locked_until = CURRENT_TIMESTAMP - INTERVAL '1 minute' "
-            + "WHERE id = ?",
+        "UPDATE user_account SET status = 'LOCKED', "
+            + "locked_until = CURRENT_TIMESTAMP - INTERVAL '1 minute' WHERE id = ?",
         userId);
 
     mockMvc
         .perform(
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
         .andExpect(status().isUnauthorized());
 
     String accountStatus =
@@ -176,7 +173,7 @@ class AuthenticationIntegrationTests {
 
   private String tokenFrom(MvcResult result) throws Exception {
     Matcher matcher =
-        Pattern.compile("\"accessToken\":\"([^\"]+)\"")
+        Pattern.compile("\\"accessToken\\":\\"([^\\"]+)\\"")
             .matcher(result.getResponse().getContentAsString());
     org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
     return matcher.group(1);
