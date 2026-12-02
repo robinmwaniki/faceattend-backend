@@ -82,7 +82,7 @@ class AuthenticationIntegrationTests {
             .perform(
                 post("/api/v1/auth/login")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
+                    .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
@@ -99,7 +99,7 @@ class AuthenticationIntegrationTests {
             .perform(
                 post("/api/v1/auth/refresh")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\\"token\\":\\"" + firstToken + "\\"}"))
+                    .content("{\"token\":\"" + firstToken + "\"}"))
             .andExpect(status().isOk())
             .andReturn();
     String secondToken = tokenFrom(refreshed);
@@ -108,7 +108,7 @@ class AuthenticationIntegrationTests {
         .perform(
             post("/api/v1/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"token\\":\\"" + firstToken + "\\"}"))
+                .content("{\"token\":\"" + firstToken + "\"}"))
         .andExpect(status().isUnauthorized());
 
     mockMvc
@@ -134,7 +134,7 @@ class AuthenticationIntegrationTests {
           .perform(
               post("/api/v1/auth/login")
                   .contentType(MediaType.APPLICATION_JSON)
-                  .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"incorrect\\"}"))
+                  .content("{\"username\":\"" + username + "\",\"password\":\"incorrect\"}"))
           .andExpect(status().isUnauthorized());
     }
     Integer attempts =
@@ -163,7 +163,7 @@ class AuthenticationIntegrationTests {
         .perform(
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
         .andExpect(status().isUnauthorized());
 
     String accountStatus =
@@ -173,7 +173,7 @@ class AuthenticationIntegrationTests {
 
   private String tokenFrom(MvcResult result) throws Exception {
     Matcher matcher =
-        Pattern.compile("\\"accessToken\\":\\"([^\\"]+)\\"")
+        Pattern.compile("\"accessToken\":\"([^\"]+)\"")
             .matcher(result.getResponse().getContentAsString());
     org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
     return matcher.group(1);
