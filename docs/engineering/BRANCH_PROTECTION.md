@@ -16,7 +16,7 @@ Apply these rulesets to both `main` and `develop` in each of the three repositor
 
 ## CI jobs
 
-Each repository defines a `verify` job and an OSV vulnerability-scan job:
+Each repository runs build/test and dependency-vulnerability checks. The backend uses a separate OSV scan job; the frontend and recognition workflows run OSV after resolving dependencies in their verification job:
 
 | Repository | Verification job |
 |---|---|
@@ -24,7 +24,7 @@ Each repository defines a `verify` job and an OSV vulnerability-scan job:
 | `faceattend-frontend` | Node.js 22 / lint / typecheck / tests / production build |
 | `faceattend-recognition` | Python 3.12 / Ruff / pytest / dependency audit |
 
-Use the exact check names displayed by GitHub after the first workflow runs when configuring required status checks. Require the OSV dependency-scan job after its first successful run.
+Use the exact check names displayed by GitHub after the first workflow runs when configuring required status checks. Require all successful verification and dependency-scan checks shown by GitHub after their first successful runs.
 
 ## Operational safeguards
 
