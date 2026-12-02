@@ -19,7 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @WebMvcTest(controllers = ApiErrorHandlingTests.ValidationController.class)
 @Import(GlobalExceptionHandler.class)
-class ApiErrorHandlingTests {
+public class ApiErrorHandlingTests {
 
     @Autowired private MockMvc mockMvc;
 
@@ -38,8 +38,8 @@ class ApiErrorHandlingTests {
     public static class ValidationController {
 
         @PostMapping("/__test/validation")
-        void validate(@Valid @RequestBody ValidationRequest request) {}
+        public void validate(@Valid @RequestBody ValidationRequest request) {}
     }
 
-    record ValidationRequest(@NotBlank String value) {}
+    public record ValidationRequest(@NotBlank String value) {}
 }
