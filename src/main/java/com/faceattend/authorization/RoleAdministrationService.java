@@ -53,7 +53,7 @@ public class RoleAdministrationService {
     ensureAccountExists(targetUserId);
 
     if ("SUPER_ADMIN".equals(roleCode)) {
-      jdbc.queryForObject("SELECT pg_advisory_xact_lock(?)", Object.class, SUPER_ADMIN_CHANGE_LOCK);
+      jdbc.query("SELECT pg_advisory_xact_lock(?)", rs -> {}, SUPER_ADMIN_CHANGE_LOCK);
       Integer activeAdmins =
           jdbc.queryForObject(
               """
