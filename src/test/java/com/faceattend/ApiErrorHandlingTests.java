@@ -8,23 +8,22 @@ import com.faceattend.common.error.GlobalExceptionHandler;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-@WebMvcTest(controllers = ApiErrorHandlingTests.ValidationController.class)
-@Import(GlobalExceptionHandler.class)
-public class ApiErrorHandlingTests {
-
-    @Autowired private MockMvc mockMvc;
+class ApiErrorHandlingTests {
 
     @Test
     void invalidRequestReturnsProblemDetail() throws Exception {
+        MockMvc mockMvc =
+                MockMvcBuilders.standaloneSetup(new ValidationController())
+                        .setControllerAdvice(new GlobalExceptionHandler())
+                        .build();
+
         mockMvc.perform(
                         post("/__test/validation")
                                 .contentType(MediaType.APPLICATION_JSON)
