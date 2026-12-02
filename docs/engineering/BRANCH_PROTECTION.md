@@ -16,7 +16,7 @@ Apply these rulesets to both `main` and `develop` in each of the three repositor
 
 ## CI jobs
 
-Each repository defines a `verify` job and a pull-request-only `dependency-review` job:
+Each repository defines a `verify` job and an OSV vulnerability-scan job:
 
 | Repository | Verification job |
 |---|---|
@@ -24,7 +24,7 @@ Each repository defines a `verify` job and a pull-request-only `dependency-revie
 | `faceattend-frontend` | Node.js 22 / lint / typecheck / tests / production build |
 | `faceattend-recognition` | Python 3.12 / Ruff / pytest / dependency audit |
 
-Use the exact check names displayed by GitHub after the first workflow runs when configuring required status checks. Require the dependency-review job on pull requests after confirming GitHub dependency graph/dependency review is available for the private repository.
+Use the exact check names displayed by GitHub after the first workflow runs when configuring required status checks. Require the OSV dependency-scan job after its first successful run.
 
 ## Operational safeguards
 
@@ -39,4 +39,5 @@ Use the exact check names displayed by GitHub after the first workflow runs when
 - The frontend repository does not yet contain a committed npm lockfile. Its CI currently installs from the declared semver ranges; commit a reviewed `package-lock.json` and switch to `npm ci` for reproducible installs.
 - The recognition repository does not yet contain a committed `uv.lock`. CI resolves the declared compatible ranges during setup; commit a reviewed lockfile and use locked sync for reproducible installs.
 - The backend Liquibase/Testcontainers integration tests have not been run locally; the first successful backend CI run is the validation gate.
+- OSV scanning is used instead of GitHub Dependency Review because Dependency Review is not supported by the current private-repository security configuration.
 - Do not mark any job as a required check until GitHub has reported its actual check context and a successful run.
