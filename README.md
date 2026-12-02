@@ -67,3 +67,5 @@ commit credentials, production data, employee records, camera captures or biomet
 - feature/issue-<number>-<description>: issue-scoped work; open a PR into develop.
 
 Do not bypass failed checks. A missing check is not a passing check.
+
+CI jobs and recommended GitHub rulesets are documented in [branch protection and CI policy](docs/engineering/BRANCH_PROTECTION.md).
