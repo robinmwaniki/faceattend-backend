@@ -59,6 +59,13 @@ public class AccountRecoveryService {
           HttpStatus.TOO_MANY_REQUESTS, "Recovery token issuance limit reached");
     }
 
+    jdbc.update(
+        """
+        UPDATE account_recovery_token
+        SET consumed_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND consumed_at IS NULL
+        """,
+        userId);
     String rawToken = tokens.newToken();
     Instant expiresAt =
         jdbc.queryForObject(
@@ -96,7 +103,7 @@ public class AccountRecoveryService {
 
     RecoveryToken recoveryToken = recoveryTokens.getFirst();
     String accountStatus = lockAccount(recoveryToken.userId());
-    if ("DISABLED".equals(accountStatus)) {
+    if (!"ACTIVE".equals(accountStatus) && !"LOCKED".equals(accountStatus)) {
       throw invalidRecoveryToken();
     }
 
@@ -112,6 +119,13 @@ public class AccountRecoveryService {
       throw invalidRecoveryToken();
     }
 
+    jdbc.update(
+        """
+        UPDATE account_recovery_token
+        SET consumed_at = CURRENT_TIMESTAMP
+        WHERE user_id = ? AND consumed_at IS NULL
+        """,
+        recoveryToken.userId());
     jdbc.update(
         """
         UPDATE user_account
