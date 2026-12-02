@@ -6,9 +6,9 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -49,7 +49,6 @@ class AuthenticationIntegrationTests {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
-  @Autowired private ObjectMapper objectMapper;
 
   private final UUID userId = UUID.randomUUID();
   private final String username = "auth-test-" + UUID.randomUUID();
@@ -78,8 +77,7 @@ class AuthenticationIntegrationTests {
   void loginMeRefreshAndLogoutEnforceSessionLifecycle() throws Exception {
     MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(
-                java.util.Map.of("username", username, "password", password))))
+            .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.tokenType").value("Bearer"))
         .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
@@ -92,7 +90,7 @@ class AuthenticationIntegrationTests {
 
     MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(objectMapper.writeValueAsString(java.util.Map.of("token", firstToken))))
+            .content("{\\"token\\":\\"" + firstToken + "\\"}"))
         .andExpect(status().isOk())
         .andReturn();
     String secondToken = tokenFrom(refreshed);
@@ -113,8 +111,7 @@ class AuthenticationIntegrationTests {
     for (int attempt = 0; attempt < 5; attempt++) {
       mockMvc.perform(post("/api/v1/auth/login")
               .contentType(MediaType.APPLICATION_JSON)
-              .content(objectMapper.writeValueAsString(
-                  java.util.Map.of("username", username, "password", "incorrect"))))
+              .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"incorrect\\"}"))
           .andExpect(status().isUnauthorized());
     }
     Integer attempts = jdbc.queryForObject(
@@ -126,7 +123,9 @@ class AuthenticationIntegrationTests {
   }
 
   private String tokenFrom(MvcResult result) throws Exception {
-    JsonNode json = objectMapper.readTree(result.getResponse().getContentAsString());
-    return json.get("accessToken").asText();
+    Matcher matcher = Pattern.compile("\\\"accessToken\\\":\\\"([^\\\"]+)\\\"")
+        .matcher(result.getResponse().getContentAsString());
+    org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
+    return matcher.group(1);
   }
 }
