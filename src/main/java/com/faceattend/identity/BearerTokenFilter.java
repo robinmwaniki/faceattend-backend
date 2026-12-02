@@ -26,26 +26,39 @@ public class BearerTokenFilter extends OncePerRequestFilter {
   }
 
   @Override
-  protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response,
-      FilterChain filterChain) throws ServletException, IOException {
+  protected void doFilterInternal(
+      HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
+      throws ServletException, IOException {
     String header = request.getHeader("Authorization");
     if (header != null && header.startsWith("Bearer ")) {
       String raw = header.substring(7).trim();
       if (!raw.isEmpty()) {
-        List<Principal> principals = jdbc.query(
-            "SELECT u.id, u.username FROM user_session s JOIN user_account u ON u.id = s.user_id "
-                + "WHERE s.token_hash = ? AND s.revoked_at IS NULL AND s.expires_at > CURRENT_TIMESTAMP "
-                + "AND u.status = 'ACTIVE'",
-            (rs, row) -> new Principal(rs.getObject("id", UUID.class), rs.getString("username"), List.of()),
-            tokens.hash(raw));
+        List<Principal> principals =
+            jdbc.query(
+                "SELECT u.id, u.username FROM user_session s "
+                    + "JOIN user_account u ON u.id = s.user_id "
+                    + "WHERE s.token_hash = ? AND s.revoked_at IS NULL "
+                    + "AND s.expires_at > CURRENT_TIMESTAMP AND u.status = 'ACTIVE'",
+                (rs, row) ->
+                    new Principal(
+                        rs.getObject("id", UUID.class), rs.getString("username"), List.of()),
+                tokens.hash(raw));
         if (!principals.isEmpty()) {
           Principal base = principals.getFirst();
-          List<String> roles = jdbc.query(
-              "SELECT r.code FROM role r JOIN user_role ur ON ur.role_id = r.id WHERE ur.user_id = ?",
-              (rs, row) -> rs.getString("code"), base.userId());
+          List<String> roles =
+              jdbc.query(
+                  "SELECT r.code FROM role r JOIN user_role ur ON ur.role_id = r.id "
+                      + "WHERE ur.user_id = ?",
+                  (rs, row) -> rs.getString("code"),
+                  base.userId());
           Principal principal = new Principal(base.userId(), base.username(), roles);
-          var authentication = new UsernamePasswordAuthenticationToken(principal, null,
-              roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList());
+          var authentication =
+              new UsernamePasswordAuthenticationToken(
+                  principal,
+                  null,
+                  roles.stream()
+                      .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
+                      .toList());
           SecurityContextHolder.getContext().setAuthentication(authentication);
         }
       }
