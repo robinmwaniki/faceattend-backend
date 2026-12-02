@@ -46,7 +46,7 @@ class LiquibaseMigrationIntegrationTest {
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(2);
+    assertThat(executedChangesets).isEqualTo(3);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
   }
