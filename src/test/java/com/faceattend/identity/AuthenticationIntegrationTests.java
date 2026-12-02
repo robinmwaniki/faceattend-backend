@@ -105,7 +105,7 @@ class AuthenticationIntegrationTests {
                     .content("{\"token\":\"" + firstToken + "\"}"))
             .andExpect(status().isOk())
             .andReturn();
-    String secondToken = tokenFrom(refreshed);
+    String secondToken = tokenFrom(refreshed);\n\n    mockMvc\n        .perform(\n            post("/api/v1/auth/refresh")\n                .contentType(MediaType.APPLICATION_JSON)\n                .content("{\\\"token\\\":\\\"" + firstToken + "\\\"}"))\n        .andExpect(status().isUnauthorized());
 
     mockMvc
         .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
