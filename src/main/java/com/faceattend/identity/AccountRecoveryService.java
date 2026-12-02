@@ -167,8 +167,7 @@ public class AccountRecoveryService {
             WHERE user_id = ? AND revoked_at IS NULL
             """,
             userId);
-    auditEventService.record(
-        actor.userId(), "SESSIONS_REVOKED", "USER_ACCOUNT", userId, "SUCCESS");
+    auditEventService.record(actor.userId(), "SESSIONS_REVOKED", "USER_ACCOUNT", userId, "SUCCESS");
     return new SessionRevocationResponse(revoked);
   }
 
