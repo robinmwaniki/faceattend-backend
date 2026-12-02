@@ -4,7 +4,6 @@ import com.faceattend.identity.AccountRecoveryModels.RecoveryTokenResponse;
 import com.faceattend.identity.AccountRecoveryModels.SessionRevocationResponse;
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.audit.AuditEventService;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -18,8 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 @Service
 public class AccountRecoveryService {
-  private static final Duration RECOVERY_TOKEN_TTL = Duration.ofMinutes(15);
-  private static final Duration ISSUANCE_WINDOW = Duration.ofHours(1);
   private static final int MAX_ISSUANCES_PER_ACCOUNT_PER_WINDOW = 3;
 
   private final JdbcTemplate jdbc;
@@ -84,16 +81,14 @@ public class AccountRecoveryService {
     List<RecoveryToken> recoveryTokens =
         jdbc.query(
             """
-            SELECT id, user_id, expires_at
+            SELECT id, user_id
             FROM account_recovery_token
             WHERE token_hash = ? AND consumed_at IS NULL
             FOR UPDATE
             """,
             (rs, row) ->
                 new RecoveryToken(
-                    rs.getObject("id", UUID.class),
-                    rs.getObject("user_id", UUID.class),
-                    rs.getTimestamp("expires_at").toInstant()),
+                    rs.getObject("id", UUID.class), rs.getObject("user_id", UUID.class)),
             tokenHash);
     if (recoveryTokens.isEmpty()) {
       throw invalidRecoveryToken();
@@ -190,5 +185,5 @@ public class AccountRecoveryService {
         HttpStatus.UNAUTHORIZED, "Invalid or expired recovery token");
   }
 
-  private record RecoveryToken(UUID id, UUID userId, Instant expiresAt) {}
+  private record RecoveryToken(UUID id, UUID userId) {}
 }
