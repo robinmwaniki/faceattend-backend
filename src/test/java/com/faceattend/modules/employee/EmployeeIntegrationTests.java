@@ -282,6 +282,26 @@ class EmployeeIntegrationTests {
   }
 
   @Test
+  void inactiveDepartmentsAreExcludedFromManagerScopedReads() throws Exception {
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    UUID employeeRecordId =
+        createEmployee(hrToken, "EMP-INACTIVE-DEPT", "Scoped", "Person", departmentA, null);
+    String managerToken = authService.login(managerUsername, password).accessToken();
+    jdbc.update("UPDATE department SET active = FALSE WHERE id = ?", departmentA);
+
+    mockMvc
+        .perform(
+            get("/api/v1/employees").header("Authorization", "Bearer " + managerToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.totalElements").value(0));
+    mockMvc
+        .perform(
+            get("/api/v1/employees/" + employeeRecordId)
+                .header("Authorization", "Bearer " + managerToken))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
   void employeeListSupportsPaginationAndDepartmentFiltering() throws Exception {
     String hrToken = authService.login(hrUsername, password).accessToken();
     createEmployee(hrToken, "EMP-301", "First", "Person", departmentA, null);
@@ -317,6 +337,14 @@ class EmployeeIntegrationTests {
                 .header("Authorization", "Bearer " + employeeToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(employeeBody("EMP-402", "No", "Access", departmentA, null)))
+        .andExpect(status().isForbidden());
+    String managerToken = authService.login(managerUsername, password).accessToken();
+    mockMvc
+        .perform(
+            post("/api/v1/employees")
+                .header("Authorization", "Bearer " + managerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(employeeBody("EMP-403", "No", "Access", departmentA, null)))
         .andExpect(status().isForbidden());
     mockMvc
         .perform(
