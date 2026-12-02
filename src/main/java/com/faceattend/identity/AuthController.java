@@ -37,7 +37,8 @@ public class AuthController {
 
   @DeleteMapping("/logout")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void logout(@org.springframework.web.bind.annotation.RequestHeader("Authorization") String header) {
+  public void logout(
+      @org.springframework.web.bind.annotation.RequestHeader("Authorization") String header) {
     if (header.startsWith("Bearer ")) authService.logout(header.substring(7).trim());
   }
 
