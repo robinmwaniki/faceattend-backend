@@ -154,8 +154,7 @@ public class AuditEventService {
     long expectedSequence = 1;
     String expectedPreviousHash = ZERO_HASH;
     for (AuditRow row : rows) {
-      if (row.sequence() != expectedSequence
-          || !expectedPreviousHash.equals(row.previousHash())) {
+      if (row.sequence() != expectedSequence || !expectedPreviousHash.equals(row.previousHash())) {
         return new IntegrityResult(false, expectedSequence - 1, "Audit chain sequence is invalid");
       }
       String calculated =
@@ -186,7 +185,8 @@ public class AuditEventService {
     if (head == null
         || head.lastSequence() != rows.size()
         || !expectedPreviousHash.equals(head.lastHash().trim())) {
-      return new IntegrityResult(false, rows.size(), "Audit chain head does not match the event log");
+      return new IntegrityResult(
+          false, rows.size(), "Audit chain head does not match the event log");
     }
     return new IntegrityResult(true, rows.size(), "Audit chain is valid");
   }
