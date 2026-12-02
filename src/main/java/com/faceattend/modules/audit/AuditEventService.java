@@ -7,6 +7,7 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
@@ -14,6 +15,7 @@ import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -46,7 +48,7 @@ public class AuditEventService {
 
     long sequence = Math.addExact(head.lastSequence(), 1);
     UUID eventId = UUID.randomUUID();
-    Instant occurredAt = Instant.now();
+    Instant occurredAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     String correlationId = MDC.get("correlationId");
     if (correlationId == null || correlationId.isBlank()) {
       correlationId = "internal-" + UUID.randomUUID();
@@ -125,7 +127,7 @@ public class AuditEventService {
         offset);
   }
 
-  @Transactional(readOnly = true)
+  @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
   public IntegrityResult verifyIntegrity() {
     List<AuditRow> rows =
         jdbc.query(
