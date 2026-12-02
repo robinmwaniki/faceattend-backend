@@ -9,7 +9,7 @@ Only a Super Admin can issue a recovery token:
 - `POST /api/v1/admin/users/{userId}/recovery-tokens`
 - The target account must be ACTIVE or LOCKED; DISABLED and PENDING accounts are not eligible.
 - Tokens contain 256 bits of cryptographically secure random data, expire after 15 minutes and are stored only as SHA-256 token hashes.
-- Issuance is limited to three tokens per target account per rolling hour. Account row locking serializes concurrent issuance.
+- Issuance is limited to three tokens per target account per rolling hour. Account row locking serializes concurrent issuance, and each new issuance invalidates any previously unconsumed token for that account.
 - The raw token is returned once to the authenticated Super Admin. It must be delivered to the employee through an approved secure out-of-band channel. Do not copy it into email logs, tickets, chat history or application logs.
 - An approved email/SMS delivery provider has not been selected. Do not add an unapproved delivery integration or log raw tokens as a workaround.
 
