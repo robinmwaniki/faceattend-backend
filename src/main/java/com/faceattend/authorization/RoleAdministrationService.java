@@ -1,6 +1,7 @@
 package com.faceattend.authorization;
 
 import com.faceattend.identity.AuthModels.Principal;
+import com.faceattend.modules.audit.AuditEventService;
 import java.util.Locale;
 import java.util.Set;
 import java.util.UUID;
@@ -18,9 +19,11 @@ public class RoleAdministrationService {
   private static final long SUPER_ADMIN_CHANGE_LOCK = 714_2026L;
 
   private final JdbcTemplate jdbc;
+  private final AuditEventService auditEventService;
 
-  public RoleAdministrationService(JdbcTemplate jdbc) {
+  public RoleAdministrationService(JdbcTemplate jdbc, AuditEventService auditEventService) {
     this.jdbc = jdbc;
+    this.auditEventService = auditEventService;
   }
 
   @PreAuthorize("hasAuthority('ROLE_SUPER_ADMIN')")
@@ -131,5 +134,6 @@ public class RoleAdministrationService {
         targetId,
         action,
         roleCode);
+    auditEventService.record(actorId, action, "USER_ACCOUNT", targetId, "SUCCESS");
   }
 }

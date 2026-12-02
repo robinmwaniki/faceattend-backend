@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="005-tamper-evident-audit-log" author="robin">
+        <sql>
+            CREATE TABLE audit_chain_head (
+                id SMALLINT PRIMARY KEY,
+                last_sequence BIGINT NOT NULL DEFAULT 0,
+                last_hash CHAR(64) NOT NULL DEFAULT
+                    '0000000000000000000000000000000000000000000000000000000000000000',
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_audit_chain_head_singleton CHECK (id = 1),
+                CONSTRAINT ck_audit_chain_head_sequence CHECK (last_sequence >= 0)
+            );
+            INSERT INTO audit_chain_head (id) VALUES (1);
+
+            CREATE TABLE audit_event (
+                sequence BIGINT PRIMARY KEY,
+                id UUID NOT NULL DEFAULT gen_random_uuid(),
+                actor_user_id UUID,
+                event_type VARCHAR(100) NOT NULL,
+                target_type VARCHAR(60) NOT NULL,
+                target_id UUID,
+                outcome VARCHAR(20) NOT NULL,
+                correlation_id VARCHAR(100) NOT NULL,
+                occurred_at TIMESTAMPTZ NOT NULL,
+                previous_hash CHAR(64) NOT NULL,
+                event_hash CHAR(64) NOT NULL,
+                CONSTRAINT uq_audit_event_id UNIQUE (id),
+                CONSTRAINT ck_audit_event_sequence CHECK (sequence > 0),
+                CONSTRAINT ck_audit_event_type
+                    CHECK (event_type ~ '^[A-Z][A-Z0-9_.-]{0,99}$'),
+                CONSTRAINT ck_audit_event_target_type
+                    CHECK (target_type ~ '^[A-Z][A-Z0-9_.-]{0,59}$'),
+                CONSTRAINT ck_audit_event_outcome
+                    CHECK (outcome IN ('SUCCESS', 'DENIED', 'FAILURE')),
+                CONSTRAINT ck_audit_event_correlation_not_blank
+                    CHECK (length(trim(correlation_id)) > 0),
+                CONSTRAINT ck_audit_event_previous_hash
+                    CHECK (previous_hash ~ '^[0-9a-f]{64}$'),
+                CONSTRAINT ck_audit_event_hash
+                    CHECK (event_hash ~ '^[0-9a-f]{64}$')
+            );
+
+            CREATE INDEX ix_audit_event_actor_sequence
+                ON audit_event(actor_user_id, sequence DESC);
+            CREATE INDEX ix_audit_event_target_sequence
+                ON audit_event(target_type, target_id, sequence DESC);
+            CREATE INDEX ix_audit_event_occurred_at
+                ON audit_event(occurred_at DESC);
+
+        </sql>
+        <sql>
+            CREATE FUNCTION reject_audit_event_mutation()
+            RETURNS trigger
+            LANGUAGE plpgsql
+            AS 'BEGIN RAISE EXCEPTION ''audit_event is append-only''; END;';
+        </sql>
+        <sql>
+            CREATE TRIGGER trg_audit_event_append_only
+                BEFORE UPDATE OR DELETE ON audit_event
+                FOR EACH ROW EXECUTE FUNCTION reject_audit_event_mutation();
+        </sql>
+        <rollback>
+            <sql>
+                DROP TRIGGER IF EXISTS trg_audit_event_append_only ON audit_event;
+                DROP FUNCTION IF EXISTS reject_audit_event_mutation();
+            </sql>
+            <dropTable tableName="audit_event"/>
+            <dropTable tableName="audit_chain_head"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
