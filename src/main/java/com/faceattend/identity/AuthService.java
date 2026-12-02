@@ -30,7 +30,7 @@ public class AuthService {
     this.tokens = tokens;
   }
 
-  @Transactional
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   public AuthResponse login(String username, String password) {
     String normalized = username.trim().toLowerCase(java.util.Locale.ROOT);
     List<Account> accounts = jdbc.query(
@@ -38,12 +38,17 @@ public class AuthService {
             + "FROM user_account WHERE username_normalized = ? FOR UPDATE",
         (rs, row) -> mapAccount(rs), normalized);
     if (accounts.isEmpty()) {
-      passwordEncoder.matches(password, "$2a$10$7EqJtq98hPqEX7fNZaFWoO5u5YqV6V7z6z0j1z6z0j1z6z0j1z0jK");
+      passwordEncoder.matches(password, "$2a$10$N9qo8uLOickgx2ZMRZoMyeIjZAgcfl7p92ldGxad68LJZdL17lhWy");
       throw unauthorized();
     }
     Account account = accounts.getFirst();
     Instant now = Instant.now();
-    if (!"ACTIVE".equals(account.status()) || (account.lockedUntil() != null && account.lockedUntil().isAfter(now))) {
+    if ("LOCKED".equals(account.status()) && account.lockedUntil() != null
+        && !account.lockedUntil().isAfter(now)) {
+      jdbc.update("UPDATE user_account SET status = 'ACTIVE', failed_login_attempts = 0, "
+          + "locked_until = NULL, updated_at = CURRENT_TIMESTAMP WHERE id = ?", account.id());
+    } else if (!"ACTIVE".equals(account.status())
+        || (account.lockedUntil() != null && account.lockedUntil().isAfter(now))) {
       throw unauthorized();
     }
     if (!passwordEncoder.matches(password, account.passwordHash())) {
