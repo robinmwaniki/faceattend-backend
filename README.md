@@ -8,28 +8,24 @@ The backend is the authoritative application layer for FaceAttend, a kiosk-only 
 - Spring Boot 4.2.0
 - Maven 3.9+
 - Spring MVC, Jakarta Validation and Actuator
-- PostgreSQL 17 and Flyway for versioned schema migrations.
+- PostgreSQL 17 and Liquibase for versioned schema migrations.
 
 ## Architecture
 
-FaceAttend uses a **modular monolith**. Business capabilities are separated into modules within one deployable backend:
+FaceAttend uses a modular monolith. Business capabilities are separated into modules:
+identity and access control; employees and departments; kiosk fleet and device identity;
+attendance and corrections; biometric enrollment metadata and recognition integration;
+reporting, notifications and audit.
 
-- Identity and access control
-- Employees and departments
-- Kiosk fleet and device identity
-- Attendance and corrections
-- Biometric enrollment metadata and recognition integration
-- Reporting, notifications and audit
+The backend owns authorization, attendance policy, authoritative timestamps and attendance
+records. The recognition service cannot write attendance records.
 
-The backend owns authorization, attendance policy, authoritative timestamps and attendance records. The recognition service cannot write attendance records.
-
-See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
+See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
+[engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
 ## Local development
 
 Requirements: JDK 21, Maven 3.9+ and Docker Compose.
-
-Prepare the local environment file and start PostgreSQL:
 
 ~~~bash
 cp .env.example .env
@@ -37,10 +33,10 @@ docker compose up -d postgres
 docker compose ps
 ~~~
 
-Edit .env and replace the placeholder database password before starting the container.
-See [the database conventions](docs/database/DATABASE_CONVENTIONS.md) and
-[the local development guide](docs/development/LOCAL_DEVELOPMENT.md) for Windows
-PowerShell commands, connection settings, health checks, shutdown and local database reset.
+Replace the placeholder database password in .env before starting the container. See
+[database conventions](docs/database/DATABASE_CONVENTIONS.md) and
+[local development](docs/development/LOCAL_DEVELOPMENT.md) for connection settings,
+migration behavior, health checks and reset safety.
 
 Run the backend:
 
@@ -49,15 +45,11 @@ mvn clean verify
 mvn spring-boot:run
 ~~~
 
-The default profile is local. The application listens on port 8080 by default; override it with SERVER_PORT.
+The default profile is local. The application listens on port 8080 by default; override
+it with SERVER_PORT.
 
-Health probes:
-
-- GET /actuator/health
-- GET /actuator/health/liveness
-- GET /actuator/health/readiness
-
-Every HTTP response includes a server-generated X-Correlation-ID. Health responses intentionally do not expose internal dependency details.
+Health probes: GET /actuator/health, /actuator/health/liveness and /actuator/health/readiness.
+Every HTTP response includes a server-generated X-Correlation-ID.
 
 ## Configuration profiles
 
@@ -65,7 +57,8 @@ Every HTTP response includes a server-generated X-Correlation-ID. Health respons
 - test: quiet deterministic test configuration.
 - prod: structured JSON logging and hardened error responses.
 
-Secrets are supplied through environment variables or a managed secret store. Do not commit credentials, production data, employee records, camera captures or biometric templates.
+Secrets are supplied through environment variables or a managed secret store. Never
+commit credentials, production data, employee records, camera captures or biometric templates.
 
 ## Branch workflow
 

@@ -16,7 +16,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @SpringBootTest
 @ActiveProfiles("test")
 @Testcontainers
-class FlywayMigrationIntegrationTest {
+class LiquibaseMigrationIntegrationTest {
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
@@ -35,16 +35,16 @@ class FlywayMigrationIntegrationTest {
     @Autowired private JdbcTemplate jdbcTemplate;
 
     @Test
-    void appliesBaselineMigrationToAnEmptyDatabase() {
-        Integer successfulMigrations =
+    void appliesBaselineExactlyOnceToAnEmptyDatabase() {
+        Integer executedChangesets =
                 jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM flyway_schema_history WHERE success = TRUE",
+                        "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'",
                         Integer.class);
         String migratedTable =
                 jdbcTemplate.queryForObject(
                         "SELECT to_regclass('public.platform_metadata')::text", String.class);
 
-        assertThat(successfulMigrations).isEqualTo(1);
+        assertThat(executedChangesets).isEqualTo(1);
         assertThat(migratedTable).isEqualTo("platform_metadata");
     }
 
@@ -73,5 +73,23 @@ class FlywayMigrationIntegrationTest {
 
         assertThat(idType).isEqualTo("uuid");
         assertThat(createdAtType).isEqualTo("timestamp with time zone");
+    }
+
+    @Test
+    void baselineCreatesExpectedDatabaseConstraints() {
+        Integer constraintCount =
+                jdbcTemplate.queryForObject(
+                        """
+                        SELECT COUNT(*)
+                        FROM pg_constraint
+                        WHERE conrelid = 'public.platform_metadata'::regclass
+                          AND conname IN (
+                            'uq_platform_metadata_key',
+                            'ck_platform_metadata_key_not_blank'
+                          )
+                        """,
+                        Integer.class);
+
+        assertThat(constraintCount).isEqualTo(2);
     }
 }

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="001-platform-metadata-baseline" author="robin">
+        <sql>
+            CREATE TABLE platform_metadata (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                metadata_key VARCHAR(100) NOT NULL,
+                metadata_value TEXT NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_platform_metadata_key UNIQUE (metadata_key),
+                CONSTRAINT ck_platform_metadata_key_not_blank
+                    CHECK (length(trim(metadata_key)) > 0)
+            )
+        </sql>
+        <sql>
+            COMMENT ON TABLE platform_metadata IS
+                'Domain-neutral platform metadata; contains no employee, attendance or biometric records.'
+        </sql>
+        <rollback>
+            <dropTable tableName="platform_metadata"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -11,12 +11,11 @@ spring:
       connection-timeout: 30000
       validation-timeout: 5000
       connection-init-sql: SET TIME ZONE 'UTC'
-  flyway:
+  liquibase:
     enabled: true
-    locations: classpath:db/migration
-    validate-on-migrate: true
-    clean-disabled: true
-    baseline-on-migrate: false
+    change-log: classpath:db/changelog/db.changelog-master.xml
+    drop-first: false
+    test-rollback-on-update: false
   profiles:
     default: local
   jackson:
