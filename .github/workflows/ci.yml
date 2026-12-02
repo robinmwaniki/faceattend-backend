@@ -1,0 +1,45 @@
+name: Backend CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+  push:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backend-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Java 21 / Maven verify / PostgreSQL integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: Verify build, formatting, unit tests and Liquibase migrations
+        run: mvn --batch-mode --no-transfer-progress --color=never clean verify
+
+  dependency-scan:
+    name: OSV dependency vulnerability scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Scan Maven dependencies for known vulnerabilities
+        run: docker run --rm -v "${{ github.workspace }}:/src" -w /src ghcr.io/google/osv-scanner:v2.7.1 scan source --recursive .
