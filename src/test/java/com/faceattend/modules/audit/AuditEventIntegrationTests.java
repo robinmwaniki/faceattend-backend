@@ -18,8 +18,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.dao.DataAccessException;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -123,15 +123,13 @@ class AuditEventIntegrationTests {
     String employeeToken = authService.login(employeeUsername, password).accessToken();
     mockMvc
         .perform(
-            get("/api/v1/admin/audit-events")
-                .header("Authorization", "Bearer " + employeeToken))
+            get("/api/v1/admin/audit-events").header("Authorization", "Bearer " + employeeToken))
         .andExpect(status().isForbidden());
 
     String adminToken = authService.login(adminUsername, password).accessToken();
     mockMvc
         .perform(
-            get("/api/v1/admin/audit-events")
-                .header("Authorization", "Bearer " + adminToken))
+            get("/api/v1/admin/audit-events").header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk());
     mockMvc
         .perform(
