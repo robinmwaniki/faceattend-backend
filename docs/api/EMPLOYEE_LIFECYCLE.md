@@ -67,7 +67,7 @@ Create, update, deactivate and reactivate actions append `EMPLOYEE_CREATED`, `EM
 | Invalid or malformed request | 400 |
 | Unauthenticated request | 401 |
 | Authenticated caller lacks role/scope | 403 |
-| Employee or department does not exist | 404 |
+| Employee or department does not exist | 404 for HR/Super Admin and department filters; out-of-scope employee IDs are intentionally hidden behind 403 |
 | Duplicate employee number or account link | 409 |
 | Inactive department or repeated lifecycle transition | 409 |
 
