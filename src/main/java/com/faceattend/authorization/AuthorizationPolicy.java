@@ -35,7 +35,7 @@ public class AuthorizationPolicy {
   }
 
   public boolean canManageKiosks(Authentication authentication) {
-    return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
+    return hasAnyRole(authentication, "SUPER_ADMIN");
   }
 
   public boolean canReviewAttendance(Authentication authentication) {
