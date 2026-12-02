@@ -53,6 +53,7 @@ public class AuthService {
     if (!"ACTIVE".equals(account.status())) {
       throw unauthorized();
     }
+    int failedAttempts = account.failedAttempts();
     if (account.lockedUntil() != null) {
       if (account.lockedUntil().isAfter(now)) {
         throw unauthorized();
@@ -61,10 +62,11 @@ public class AuthService {
           "UPDATE user_account SET failed_login_attempts = 0, locked_until = NULL, "
               + "updated_at = CURRENT_TIMESTAMP WHERE id = ?",
           account.id());
+      failedAttempts = 0;
     }
 
     if (!passwordEncoder.matches(password, account.passwordHash())) {
-      int attempts = account.failedAttempts() + 1;
+      int attempts = failedAttempts + 1;
       if (attempts >= MAX_FAILED_ATTEMPTS) {
         jdbc.update(
             "UPDATE user_account SET failed_login_attempts = ?, locked_until = ?, "
@@ -171,8 +173,13 @@ public class AuthService {
   }
 
   private record Account(
-      UUID id, String username, String passwordHash, String status, int failedAttempts,
+      UUID id,
+      String username,
+      String passwordHash,
+      String status,
+      int failedAttempts,
       Instant lockedUntil) {}
 
-  private record Session(UUID id, UUID userId, Instant expiresAt, String username, String status) {}
+  private record Session(
+      UUID id, UUID userId, Instant expiresAt, String username, String status) {}
 }
