@@ -75,56 +75,79 @@ class AuthenticationIntegrationTests {
 
   @Test
   void loginMeRefreshAndLogoutEnforceSessionLifecycle() throws Exception {
-    MvcResult login = mockMvc.perform(post("/api/v1/auth/login")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.tokenType").value("Bearer"))
-        .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
-        .andReturn();
+    MvcResult login =
+        mockMvc
+            .perform(
+                post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"username\":\""
+                            + username
+                            + "\",\"password\":\""
+                            + password
+                            + "\"}"))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tokenType").value("Bearer"))
+            .andExpect(jsonPath("$.roles[0]").value("EMPLOYEE"))
+            .andReturn();
 
     String firstToken = tokenFrom(login);
-    mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
+    mockMvc
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.username").value(username));
 
-    MvcResult refreshed = mockMvc.perform(post("/api/v1/auth/refresh")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\\"token\\":\\"" + firstToken + "\\"}"))
-        .andExpect(status().isOk())
-        .andReturn();
+    MvcResult refreshed =
+        mockMvc
+            .perform(
+                post("/api/v1/auth/refresh")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"token\":\"" + firstToken + "\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
     String secondToken = tokenFrom(refreshed);
 
-    mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
+    mockMvc
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + firstToken))
         .andExpect(status().isUnauthorized());
-    mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
+    mockMvc
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isOk());
 
-    mockMvc.perform(delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
+    mockMvc
+        .perform(delete("/api/v1/auth/logout").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isNoContent());
-    mockMvc.perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
+    mockMvc
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + secondToken))
         .andExpect(status().isUnauthorized());
   }
 
   @Test
   void repeatedInvalidPasswordsLockAccount() throws Exception {
     for (int attempt = 0; attempt < 5; attempt++) {
-      mockMvc.perform(post("/api/v1/auth/login")
-              .contentType(MediaType.APPLICATION_JSON)
-              .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"incorrect\\"}"))
+      mockMvc
+          .perform(
+              post("/api/v1/auth/login")
+                  .contentType(MediaType.APPLICATION_JSON)
+                  .content(
+                      "{\"username\":\""
+                          + username
+                          + "\",\"password\":\"incorrect\"}"))
           .andExpect(status().isUnauthorized());
     }
-    Integer attempts = jdbc.queryForObject(
-        "SELECT failed_login_attempts FROM user_account WHERE id = ?", Integer.class, userId);
-    String accountStatus = jdbc.queryForObject(
-        "SELECT status FROM user_account WHERE id = ?", String.class, userId);
+    Integer attempts =
+        jdbc.queryForObject(
+            "SELECT failed_login_attempts FROM user_account WHERE id = ?", Integer.class, userId);
+    String accountStatus =
+        jdbc.queryForObject("SELECT status FROM user_account WHERE id = ?", String.class, userId);
     org.junit.jupiter.api.Assertions.assertEquals(5, attempts);
     org.junit.jupiter.api.Assertions.assertEquals("LOCKED", accountStatus);
   }
 
   private String tokenFrom(MvcResult result) throws Exception {
-    Matcher matcher = Pattern.compile("\\\"accessToken\\\":\\\"([^\\\"]+)\\\"")
-        .matcher(result.getResponse().getContentAsString());
+    Matcher matcher =
+        Pattern.compile("\"accessToken\":\"([^\"]+)\"")
+            .matcher(result.getResponse().getContentAsString());
     org.junit.jupiter.api.Assertions.assertTrue(matcher.find());
     return matcher.group(1);
   }
