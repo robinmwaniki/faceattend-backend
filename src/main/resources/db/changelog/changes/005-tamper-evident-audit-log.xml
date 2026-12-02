@@ -53,15 +53,11 @@
                 ON audit_event(occurred_at DESC);
 
         </sql>
-        <sql splitStatements="false">
+        <sql>
             CREATE FUNCTION reject_audit_event_mutation()
             RETURNS trigger
             LANGUAGE plpgsql
-            AS $
-            BEGIN
-                RAISE EXCEPTION 'audit_event is append-only';
-            END;
-            $;
+            AS 'BEGIN RAISE EXCEPTION ''audit_event is append-only''; END;';
         </sql>
         <sql>
             CREATE TRIGGER trg_audit_event_append_only
