@@ -56,9 +56,7 @@ public class BearerTokenFilter extends OncePerRequestFilter {
               new UsernamePasswordAuthenticationToken(
                   principal,
                   null,
-                  roles.stream()
-                      .map(role -> new SimpleGrantedAuthority("ROLE_" + role))
-                      .toList());
+                  roles.stream().map(role -> new SimpleGrantedAuthority("ROLE_" + role)).toList());
           SecurityContextHolder.getContext().setAuthentication(authentication);
         }
       }
