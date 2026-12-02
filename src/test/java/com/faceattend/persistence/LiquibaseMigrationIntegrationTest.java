@@ -35,27 +35,31 @@ class LiquibaseMigrationIntegrationTest {
   @Autowired private JdbcTemplate jdbcTemplate;
 
   @Test
-  void appliesBaselineExactlyOnceToAnEmptyDatabase() {
+  void appliesAllChangesetsExactlyOnceToAnEmptyDatabase() {
     Integer executedChangesets =
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'", Integer.class);
     String migratedTable =
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.platform_metadata')::text", String.class);
+    String accountTable =
+        jdbcTemplate.queryForObject(
+            "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(1);
+    assertThat(executedChangesets).isEqualTo(2);
     assertThat(migratedTable).isEqualTo("platform_metadata");
+    assertThat(accountTable).isEqualTo("user_account");
   }
 
   @Test
-  void baselineUsesUuidAndTimezoneAwareTimestamps() {
+  void identityTablesUseUuidAndTimezoneAwareTimestamps() {
     String idType =
         jdbcTemplate.queryForObject(
             """
             SELECT data_type
             FROM information_schema.columns
             WHERE table_schema = 'public'
-            AND table_name = 'platform_metadata'
+            AND table_name = 'user_account'
             AND column_name = 'id'
             """,
             String.class);
@@ -65,13 +69,68 @@ class LiquibaseMigrationIntegrationTest {
             SELECT data_type
             FROM information_schema.columns
             WHERE table_schema = 'public'
-            AND table_name = 'platform_metadata'
+            AND table_name = 'user_account'
             AND column_name = 'created_at'
             """,
             String.class);
 
     assertThat(idType).isEqualTo("uuid");
     assertThat(createdAtType).isEqualTo("timestamp with time zone");
+  }
+
+  @Test
+  void createsExpectedIdentityTablesAndIndexes() {
+    Integer tableCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+            AND table_name IN (
+              'department', 'user_account', 'role', 'user_role',
+              'manager_scope', 'account_recovery_token', 'user_session'
+            )
+            """,
+            Integer.class);
+    Integer indexCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+            AND indexname IN (
+              'ix_user_role_role_id', 'ix_manager_scope_active_user',
+              'ix_manager_scope_department', 'ix_account_recovery_token_user_expiry',
+              'ix_account_recovery_token_active', 'ix_user_session_active_user_expiry'
+            )
+            """,
+            Integer.class);
+
+    assertThat(tableCount).isEqualTo(7);
+    assertThat(indexCount).isEqualTo(6);
+  }
+
+  @Test
+  void seedsTheFourPlatformRoles() {
+    Integer roleCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
+
+    assertThat(roleCount).isEqualTo(4);
+  }
+
+  @Test
+  void storesNoPlaintextCredentialColumns() {
+    Integer credentialColumnCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+            AND table_name IN ('user_account', 'account_recovery_token', 'user_session')
+            AND column_name IN ('password', 'token', 'refresh_token', 'recovery_token')
+            """,
+            Integer.class);
+
+    assertThat(credentialColumnCount).isZero();
   }
 
   @Test
