@@ -38,8 +38,7 @@ class LiquibaseMigrationIntegrationTest {
   void appliesBaselineExactlyOnceToAnEmptyDatabase() {
     Integer executedChangesets =
         jdbcTemplate.queryForObject(
-            "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'",
-            Integer.class);
+            "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'", Integer.class);
     String migratedTable =
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.platform_metadata')::text", String.class);
