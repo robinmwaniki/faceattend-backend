@@ -140,8 +140,12 @@ class AuthenticationIntegrationTests {
             "SELECT failed_login_attempts FROM user_account WHERE id = ?", Integer.class, userId);
     String accountStatus =
         jdbc.queryForObject("SELECT status FROM user_account WHERE id = ?", String.class, userId);
+    java.sql.Timestamp lockedUntil =
+        jdbc.queryForObject(
+            "SELECT locked_until FROM user_account WHERE id = ?", java.sql.Timestamp.class, userId);
     org.junit.jupiter.api.Assertions.assertEquals(5, attempts);
-    org.junit.jupiter.api.Assertions.assertEquals("LOCKED", accountStatus);
+    org.junit.jupiter.api.Assertions.assertEquals("ACTIVE", accountStatus);
+    org.junit.jupiter.api.Assertions.assertNotNull(lockedUntil);
   }
 
   private String tokenFrom(MvcResult result) throws Exception {
