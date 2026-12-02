@@ -12,8 +12,13 @@ public final class AuthModels {
 
   public record TokenRequest(@NotBlank String token) {}
 
-  public record AuthResponse(String accessToken, String tokenType, Instant expiresAt, UUID userId,
-      String username, List<String> roles) {}
+  public record AuthResponse(
+      String accessToken,
+      String tokenType,
+      Instant expiresAt,
+      UUID userId,
+      String username,
+      List<String> roles) {}
 
   public record CurrentUser(UUID userId, String username, List<String> roles) {}
 
