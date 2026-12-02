@@ -52,15 +52,18 @@
             CREATE INDEX ix_audit_event_occurred_at
                 ON audit_event(occurred_at DESC);
 
+        </sql>
+        <sql splitStatements="false">
             CREATE FUNCTION reject_audit_event_mutation()
             RETURNS trigger
             LANGUAGE plpgsql
-            AS $$
+            AS $
             BEGIN
                 RAISE EXCEPTION 'audit_event is append-only';
             END;
-            $$;
-
+            $ LANGUAGE plpgsql
+        </sql>
+        <sql>
             CREATE TRIGGER trg_audit_event_append_only
                 BEFORE UPDATE OR DELETE ON audit_event
                 FOR EACH ROW EXECUTE FUNCTION reject_audit_event_mutation();
