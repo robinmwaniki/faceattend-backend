@@ -2,6 +2,7 @@ package com.faceattend.authorization;
 
 import com.faceattend.identity.AuthModels.Principal;
 import java.util.Arrays;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.Authentication;
@@ -75,6 +76,42 @@ public class AuthorizationPolicy {
             departmentId);
     return Boolean.TRUE.equals(allowed);
   }
+
+  public boolean canListEmployees(Authentication authentication) {
+    return hasAnyRole(
+        authentication, "SUPER_ADMIN", "HR_MANAGER", "DEPARTMENT_MANAGER", "EMPLOYEE");
+  }
+
+  public boolean canReadEmployee(Authentication authentication, UUID employeeId) {
+    if (employeeId == null || authentication == null || !authentication.isAuthenticated()) {
+      return false;
+    }
+    if (hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER")) {
+      return true;
+    }
+    List<EmployeeAccess> employeeAccess =
+        jdbc.query(
+            "SELECT department_id, user_account_id FROM employee WHERE id = ?",
+            (rs, row) ->
+                new EmployeeAccess(
+                    rs.getObject("department_id", UUID.class),
+                    rs.getObject("user_account_id", UUID.class)),
+            employeeId);
+    if (employeeAccess.isEmpty()) {
+      return false;
+    }
+    EmployeeAccess access = employeeAccess.getFirst();
+    if (hasAnyRole(authentication, "DEPARTMENT_MANAGER")
+        && canAccessDepartment(authentication, access.departmentId())) {
+      return true;
+    }
+    Object principal = authentication.getPrincipal();
+    return hasAnyRole(authentication, "EMPLOYEE")
+        && principal instanceof Principal faceAttendPrincipal
+        && faceAttendPrincipal.userId().equals(access.userAccountId());
+  }
+
+  private record EmployeeAccess(UUID departmentId, UUID userAccountId) {}
 
   public boolean canAccessOwnAccount(Authentication authentication, UUID accountId) {
     if (accountId == null || authentication == null || !authentication.isAuthenticated()) {
