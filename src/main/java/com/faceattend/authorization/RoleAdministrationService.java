@@ -102,10 +102,11 @@ public class RoleAdministrationService {
   }
 
   private UUID findRoleId(String roleCode) {
-    return jdbc.query(
-        "SELECT id FROM role WHERE code = ?",
-        (rs, row) -> rs.getObject("id", UUID.class),
-        roleCode)
+    return jdbc
+        .query(
+            "SELECT id FROM role WHERE code = ?",
+            (rs, row) -> rs.getObject("id", UUID.class),
+            roleCode)
         .stream()
         .findFirst()
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Role not found"));
@@ -114,9 +115,7 @@ public class RoleAdministrationService {
   private void ensureAccountExists(UUID userId) {
     Boolean exists =
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM user_account WHERE id = ?)",
-            Boolean.class,
-            userId);
+            "SELECT EXISTS (SELECT 1 FROM user_account WHERE id = ?)", Boolean.class, userId);
     if (!Boolean.TRUE.equals(exists)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found");
     }
