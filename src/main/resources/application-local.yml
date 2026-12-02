@@ -1,0 +1,12 @@
+logging:
+  level:
+    root: INFO
+    com.faceattend: DEBUG
+  pattern:
+    console: "%d{yyyy-MM-dd'T'HH:mm:ss.SSSXXX} %-5level [%X{correlationId:-}] %logger{36} - %msg%n"
+
+server:
+  error:
+    include-message: never
+    include-binding-errors: never
+    include-stacktrace: never

@@ -2,37 +2,68 @@
 
 The backend is the authoritative application layer for FaceAttend, a kiosk-only employee attendance platform for one company operating multiple registered kiosks at one physical location.
 
-## Planned stack
+## Technology
 
 - Java 21
-- Spring Boot
-- PostgreSQL
-- Flyway database migrations
-- REST API
-- Docker for local development
+- Spring Boot 4.2.0
+- Maven 3.9+
+- Spring MVC, Jakarta Validation and Actuator
+- PostgreSQL 17 and Liquibase for versioned schema migrations.
 
-## Responsibilities
+## Architecture
 
-- Authentication and backend-enforced role-based access control
-- Employee, department, shift and attendance management
-- Kiosk registration, authentication, health and revocation
-- Integration with the separate recognition service
-- Audit logging, reporting and operational health endpoints
+FaceAttend uses a modular monolith. Business capabilities are separated into modules:
+identity and access control; employees and departments; kiosk fleet and device identity;
+attendance and corrections; biometric enrollment metadata and recognition integration;
+reporting, notifications and audit.
 
-## Security principles
+The backend owns authorization, attendance policy, authoritative timestamps and attendance
+records. The recognition service cannot write attendance records.
 
-- Only active, registered kiosks may submit attendance events.
-- The backend is the source of truth for attendance timestamps and policy decisions.
-- Biometric templates and credentials must never be stored in plaintext.
-- Attendance events are auditable; corrections use a separate approval workflow.
-- Personal devices are not permitted to clock attendance.
+See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
+[engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
-## Repository status
+## Local development
 
-Foundation work has not started. Architecture decisions, API contracts, data protection requirements and CI gates must be documented and reviewed before feature implementation.
+Requirements: JDK 21, Maven 3.9+ and Docker Compose.
 
-## Development
+~~~bash
+cp .env.example .env
+docker compose up -d postgres
+docker compose ps
+~~~
 
-The `develop` branch is the integration branch. `main` is the production/release branch. Feature branches should reference a GitHub issue and target `develop`.
+Replace the placeholder database password in .env before starting the container. See
+[database conventions](docs/database/DATABASE_CONVENTIONS.md) and
+[local development](docs/development/LOCAL_DEVELOPMENT.md) for connection settings,
+migration behavior, health checks and reset safety.
 
-Do not commit secrets, real employee data, biometric samples or production credentials.
+Run the backend:
+
+~~~bash
+mvn clean verify
+mvn spring-boot:run
+~~~
+
+The default profile is local. The application listens on port 8080 by default; override
+it with SERVER_PORT.
+
+Health probes: GET /actuator/health, /actuator/health/liveness and /actuator/health/readiness.
+Every HTTP response includes a server-generated X-Correlation-ID.
+
+## Configuration profiles
+
+- local: developer-friendly logging, safe error responses.
+- test: quiet deterministic test configuration.
+- prod: structured JSON logging and hardened error responses.
+
+Secrets are supplied through environment variables or a managed secret store. Never
+commit credentials, production data, employee records, camera captures or biometric templates.
+
+## Branch workflow
+
+- main: release branch.
+- develop: integration branch.
+- feature/issue-<number>-<description>: issue-scoped work; open a PR into develop.
+
+Do not bypass failed checks. A missing check is not a passing check.
