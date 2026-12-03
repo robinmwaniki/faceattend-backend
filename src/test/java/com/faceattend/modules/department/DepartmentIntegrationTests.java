@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.faceattend.identity.AuthService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -49,6 +50,7 @@ class DepartmentIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private AuthService authService;
+  @Autowired private ObjectMapper objectMapper;
 
   private UUID adminId;
   private UUID hrId;
@@ -108,8 +110,7 @@ class DepartmentIntegrationTests {
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.active").value(true))
         .andReturn().getResponse().getContentAsString();
-    UUID createdId = UUID.fromString(
-        response.replaceAll(".*\\"id\\":\\"([^\\"]+)\\".*", "$1"));
+    UUID createdId = UUID.fromString(objectMapper.readTree(response).get("id").asText());
     mockMvc.perform(put("/api/v1/departments/" + createdId)
         .header("Authorization", "Bearer " + hrToken)
         .contentType(MediaType.APPLICATION_JSON)
