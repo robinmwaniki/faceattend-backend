@@ -45,11 +45,10 @@ public class DepartmentService {
     try {
       jdbc.update(
           """
-          INSERT INTO department (id, code, code_normalized, name, description)
-          VALUES (?, ?, ?, ?, ?)
+          INSERT INTO department (id, code, name, description)
+          VALUES (?, ?, ?, ?)
           """,
-          id, department.code(), department.normalizedCode(), department.name(),
-          department.description());
+          id, department.code(), department.name(), department.description());
     } catch (DuplicateKeyException exception) {
       throw duplicateCode();
     }
@@ -65,11 +64,10 @@ public class DepartmentService {
     try {
       int changed = jdbc.update(
           """
-          UPDATE department SET code = ?, code_normalized = ?, name = ?,
+          UPDATE department SET code = ?, name = ?,
             description = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?
           """,
-          department.code(), department.normalizedCode(), department.name(),
-          department.description(), id);
+          department.code(), department.name(), department.description(), id);
       if (changed != 1) {
         throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found");
       }
@@ -184,7 +182,7 @@ public class DepartmentService {
     if (code.isEmpty() || name.isEmpty()) {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Department code and name are required");
     }
-    return new NormalizedDepartment(code, code.toUpperCase(Locale.ROOT), name, description);
+    return new NormalizedDepartment(code, name, description);
   }
 
   private static void validatePage(int page, int size) {
@@ -198,6 +196,5 @@ public class DepartmentService {
         HttpStatus.CONFLICT, "Department code is already in use");
   }
 
-  private record NormalizedDepartment(
-      String code, String normalizedCode, String name, String description) {}
+  private record NormalizedDepartment(String code, String name, String description) {}
 }
