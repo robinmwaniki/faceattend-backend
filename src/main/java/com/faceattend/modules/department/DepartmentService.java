@@ -8,7 +8,6 @@ import com.faceattend.modules.department.DepartmentModels.DepartmentView;
 import com.faceattend.modules.department.DepartmentModels.DepartmentWriteRequest;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -47,7 +46,6 @@ public class DepartmentService {
   @Transactional
   public DepartmentView createDepartment(DepartmentWriteRequest request, Principal actor) {
     String code = normalizeRequired(request.code());
-    String normalizedCode = code.toUpperCase(Locale.ROOT);
     String name = normalizeRequired(request.name());
     UUID departmentId = UUID.randomUUID();
     try {
