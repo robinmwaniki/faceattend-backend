@@ -259,7 +259,8 @@ public class EmployeeService {
 
   private void validateDepartment(UUID departmentId) {
     Boolean active =
-        jdbc.query(
+        jdbc
+            .query(
                 "SELECT active FROM department WHERE id = ?",
                 (rs, row) -> rs.getBoolean("active"),
                 departmentId)
@@ -277,7 +278,8 @@ public class EmployeeService {
       return;
     }
     Boolean eligible =
-        jdbc.query(
+        jdbc
+            .query(
                 "SELECT status IN ('ACTIVE', 'PENDING') AS eligible FROM user_account WHERE id = ?",
                 (rs, row) -> rs.getBoolean("eligible"),
                 userAccountId)
@@ -319,14 +321,11 @@ public class EmployeeService {
   }
 
   private EmployeeView findById(UUID employeeId) {
-    return jdbc.query(
-        EMPLOYEE_SELECT + " WHERE e.id = ?",
-        (rs, row) -> mapEmployee(rs),
-        employeeId)
+    return jdbc
+        .query(EMPLOYEE_SELECT + " WHERE e.id = ?", (rs, row) -> mapEmployee(rs), employeeId)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private EmployeeView mapEmployee(java.sql.ResultSet rs) throws java.sql.SQLException {
