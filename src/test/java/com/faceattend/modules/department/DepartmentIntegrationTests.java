@@ -273,6 +273,50 @@ class DepartmentIntegrationTests {
   }
 
   @Test
+  void employeeDepartmentReassignmentIsAudited() throws Exception {
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    String createBody =
+        "{\\"employeeNumber\\":\\"EMP-MOVE\\",\\"firstName\\":\\"Test\\","
+            + "\\"lastName\\":\\"Employee\\",\\"departmentId\\":\\""
+            + departmentA
+            + "\\",\\"hireDate\\":\\"2024-01-15\\"}";
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/employees")
+                    .header("Authorization", "Bearer " + hrToken)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(createBody))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String employeeRecordId = objectMapper.readTree(created).get("id").asText();
+
+    String updateBody =
+        "{\\"employeeNumber\\":\\"EMP-MOVE\\",\\"firstName\\":\\"Test\\","
+            + "\\"lastName\\":\\"Employee\\",\\"departmentId\\":\\""
+            + departmentB
+            + "\\",\\"hireDate\\":\\"2024-01-15\\"}";
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId)
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(updateBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.departmentId").value(departmentB.toString()));
+
+    Integer assignmentEvents =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM audit_event WHERE target_id = ? "
+                + "AND event_type = 'EMPLOYEE_DEPARTMENT_CHANGED'",
+            Integer.class,
+            UUID.fromString(employeeRecordId));
+    org.junit.jupiter.api.Assertions.assertEquals(1, assignmentEvents);
+  }
+
+  @Test
   void departmentManagementIsDeniedToDepartmentManagersAndEmployees() throws Exception {
     String managerToken = authService.login(managerUsername, password).accessToken();
     String employeeToken = authService.login(employeeUsername, password).accessToken();
