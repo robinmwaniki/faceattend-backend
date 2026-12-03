@@ -85,12 +85,12 @@ public class EmployeeService {
   @Transactional
   public EmployeeView updateEmployee(
       UUID employeeId, EmployeeWriteRequest request, Principal actor) {
+    ensureEmployeeExists(employeeId);
     UUID previousDepartmentId =
         jdbc.queryForObject(
             "SELECT department_id FROM employee WHERE id = ?",
             UUID.class,
             employeeId);
-    ensureEmployeeExists(employeeId);
     NormalizedEmployee employee = normalize(request);
     validateDepartment(employee.departmentId());
     validateAccountLink(employee.userAccountId());
