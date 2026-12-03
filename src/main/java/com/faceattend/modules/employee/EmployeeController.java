@@ -2,11 +2,14 @@ package com.faceattend.modules.employee;
 
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.employee.EmployeeModels.EmployeePage;
+import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusChangeRequest;
+import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusHistoryEntry;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeView;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeWriteRequest;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -59,6 +62,19 @@ public class EmployeeController {
       @Valid @RequestBody EmployeeWriteRequest request,
       @AuthenticationPrincipal Principal actor) {
     return employeeService.updateEmployee(employeeId, request, actor);
+  }
+
+  @PutMapping("/{employeeId}/status")
+  public EmployeeView changeEmployeeStatus(
+      @PathVariable UUID employeeId,
+      @Valid @RequestBody EmployeeStatusChangeRequest request,
+      @AuthenticationPrincipal Principal actor) {
+    return employeeService.changeEmployeeStatus(employeeId, request, actor);
+  }
+
+  @GetMapping("/{employeeId}/status-history")
+  public List<EmployeeStatusHistoryEntry> getEmployeeStatusHistory(@PathVariable UUID employeeId) {
+    return employeeService.getEmployeeStatusHistory(employeeId);
   }
 
   @PostMapping("/{employeeId}/deactivate")
