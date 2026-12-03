@@ -171,9 +171,7 @@ public class EmployeeService {
 
     Integer total =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM employee e" + where,
-            Integer.class,
-            parameters.toArray());
+            "SELECT COUNT(*) FROM employee e" + where, Integer.class, parameters.toArray());
     List<Object> pageParameters = new ArrayList<>(parameters);
     pageParameters.add(size);
     pageParameters.add((long) page * size);
@@ -253,9 +251,7 @@ public class EmployeeService {
   private void ensureDepartmentExists(UUID departmentId) {
     Boolean exists =
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM department WHERE id = ?)",
-            Boolean.class,
-            departmentId);
+            "SELECT EXISTS (SELECT 1 FROM department WHERE id = ?)", Boolean.class, departmentId);
     if (!Boolean.TRUE.equals(exists)) {
       throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found");
     }
