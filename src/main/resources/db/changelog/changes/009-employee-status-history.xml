@@ -15,7 +15,12 @@
                 WHEN active = TRUE THEN 'ACTIVE' ELSE 'INACTIVE' END;
             ALTER TABLE employee
                 ADD CONSTRAINT ck_employee_employment_status
-                CHECK (employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED'));
+                CHECK (employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED')),
+                ADD CONSTRAINT ck_employee_status_active_consistency
+                CHECK (
+                    (employment_status = 'ACTIVE' AND active = TRUE AND deactivated_at IS NULL)
+                    OR (employment_status <> 'ACTIVE' AND active = FALSE AND deactivated_at IS NOT NULL)
+                );
             CREATE TABLE employee_status_history (
                 id UUID PRIMARY KEY,
                 employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
