@@ -89,7 +89,7 @@ class LiquibaseMigrationIntegrationTest {
             AND table_name IN (
               'department', 'user_account', 'role', 'user_role',
               'manager_scope', 'account_recovery_token', 'user_session',
-              'access_control_audit', 'audit_chain_head', 'audit_event', 'employee'
+              'access_control_audit', 'audit_chain_head', 'audit_event', 'employee', 'employee_status_history'
             )
             """,
             Integer.class);
