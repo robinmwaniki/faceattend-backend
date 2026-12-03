@@ -247,7 +247,8 @@ public class DepartmentService {
             departmentId)
         .stream()
         .findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
   }
 
   private static String normalizeRequired(String value) {
