@@ -85,6 +85,11 @@ public class EmployeeService {
   @Transactional
   public EmployeeView updateEmployee(
       UUID employeeId, EmployeeWriteRequest request, Principal actor) {
+    UUID previousDepartmentId =
+        jdbc.queryForObject(
+            "SELECT department_id FROM employee WHERE id = ?",
+            UUID.class,
+            employeeId);
     ensureEmployeeExists(employeeId);
     NormalizedEmployee employee = normalize(request);
     validateDepartment(employee.departmentId());
@@ -116,6 +121,14 @@ public class EmployeeService {
       throw duplicateEmployeeConflict();
     }
     auditEventService.record(actor.userId(), "EMPLOYEE_UPDATED", "EMPLOYEE", employeeId, "SUCCESS");
+    if (!previousDepartmentId.equals(employee.departmentId())) {
+      auditEventService.record(
+          actor.userId(),
+          "EMPLOYEE_DEPARTMENT_REASSIGNED",
+          "EMPLOYEE",
+          employeeId,
+          "SUCCESS");
+    }
     return findById(employeeId);
   }
 
