@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="007-employee-lifecycle" author="robin">
+        <sql>
+            CREATE TABLE employee (
+                id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+                employee_number VARCHAR(40) NOT NULL,
+                employee_number_normalized VARCHAR(40) NOT NULL,
+                first_name VARCHAR(100) NOT NULL,
+                last_name VARCHAR(100) NOT NULL,
+                work_email VARCHAR(254),
+                phone_number VARCHAR(30),
+                department_id UUID NOT NULL,
+                user_account_id UUID,
+                employment_status VARCHAR(20) NOT NULL DEFAULT 'ACTIVE',
+                hired_at DATE,
+                deactivated_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_employee_number_normalized UNIQUE (employee_number_normalized),
+                CONSTRAINT uq_employee_user_account UNIQUE (user_account_id),
+                CONSTRAINT fk_employee_department FOREIGN KEY (department_id) REFERENCES department(id) ON DELETE RESTRICT,
+                CONSTRAINT fk_employee_user_account FOREIGN KEY (user_account_id) REFERENCES user_account(id) ON DELETE RESTRICT,
+                CONSTRAINT ck_employee_number_not_blank CHECK (length(trim(employee_number)) > 0),
+                CONSTRAINT ck_employee_first_name_not_blank CHECK (length(trim(first_name)) > 0),
+                CONSTRAINT ck_employee_last_name_not_blank CHECK (length(trim(last_name)) > 0),
+                CONSTRAINT ck_employee_status CHECK (employment_status IN ('ACTIVE', 'INACTIVE')),
+                CONSTRAINT ck_employee_deactivation CHECK (
+                    (employment_status = 'ACTIVE' AND deactivated_at IS NULL)
+                    OR (employment_status = 'INACTIVE' AND deactivated_at IS NOT NULL)
+                )
+            );
+            CREATE INDEX ix_employee_department_status ON employee(department_id, employment_status, created_at DESC);
+            CREATE INDEX ix_employee_name ON employee(lower(last_name), lower(first_name));
+        </sql>
+        <rollback>
+            <dropTable tableName="employee"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
