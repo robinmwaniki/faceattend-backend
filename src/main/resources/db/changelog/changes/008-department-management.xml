@@ -6,21 +6,16 @@
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
     <changeSet id="008-department-management" author="robin">
         <sql>
-            ALTER TABLE department ADD COLUMN code_normalized VARCHAR(50);
-            UPDATE department SET code = trim(code), name = trim(name);
-            UPDATE department SET code_normalized = upper(trim(code));
-            ALTER TABLE department ALTER COLUMN code_normalized SET NOT NULL;
             ALTER TABLE department
-                ADD CONSTRAINT ck_department_code_normalized
-                    CHECK (code_normalized = upper(trim(code))),
-                ADD CONSTRAINT uq_department_code_normalized UNIQUE (code_normalized);
+                ADD CONSTRAINT ck_department_code_not_blank
+                    CHECK (length(trim(code)) > 0);
+            CREATE UNIQUE INDEX uq_department_code_normalized
+                ON department (upper(trim(code)));
         </sql>
         <rollback>
             <sql>
-                ALTER TABLE department
-                    DROP CONSTRAINT IF EXISTS uq_department_code_normalized,
-                    DROP CONSTRAINT IF EXISTS ck_department_code_normalized;
-                ALTER TABLE department DROP COLUMN IF EXISTS code_normalized;
+                DROP INDEX IF EXISTS uq_department_code_normalized;
+                ALTER TABLE department DROP CONSTRAINT IF EXISTS ck_department_code_not_blank;
             </sql>
         </rollback>
     </changeSet>
