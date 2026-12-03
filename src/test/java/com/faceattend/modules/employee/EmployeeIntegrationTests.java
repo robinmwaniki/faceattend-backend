@@ -1,6 +1,5 @@
 package com.faceattend.modules.employee;
 
-import com.faceattend.identity.AuthService;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -8,6 +7,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.faceattend.identity.AuthService;
 
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -102,8 +103,7 @@ class EmployeeIntegrationTests {
 
   @AfterEach
   void cleanUp() {
-    jdbc.update(
-        "DELETE FROM employee WHERE department_id IN (?, ?)", departmentA, departmentB);
+    jdbc.update("DELETE FROM employee WHERE department_id IN (?, ?)", departmentA, departmentB);
     jdbc.update(
         "DELETE FROM manager_scope WHERE user_id IN (?, ?, ?, ?) OR granted_by_user_id IN (?, ?, ?, ?)",
         adminId,
@@ -127,17 +127,12 @@ class EmployeeIntegrationTests {
         managerId,
         employeeId);
     jdbc.update(
-        "DELETE FROM user_account WHERE id IN (?, ?, ?, ?)",
-        adminId,
-        hrId,
-        managerId,
-        employeeId);
+        "DELETE FROM user_account WHERE id IN (?, ?, ?, ?)", adminId, hrId, managerId, employeeId);
     jdbc.update("DELETE FROM department WHERE id IN (?, ?)", departmentA, departmentB);
   }
 
   @Test
-  void hrCanCreateUpdateDeactivateAndReactivateEmployeeWithoutDeletingHistory()
-      throws Exception {
+  void hrCanCreateUpdateDeactivateAndReactivateEmployeeWithoutDeletingHistory() throws Exception {
     String hrToken = authService.login(hrUsername, password).accessToken();
     MvcResult created =
         mockMvc
