@@ -35,6 +35,24 @@ public class AuthorizationPolicy {
     return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
   }
 
+  public boolean canManageDepartments(Authentication authentication) {
+    return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
+  }
+
+  public boolean canReadDepartments(Authentication authentication) {
+    return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER", "DEPARTMENT_MANAGER");
+  }
+
+  public boolean canReadDepartment(Authentication authentication, UUID departmentId) {
+    if (departmentId == null || authentication == null || !authentication.isAuthenticated()) {
+      return false;
+    }
+    if (hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER")) {
+      return true;
+    }
+    return canAccessDepartment(authentication, departmentId);
+  }
+
   public boolean canManageKiosks(Authentication authentication) {
     return hasAnyRole(authentication, "SUPER_ADMIN");
   }
