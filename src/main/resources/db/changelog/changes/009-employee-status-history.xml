@@ -45,7 +45,7 @@
         </sql>
         <rollback>
             <sql>DROP TABLE IF EXISTS employee_status_history;</sql>
+            <dropColumn tableName="employee" columnName="employment_status"/>
         </rollback>
-        <dropColumn tableName="employee" columnName="employment_status"/>
     </changeSet>
 </databaseChangeLog>
