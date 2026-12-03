@@ -6,9 +6,8 @@
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
     <changeSet id="008-department-management" author="robin">
         <sql>
-            ALTER TABLE department ADD COLUMN code_normalized VARCHAR(50);
-            UPDATE department SET code_normalized = UPPER(TRIM(code));
-            ALTER TABLE department ALTER COLUMN code_normalized SET NOT NULL;
+            ALTER TABLE department ADD COLUMN code_normalized VARCHAR(50)
+                GENERATED ALWAYS AS (UPPER(TRIM(code))) STORED;
             ALTER TABLE department ADD CONSTRAINT ck_department_code_normalized_not_blank
                 CHECK (length(trim(code_normalized)) > 0);
             ALTER TABLE department ADD CONSTRAINT uq_department_code_normalized
