@@ -11,4 +11,5 @@
     <include file="db/changelog/changes/005-tamper-evident-audit-log.xml"/>
     <include file="db/changelog/changes/006-recovery-issuance-rate-limit-index.xml"/>
     <include file="db/changelog/changes/007-employee-lifecycle.xml"/>
+    <include file="db/changelog/changes/008-department-management.xml"/>
 </databaseChangeLog>
