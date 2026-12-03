@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="009-employee-status-history" author="robin">
+        <addColumn tableName="employee">
+            <column name="employment_status" type="VARCHAR(20)" defaultValue="ACTIVE">
+                <constraints nullable="false"/>
+            </column>
+        </addColumn>
+        <sql>
+            UPDATE employee SET employment_status = CASE
+                WHEN active = TRUE THEN 'ACTIVE' ELSE 'INACTIVE' END;
+            ALTER TABLE employee
+                ADD CONSTRAINT ck_employee_employment_status
+                CHECK (employment_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED'));
+            CREATE TABLE employee_status_history (
+                id UUID PRIMARY KEY,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                previous_status VARCHAR(20),
+                new_status VARCHAR(20) NOT NULL,
+                effective_at TIMESTAMPTZ NOT NULL,
+                reason VARCHAR(500) NOT NULL,
+                changed_by_user_id UUID REFERENCES user_account(id) ON DELETE RESTRICT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_employee_status_history_previous
+                    CHECK (previous_status IS NULL OR previous_status IN
+                        ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED')),
+                CONSTRAINT ck_employee_status_history_new
+                    CHECK (new_status IN ('ACTIVE', 'ON_LEAVE', 'SUSPENDED', 'INACTIVE', 'TERMINATED')),
+                CONSTRAINT ck_employee_status_history_reason
+                    CHECK (length(trim(reason)) > 0)
+            );
+            CREATE INDEX ix_employee_status_history_employee_effective
+                ON employee_status_history (employee_id, effective_at, id);
+            INSERT INTO employee_status_history (
+                id, employee_id, previous_status, new_status, effective_at, reason, changed_by_user_id
+            )
+            SELECT gen_random_uuid(), id, NULL, employment_status,
+                   COALESCE(deactivated_at, created_at),
+                   'Baseline status imported during F16 migration', NULL
+            FROM employee;
+        </sql>
+        <rollback>
+            <sql>DROP TABLE IF EXISTS employee_status_history;</sql>
+        </rollback>
+        <dropColumn tableName="employee" columnName="employment_status"/>
+    </changeSet>
+</databaseChangeLog>
