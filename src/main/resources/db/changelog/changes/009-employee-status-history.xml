@@ -19,7 +19,7 @@
                 ADD CONSTRAINT ck_employee_status_active_consistency
                 CHECK (
                     (employment_status = 'ACTIVE' AND active = TRUE AND deactivated_at IS NULL)
-                    OR (employment_status <> 'ACTIVE' AND active = FALSE AND deactivated_at IS NOT NULL)
+                    OR (employment_status != 'ACTIVE' AND active = FALSE AND deactivated_at IS NOT NULL)
                 );
             CREATE TABLE employee_status_history (
                 id UUID PRIMARY KEY,
