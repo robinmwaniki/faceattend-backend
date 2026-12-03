@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faceattend.identity.AuthService;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -48,6 +50,7 @@ class DepartmentIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private AuthService authService;
+  @Autowired private ObjectMapper objectMapper;
 
   private UUID adminId;
   private UUID hrId;
@@ -135,7 +138,8 @@ class DepartmentIntegrationTests {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    String id = created.replaceAll("(?s).*\\"id\\":\\"([^\\"]+)\\".*", "$1");
+    JsonNode createdDepartment = objectMapper.readTree(created);
+    String id = createdDepartment.get("id").asText();
 
     mockMvc
         .perform(
