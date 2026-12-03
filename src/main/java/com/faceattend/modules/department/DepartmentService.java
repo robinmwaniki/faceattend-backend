@@ -71,7 +71,6 @@ public class DepartmentService {
       UUID departmentId, DepartmentWriteRequest request, Principal actor) {
     ensureDepartmentExists(departmentId);
     String code = normalizeRequired(request.code());
-    String normalizedCode = code.toUpperCase(Locale.ROOT);
     String name = normalizeRequired(request.name());
     try {
       jdbc.update(
