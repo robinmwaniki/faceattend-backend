@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="008-department-management" author="robin">
+        <sql>
+            ALTER TABLE department ADD COLUMN code_normalized VARCHAR(50);
+            UPDATE department SET code_normalized = UPPER(TRIM(code));
+            ALTER TABLE department ALTER COLUMN code_normalized SET NOT NULL;
+            ALTER TABLE department ADD CONSTRAINT ck_department_code_normalized_not_blank
+                CHECK (length(trim(code_normalized)) > 0);
+            ALTER TABLE department ADD CONSTRAINT uq_department_code_normalized
+                UNIQUE (code_normalized);
+            ALTER TABLE department ADD COLUMN description VARCHAR(500);
+        </sql>
+        <rollback>
+            <dropColumn tableName="department" columnName="description"/>
+            <dropColumn tableName="department" columnName="code_normalized"/>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
