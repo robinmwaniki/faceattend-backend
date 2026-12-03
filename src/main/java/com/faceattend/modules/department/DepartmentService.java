@@ -123,8 +123,7 @@ public class DepartmentService {
         parameters.add(faceAttendPrincipal.userId());
       } else if (authorizationPolicy.hasAnyRole(authentication, "EMPLOYEE")
           && principal instanceof Principal faceAttendPrincipal) {
-        where.append(
-            " AND id IN (SELECT department_id FROM employee WHERE user_account_id = ?)");
+        where.append(" AND id IN (SELECT department_id FROM employee WHERE user_account_id = ?)");
         parameters.add(faceAttendPrincipal.userId());
       } else {
         throw new AccessDeniedException("Department listing is not permitted");
@@ -208,7 +207,8 @@ public class DepartmentService {
 
   private void lockDepartmentForLifecycle(UUID departmentId, boolean expectedActive) {
     Boolean active =
-        jdbc.query(
+        jdbc
+            .query(
                 "SELECT active FROM department WHERE id = ? FOR UPDATE",
                 (rs, row) -> rs.getBoolean("active"),
                 departmentId)
@@ -233,26 +233,27 @@ public class DepartmentService {
   }
 
   private DepartmentView findById(UUID departmentId) {
-    return jdbc.query(
-        DEPARTMENT_SELECT + " WHERE id = ?",
-        (rs, row) ->
-            new DepartmentView(
-                rs.getObject("id", UUID.class),
-                rs.getString("code"),
-                rs.getString("name"),
-                rs.getBoolean("active"),
-                rs.getTimestamp("created_at").toInstant(),
-                rs.getTimestamp("updated_at").toInstant()),
-        departmentId)
+    return jdbc
+        .query(
+            DEPARTMENT_SELECT + " WHERE id = ?",
+            (rs, row) ->
+                new DepartmentView(
+                    rs.getObject("id", UUID.class),
+                    rs.getString("code"),
+                    rs.getString("name"),
+                    rs.getBoolean("active"),
+                    rs.getTimestamp("created_at").toInstant(),
+                    rs.getTimestamp("updated_at").toInstant()),
+            departmentId)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
   }
 
   private static String normalizeRequired(String value) {
     if (value == null || value.isBlank()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Department fields cannot be blank");
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "Department fields cannot be blank");
     }
     return value.trim();
   }
