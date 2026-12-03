@@ -35,6 +35,45 @@ public class AuthorizationPolicy {
     return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
   }
 
+  public boolean canManageDepartments(Authentication authentication) {
+    return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
+  }
+
+  public boolean canListDepartments(Authentication authentication) {
+    return hasAnyRole(
+        authentication, "SUPER_ADMIN", "HR_MANAGER", "DEPARTMENT_MANAGER", "EMPLOYEE");
+  }
+
+  public boolean canReadDepartment(Authentication authentication, UUID departmentId) {
+    if (departmentId == null || authentication == null || !authentication.isAuthenticated()) {
+      return false;
+    }
+    if (hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER")) {
+      return true;
+    }
+    if (hasAnyRole(authentication, "DEPARTMENT_MANAGER")
+        && canAccessDepartment(authentication, departmentId)) {
+      return true;
+    }
+    Object principal = authentication.getPrincipal();
+    if (hasAnyRole(authentication, "EMPLOYEE")
+        && principal instanceof Principal faceAttendPrincipal) {
+      Boolean linked =
+          jdbc.queryForObject(
+              """
+              SELECT EXISTS (
+                SELECT 1 FROM employee
+                WHERE user_account_id = ? AND department_id = ?
+              )
+              """,
+              Boolean.class,
+              faceAttendPrincipal.userId(),
+              departmentId);
+      return Boolean.TRUE.equals(linked);
+    }
+    return false;
+  }
+
   public boolean canManageKiosks(Authentication authentication) {
     return hasAnyRole(authentication, "SUPER_ADMIN");
   }

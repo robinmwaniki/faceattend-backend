@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="008-department-management" author="robin">
+        <sql>
+            CREATE UNIQUE INDEX uq_department_code_normalized
+                ON department (upper(trim(code)));
+        </sql>
+        <rollback>
+            <sql>DROP INDEX IF EXISTS uq_department_code_normalized;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

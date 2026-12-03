@@ -85,7 +85,7 @@ public class EmployeeService {
   @Transactional
   public EmployeeView updateEmployee(
       UUID employeeId, EmployeeWriteRequest request, Principal actor) {
-    ensureEmployeeExists(employeeId);
+    UUID previousDepartmentId = findDepartmentId(employeeId);
     NormalizedEmployee employee = normalize(request);
     validateDepartment(employee.departmentId());
     validateAccountLink(employee.userAccountId());
@@ -116,6 +116,10 @@ public class EmployeeService {
       throw duplicateEmployeeConflict();
     }
     auditEventService.record(actor.userId(), "EMPLOYEE_UPDATED", "EMPLOYEE", employeeId, "SUCCESS");
+    if (!previousDepartmentId.equals(employee.departmentId())) {
+      auditEventService.record(
+          actor.userId(), "EMPLOYEE_DEPARTMENT_CHANGED", "EMPLOYEE", employeeId, "SUCCESS");
+    }
     return findById(employeeId);
   }
 
@@ -261,7 +265,7 @@ public class EmployeeService {
     Boolean active =
         jdbc
             .query(
-                "SELECT active FROM department WHERE id = ?",
+                "SELECT active FROM department WHERE id = ? FOR KEY SHARE",
                 (rs, row) -> rs.getBoolean("active"),
                 departmentId)
             .stream()
@@ -309,6 +313,17 @@ public class EmployeeService {
         request.departmentId(),
         request.userAccountId(),
         request.hireDate());
+  }
+
+  private UUID findDepartmentId(UUID employeeId) {
+    return jdbc
+        .query(
+            "SELECT department_id FROM employee WHERE id = ?",
+            (rs, row) -> rs.getObject("department_id", UUID.class),
+            employeeId)
+        .stream()
+        .findFirst()
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private void ensureEmployeeExists(UUID employeeId) {
