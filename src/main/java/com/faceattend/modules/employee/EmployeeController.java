@@ -35,8 +35,7 @@ public class EmployeeController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   public EmployeeView createEmployee(
-      @Valid @RequestBody EmployeeWriteRequest request,
-      @AuthenticationPrincipal Principal actor) {
+      @Valid @RequestBody EmployeeWriteRequest request, @AuthenticationPrincipal Principal actor) {
     return employeeService.createEmployee(request, actor);
   }
 
