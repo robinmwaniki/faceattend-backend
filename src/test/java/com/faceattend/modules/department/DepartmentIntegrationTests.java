@@ -77,7 +77,7 @@ class DepartmentIntegrationTests {
         "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
         departmentId, "OPS-" + departmentId, "Operations");
     jdbc.update(
-        "INSERT INTO department (id, code, code_normalized, name) VALUES (?, ?, ?, ?)",
+        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
         otherDepartmentId, "FIN-" + otherDepartmentId, "Finance");
     jdbc.update(
         "INSERT INTO manager_scope (user_id, department_id, granted_by_user_id) VALUES (?, ?, ?)",
@@ -135,15 +135,16 @@ class DepartmentIntegrationTests {
   @Test
   void departmentCodesAreUniqueAfterCaseAndWhitespaceNormalization() throws Exception {
     String hrToken = authService.login(hrUsername, password).accessToken();
+    String uniqueCode = "Customer-Care-" + UUID.randomUUID();
     mockMvc.perform(post("/api/v1/departments")
         .header("Authorization", "Bearer " + hrToken)
         .contentType(MediaType.APPLICATION_JSON)
-        .content(departmentBody("  Customer-Care  ", "Customer Care", null)))
+        .content(departmentBody("  " + uniqueCode + "  ", "Customer Care", null)))
         .andExpect(status().isCreated());
     mockMvc.perform(post("/api/v1/departments")
         .header("Authorization", "Bearer " + hrToken)
         .contentType(MediaType.APPLICATION_JSON)
-        .content(departmentBody("customer-care", "Duplicate", null)))
+        .content(departmentBody(uniqueCode.toLowerCase(java.util.Locale.ROOT), "Duplicate", null)))
         .andExpect(status().isConflict());
   }
 
