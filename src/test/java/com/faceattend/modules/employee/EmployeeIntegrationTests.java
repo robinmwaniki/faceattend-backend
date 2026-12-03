@@ -296,7 +296,8 @@ class EmployeeIntegrationTests {
     createEmployee(hrToken, "EMP-303", "Third", "Person", departmentB, null);
 
     mockMvc
-        .perform(get("/api/v1/employees?page=0&size=1").header("Authorization", "Bearer " + hrToken))
+        .perform(
+            get("/api/v1/employees?page=0&size=1").header("Authorization", "Bearer " + hrToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.content.length()").value(1))
         .andExpect(jsonPath("$.totalElements").value(3))
