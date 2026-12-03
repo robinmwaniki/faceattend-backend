@@ -365,7 +365,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + hrToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"ON_LEAVE\\",\\"reason\\":\\"Approved parental leave\\"}"))
+                .content("{\"status\":\"ON_LEAVE\",\"reason\":\"Approved parental leave\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.employmentStatus").value("ON_LEAVE"))
         .andExpect(jsonPath("$.active").value(false));
@@ -391,7 +391,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + hrToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"ACTIVE\\",\\"reason\\":\\"Returned to work\\"}"))
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Returned to work\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.active").value(true));
 
@@ -402,7 +402,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + hrToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"TERMINATED\\",\\"reason\\":\\"Employment ended\\"}"))
+                .content("{\"status\":\"TERMINATED\",\"reason\":\"Employment ended\"}"))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.employmentStatus").value("TERMINATED"))
         .andExpect(jsonPath("$.active").value(false));
@@ -412,7 +412,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + hrToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"ACTIVE\\",\\"reason\\":\\"Invalid reversal\\"}"))
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Invalid reversal\"}"))
         .andExpect(status().isConflict());
 
     mockMvc
@@ -442,7 +442,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + employeeToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"SUSPENDED\\",\\"reason\\":\\"Policy review\\"}"))
+                .content("{\"status\":\"SUSPENDED\",\"reason\":\"Policy review\"}"))
         .andExpect(status().isForbidden());
 
     mockMvc
@@ -450,7 +450,7 @@ class EmployeeIntegrationTests {
             put("/api/v1/employees/" + employeeRecordId + "/status")
                 .header("Authorization", "Bearer " + hrToken)
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"status\\":\\"SUSPENDED\\",\\"reason\\":\\"  \\"}"))
+                .content("{\"status\":\"SUSPENDED\",\"reason\":\"  \"}"))
         .andExpect(status().isBadRequest());
   }
 
