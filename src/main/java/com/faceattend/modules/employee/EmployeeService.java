@@ -265,7 +265,7 @@ public class EmployeeService {
     Boolean active =
         jdbc
             .query(
-                "SELECT active FROM department WHERE id = ?",
+                "SELECT active FROM department WHERE id = ? FOR KEY SHARE",
                 (rs, row) -> rs.getBoolean("active"),
                 departmentId)
             .stream()
