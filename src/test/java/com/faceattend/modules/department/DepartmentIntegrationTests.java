@@ -135,7 +135,7 @@ class DepartmentIntegrationTests {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    int idStart = created.indexOf("\\\"id\\\":\\\"") + 6;
+    int idStart = created.indexOf("id") + 5;
     String id = created.substring(idStart, created.indexOf('"', idStart));
 
     mockMvc
@@ -289,7 +289,7 @@ class DepartmentIntegrationTests {
             .andReturn()
             .getResponse()
             .getContentAsString();
-    int idStart = created.indexOf("\\"id\\":\\"") + 6;
+    int idStart = created.indexOf("id") + 5;
     String employeeRecordId = created.substring(idStart, created.indexOf('"', idStart));
 
     String updateBody =
