@@ -114,6 +114,7 @@ class DepartmentIntegrationTests {
         employeeId);
     jdbc.update(
         "DELETE FROM user_account WHERE id IN (?, ?, ?, ?)", adminId, hrId, managerId, employeeId);
+    jdbc.update("DELETE FROM department WHERE code = 'OPS-01'");
     jdbc.update("DELETE FROM department WHERE id IN (?, ?)", departmentA, departmentB);
   }
 
