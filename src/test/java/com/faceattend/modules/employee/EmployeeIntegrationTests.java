@@ -9,7 +9,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.faceattend.identity.AuthService;
-
 import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -188,9 +187,7 @@ class EmployeeIntegrationTests {
     assertEquals(4, events);
     Boolean stillExists =
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM employee WHERE id = ?)",
-            Boolean.class,
-            employeeRecordId);
+            "SELECT EXISTS (SELECT 1 FROM employee WHERE id = ?)", Boolean.class, employeeRecordId);
     assertTrue(Boolean.TRUE.equals(stillExists));
   }
 
@@ -228,8 +225,7 @@ class EmployeeIntegrationTests {
   void departmentManagersAndEmployeesOnlyReadTheirAuthorizedEmployeeRecords() throws Exception {
     String hrToken = authService.login(hrUsername, password).accessToken();
     UUID managerEmployeeId =
-        createEmployee(
-            hrToken, "EMP-MGR", "Manager", "One", departmentA, managerId);
+        createEmployee(hrToken, "EMP-MGR", "Manager", "One", departmentA, managerId);
     UUID ownEmployeeId =
         createEmployee(hrToken, "EMP-SELF", "Employee", "One", departmentA, employeeId);
     UUID otherDepartmentEmployeeId =
@@ -247,9 +243,7 @@ class EmployeeIntegrationTests {
                 .header("Authorization", "Bearer " + managerToken))
         .andExpect(status().isForbidden());
     mockMvc
-        .perform(
-            get("/api/v1/employees?size=10")
-                .header("Authorization", "Bearer " + managerToken))
+        .perform(get("/api/v1/employees?size=10").header("Authorization", "Bearer " + managerToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(2));
 
@@ -265,9 +259,7 @@ class EmployeeIntegrationTests {
                 .header("Authorization", "Bearer " + employeeToken))
         .andExpect(status().isForbidden());
     mockMvc
-        .perform(
-            get("/api/v1/employees")
-                .header("Authorization", "Bearer " + employeeToken))
+        .perform(get("/api/v1/employees").header("Authorization", "Bearer " + employeeToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.totalElements").value(1));
     mockMvc
