@@ -323,8 +323,7 @@ public class EmployeeService {
             employeeId)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private void ensureEmployeeExists(UUID employeeId) {
