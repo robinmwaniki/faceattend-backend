@@ -339,8 +339,7 @@ class DepartmentIntegrationTests {
   }
 
   private void insertDepartment(UUID id, String code, String name) {
-    jdbc.update(
-        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)", id, code, name);
+    jdbc.update("INSERT INTO department (id, code, name) VALUES (?, ?, ?)", id, code, name);
   }
 
   private void insertAccount(UUID id, String username, String roleCode) {
