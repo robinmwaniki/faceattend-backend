@@ -74,12 +74,11 @@ class DepartmentIntegrationTests {
     insertAccount(hrId, hrUsername, "HR_MANAGER");
     insertAccount(managerId, managerUsername, "DEPARTMENT_MANAGER");
     jdbc.update(
-        "INSERT INTO department (id, code, code_normalized, name) VALUES (?, ?, ?, ?)",
-        departmentId, "OPS-" + departmentId, ("OPS-" + departmentId).toUpperCase(), "Operations");
+        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
+        departmentId, "OPS-" + departmentId, "Operations");
     jdbc.update(
         "INSERT INTO department (id, code, code_normalized, name) VALUES (?, ?, ?, ?)",
-        otherDepartmentId, "FIN-" + otherDepartmentId, ("FIN-" + otherDepartmentId).toUpperCase(),
-        "Finance");
+        otherDepartmentId, "FIN-" + otherDepartmentId, "Finance");
     jdbc.update(
         "INSERT INTO manager_scope (user_id, department_id, granted_by_user_id) VALUES (?, ?, ?)",
         managerId, departmentId, adminId);
