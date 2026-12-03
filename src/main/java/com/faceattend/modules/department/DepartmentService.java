@@ -53,12 +53,11 @@ public class DepartmentService {
     try {
       jdbc.update(
           """
-          INSERT INTO department (id, code, code_normalized, name)
-          VALUES (?, ?, ?, ?)
+          INSERT INTO department (id, code, name)
+          VALUES (?, ?, ?)
           """,
           departmentId,
           code,
-          normalizedCode,
           name);
     } catch (DuplicateKeyException exception) {
       throw duplicateDepartmentConflict();
@@ -80,11 +79,10 @@ public class DepartmentService {
       jdbc.update(
           """
           UPDATE department
-          SET code = ?, code_normalized = ?, name = ?, updated_at = CURRENT_TIMESTAMP
+          SET code = ?, name = ?, updated_at = CURRENT_TIMESTAMP
           WHERE id = ?
           """,
           code,
-          normalizedCode,
           name,
           departmentId);
     } catch (DuplicateKeyException exception) {
@@ -148,7 +146,7 @@ public class DepartmentService {
     pageParameters.add((long) page * size);
     List<DepartmentView> departments =
         jdbc.query(
-            DEPARTMENT_SELECT + where + " ORDER BY code_normalized LIMIT ? OFFSET ?",
+            DEPARTMENT_SELECT + where + " ORDER BY upper(trim(code)) LIMIT ? OFFSET ?",
             (rs, row) ->
                 new DepartmentView(
                     rs.getObject("id", UUID.class),
