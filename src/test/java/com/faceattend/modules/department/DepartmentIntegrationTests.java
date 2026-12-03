@@ -89,6 +89,11 @@ class DepartmentIntegrationTests {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update(
+        "DELETE FROM employee_status_history WHERE employee_id IN "
+            + "(SELECT id FROM employee WHERE department_id IN (?, ?))",
+        departmentA,
+        departmentB);
     jdbc.update("DELETE FROM employee WHERE department_id IN (?, ?)", departmentA, departmentB);
     jdbc.update(
         "DELETE FROM manager_scope WHERE user_id IN (?, ?, ?, ?) OR granted_by_user_id IN (?, ?, ?, ?)",
@@ -247,7 +252,8 @@ class DepartmentIntegrationTests {
         .andExpect(status().isConflict());
 
     jdbc.update(
-        "UPDATE employee SET active = FALSE, deactivated_at = CURRENT_TIMESTAMP WHERE department_id = ?",
+        "UPDATE employee SET active = FALSE, employment_status = 'INACTIVE', "
+            + "deactivated_at = CURRENT_TIMESTAMP WHERE department_id = ?",
         departmentA);
     mockMvc
         .perform(
