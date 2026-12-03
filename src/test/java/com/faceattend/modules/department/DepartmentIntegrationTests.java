@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faceattend.identity.AuthService;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -276,10 +277,13 @@ class DepartmentIntegrationTests {
   void employeeDepartmentReassignmentIsAudited() throws Exception {
     String hrToken = authService.login(hrUsername, password).accessToken();
     String createBody =
-        "{\\"employeeNumber\\":\\"EMP-MOVE\\",\\"firstName\\":\\"Test\\","
-            + "\\"lastName\\":\\"Employee\\",\\"departmentId\\":\\""
-            + departmentA
-            + "\\",\\"hireDate\\":\\"2024-01-15\\"}";
+        objectMapper.writeValueAsString(
+            Map.of(
+                "employeeNumber", "EMP-MOVE",
+                "firstName", "Test",
+                "lastName", "Employee",
+                "departmentId", departmentA.toString(),
+                "hireDate", "2024-01-15"));
     String created =
         mockMvc
             .perform(
@@ -294,10 +298,13 @@ class DepartmentIntegrationTests {
     String employeeRecordId = objectMapper.readTree(created).get("id").asText();
 
     String updateBody =
-        "{\\"employeeNumber\\":\\"EMP-MOVE\\",\\"firstName\\":\\"Test\\","
-            + "\\"lastName\\":\\"Employee\\",\\"departmentId\\":\\""
-            + departmentB
-            + "\\",\\"hireDate\\":\\"2024-01-15\\"}";
+        objectMapper.writeValueAsString(
+            Map.of(
+                "employeeNumber", "EMP-MOVE",
+                "firstName", "Test",
+                "lastName", "Employee",
+                "departmentId", departmentB.toString(),
+                "hireDate", "2024-01-15"));
     mockMvc
         .perform(
             put("/api/v1/employees/" + employeeRecordId)
