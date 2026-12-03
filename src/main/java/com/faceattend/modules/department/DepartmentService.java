@@ -6,7 +6,6 @@ import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.department.DepartmentModels.DepartmentPage;
 import com.faceattend.modules.department.DepartmentModels.DepartmentView;
 import com.faceattend.modules.department.DepartmentModels.DepartmentWriteRequest;
-import java.sql.Timestamp;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -167,7 +166,7 @@ public class DepartmentService {
   @PreAuthorize("@authorizationPolicy.canManageDepartments(authentication)")
   @Transactional
   public void deactivateDepartment(UUID departmentId, Principal actor) {
-    ensureDepartmentExists(departmentId);
+    lockDepartmentForLifecycle(departmentId, true);
     Boolean hasActiveEmployees =
         jdbc.queryForObject(
             "SELECT EXISTS (SELECT 1 FROM employee WHERE department_id = ? AND active = TRUE)",
@@ -196,7 +195,7 @@ public class DepartmentService {
   @PreAuthorize("@authorizationPolicy.canManageDepartments(authentication)")
   @Transactional
   public void reactivateDepartment(UUID departmentId, Principal actor) {
-    ensureDepartmentExists(departmentId);
+    lockDepartmentForLifecycle(departmentId, false);
     int updated =
         jdbc.update(
             """
@@ -210,6 +209,23 @@ public class DepartmentService {
     }
     auditEventService.record(
         actor.userId(), "DEPARTMENT_REACTIVATED", "DEPARTMENT", departmentId, "SUCCESS");
+  }
+
+  private void lockDepartmentForLifecycle(UUID departmentId, boolean expectedActive) {
+    Boolean active =
+        jdbc.query(
+                "SELECT active FROM department WHERE id = ? FOR UPDATE",
+                (rs, row) -> rs.getBoolean("active"),
+                departmentId)
+            .stream()
+            .findFirst()
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Department not found"));
+    if (active != expectedActive) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
+          expectedActive ? "Department is already inactive" : "Department is already active");
+    }
   }
 
   private void ensureDepartmentExists(UUID departmentId) {
