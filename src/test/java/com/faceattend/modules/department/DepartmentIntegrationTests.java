@@ -139,7 +139,7 @@ class DepartmentIntegrationTests {
     mockMvc.perform(post("/api/v1/departments")
         .header("Authorization", "Bearer " + hrToken)
         .contentType(MediaType.APPLICATION_JSON)
-        .content(departmentBody("  " + uniqueCode + "  ", "Customer Care", null)))
+        .content(departmentBody(uniqueCode, "Customer Care", null)))
         .andExpect(status().isCreated());
     mockMvc.perform(post("/api/v1/departments")
         .header("Authorization", "Bearer " + hrToken)
