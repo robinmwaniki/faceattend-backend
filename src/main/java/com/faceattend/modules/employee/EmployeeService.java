@@ -275,7 +275,8 @@ public class EmployeeService {
                 employeeId)
             .stream()
             .findFirst()
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
     if (!eligible) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Inactive employees cannot perform " + operation);
@@ -302,8 +303,7 @@ public class EmployeeService {
             employeeId)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private boolean isAllowedTransition(EmploymentStatus current, EmploymentStatus target) {
@@ -338,22 +338,32 @@ public class EmployeeService {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ?
         """,
-        target.name(), active, active, employeeId);
+        target.name(),
+        active,
+        active,
+        employeeId);
     recordStatusHistory(employeeId, previous, target, reason, actorId);
     auditEventService.record(actorId, auditEvent, "EMPLOYEE", employeeId, "SUCCESS");
   }
 
   private void recordStatusHistory(
-      UUID employeeId, EmploymentStatus previous, EmploymentStatus next,
-      String reason, UUID actorId) {
+      UUID employeeId,
+      EmploymentStatus previous,
+      EmploymentStatus next,
+      String reason,
+      UUID actorId) {
     jdbc.update(
         """
         INSERT INTO employee_status_history (
           id, employee_id, previous_status, new_status, effective_at, reason, changed_by_user_id
         ) VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP, ?, ?)
         """,
-        UUID.randomUUID(), employeeId, previous == null ? null : previous.name(),
-        next.name(), reason, actorId);
+        UUID.randomUUID(),
+        employeeId,
+        previous == null ? null : previous.name(),
+        next.name(),
+        reason,
+        actorId);
   }
 
   private boolean canFilterByDepartment(Authentication authentication, UUID departmentId) {
