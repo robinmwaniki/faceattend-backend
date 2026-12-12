@@ -6,8 +6,8 @@ import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.employee.EmployeeModels.EmployeePage;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusChangeRequest;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusHistoryEntry;
-import com.faceattend.modules.employee.EmployeeModels.EmploymentStatus;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeView;
+import com.faceattend.modules.employee.EmployeeModels.EmploymentStatus;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeWriteRequest;
 import java.sql.Date;
 import java.sql.Timestamp;
@@ -80,7 +80,8 @@ public class EmployeeService {
     } catch (DuplicateKeyException exception) {
       throw duplicateEmployeeConflict();
     }
-    recordStatusHistory(employeeId, null, EmploymentStatus.ACTIVE, "Employee record created", actor.userId());
+    recordStatusHistory(
+        employeeId, null, EmploymentStatus.ACTIVE, "Employee record created", actor.userId());
     auditEventService.record(actor.userId(), "EMPLOYEE_CREATED", "EMPLOYEE", employeeId, "SUCCESS");
     return findById(employeeId);
   }
@@ -199,9 +200,11 @@ public class EmployeeService {
       UUID employeeId, EmployeeStatusChangeRequest request, Principal actor) {
     String reason = request.reason().trim();
     if (reason.isEmpty()) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A status-change reason is required");
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST, "A status-change reason is required");
     }
-    return transitionEmployeeStatus(employeeId, request.status(), reason, actor.userId(), "EMPLOYEE_STATUS_CHANGED");
+    return transitionEmployeeStatus(
+        employeeId, request.status(), reason, actor.userId(), "EMPLOYEE_STATUS_CHANGED");
   }
 
   @PreAuthorize("@authorizationPolicy.canReadEmployee(authentication, #employeeId)")
@@ -243,7 +246,8 @@ public class EmployeeService {
   public void reactivateEmployee(UUID employeeId, Principal actor) {
     EmploymentStatus current = lockEmployeeStatus(employeeId);
     if (current != EmploymentStatus.INACTIVE) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Only inactive employees can be reactivated through this action");
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Only inactive employees can be reactivated through this action");
     }
     transitionLockedEmployeeStatus(employeeId, current, EmploymentStatus.ACTIVE,
         "Employee reactivated by authorized HR action", actor.userId(), "EMPLOYEE_REACTIVATED");
