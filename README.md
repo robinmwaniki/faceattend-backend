@@ -20,6 +20,25 @@ reporting, notifications and audit.
 The backend owns authorization, attendance policy, authoritative timestamps and attendance
 records. The recognition service cannot write attendance records.
 
+### System context
+
+```mermaid
+flowchart LR
+    HR[HR and managers] --> WEB[React web UI]
+    EMP[Employee] --> KIOSK[Registered attendance kiosk]
+    CAMERA[Camera] --> KIOSK
+    WEB -->|HTTPS + staff authentication| API[Spring Boot modular monolith]
+    KIOSK -->|HTTPS + device identity| API
+    API -->|Authenticated internal request| REC[Python recognition service]
+    REC -->|Bounded verification assertion| API
+    API --> DB[(PostgreSQL)]
+    API --> AUDIT[Audit events]
+```
+
+The recognition service returns a bounded result only; it does not create attendance records. Kiosk
+identity and employee verification are separate checks. The full architecture baseline documents
+the trust boundaries, replay protections and unresolved transport decisions.
+
 See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
 [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
