@@ -23,6 +23,23 @@ records. The recognition service cannot write attendance records.
 See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
 [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
+### System context
+
+```mermaid
+flowchart LR
+    HR[HR / administrators] --> WEB[React management and kiosk UI]
+    EMP[Employee] --> KIOSK[Registered kiosk]
+    CAM[Camera hardware] --> KIOSK
+    WEB -->|HTTPS + staff auth| API[Spring Boot modular monolith]
+    KIOSK -->|HTTPS + kiosk identity| API
+    API -->|Authenticated verification request| REC[Python recognition service]
+    REC -->|Bounded verification response| API
+    API --> DB[(PostgreSQL)]
+    API --> AUDIT[Audit and attendance history]
+```
+
+The backend remains authoritative for employee identity, authorization, attendance policy, timestamps and attendance records. Recognition is a separate verification capability and cannot write attendance data. Kiosk authentication and employee verification are distinct checks.
+
 ## Local development
 
 Requirements: JDK 21, Maven 3.9+ and Docker Compose.
