@@ -7,8 +7,8 @@ import com.faceattend.modules.employee.EmployeeModels.EmployeePage;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusChangeRequest;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeStatusHistoryEntry;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeView;
-import com.faceattend.modules.employee.EmployeeModels.EmploymentStatus;
 import com.faceattend.modules.employee.EmployeeModels.EmployeeWriteRequest;
+import com.faceattend.modules.employee.EmployeeModels.EmploymentStatus;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
@@ -218,15 +218,17 @@ public class EmployeeService {
         WHERE employee_id = ?
         ORDER BY effective_at ASC, id ASC
         """,
-        (rs, row) -> new EmployeeStatusHistoryEntry(
-            rs.getObject("id", UUID.class),
-            rs.getString("previous_status") == null ? null
-                : EmploymentStatus.valueOf(rs.getString("previous_status")),
-            EmploymentStatus.valueOf(rs.getString("new_status")),
-            rs.getTimestamp("effective_at").toInstant(),
-            rs.getString("reason"),
-            rs.getObject("changed_by_user_id", UUID.class),
-            rs.getTimestamp("created_at").toInstant()),
+        (rs, row) ->
+            new EmployeeStatusHistoryEntry(
+                rs.getObject("id", UUID.class),
+                rs.getString("previous_status") == null
+                    ? null
+                    : EmploymentStatus.valueOf(rs.getString("previous_status")),
+                EmploymentStatus.valueOf(rs.getString("new_status")),
+                rs.getTimestamp("effective_at").toInstant(),
+                rs.getString("reason"),
+                rs.getObject("changed_by_user_id", UUID.class),
+                rs.getTimestamp("created_at").toInstant()),
         employeeId);
   }
 
@@ -237,8 +239,13 @@ public class EmployeeService {
     if (current != EmploymentStatus.ACTIVE) {
       throw new ResponseStatusException(HttpStatus.CONFLICT, "Employee is not active");
     }
-    transitionLockedEmployeeStatus(employeeId, current, EmploymentStatus.INACTIVE,
-        "Employee deactivated by authorized HR action", actor.userId(), "EMPLOYEE_DEACTIVATED");
+    transitionLockedEmployeeStatus(
+        employeeId,
+        current,
+        EmploymentStatus.INACTIVE,
+        "Employee deactivated by authorized HR action",
+        actor.userId(),
+        "EMPLOYEE_DEACTIVATED");
   }
 
   @PreAuthorize("@authorizationPolicy.canManageEmployees(authentication)")
@@ -249,19 +256,29 @@ public class EmployeeService {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Only inactive employees can be reactivated through this action");
     }
-    transitionLockedEmployeeStatus(employeeId, current, EmploymentStatus.ACTIVE,
-        "Employee reactivated by authorized HR action", actor.userId(), "EMPLOYEE_REACTIVATED");
+    transitionLockedEmployeeStatus(
+        employeeId,
+        current,
+        EmploymentStatus.ACTIVE,
+        "Employee reactivated by authorized HR action",
+        actor.userId(),
+        "EMPLOYEE_REACTIVATED");
   }
 
   @Transactional(readOnly = true)
   public void requireActiveEmployee(UUID employeeId, String operation) {
-    Boolean eligible = jdbc.query(
-        "SELECT active AND employment_status = 'ACTIVE' AS eligible FROM employee WHERE id = ?",
-        (rs, row) -> rs.getBoolean("eligible"), employeeId).stream().findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+    Boolean eligible =
+        jdbc.query(
+                "SELECT active AND employment_status = 'ACTIVE' AS eligible FROM employee WHERE id = ?",
+                (rs, row) -> rs.getBoolean("eligible"),
+                employeeId)
+            .stream()
+            .findFirst()
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
     if (!eligible) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT,
-          "Inactive employees cannot perform " + operation);
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Inactive employees cannot perform " + operation);
     }
   }
 
@@ -269,7 +286,8 @@ public class EmployeeService {
       UUID employeeId, EmploymentStatus target, String reason, UUID actorId, String auditEvent) {
     EmploymentStatus current = lockEmployeeStatus(employeeId);
     if (!isAllowedTransition(current, target)) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT,
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT,
           "Employment status transition from " + current + " to " + target + " is not permitted");
     }
     transitionLockedEmployeeStatus(employeeId, current, target, reason, actorId, auditEvent);
@@ -277,11 +295,15 @@ public class EmployeeService {
   }
 
   private EmploymentStatus lockEmployeeStatus(UUID employeeId) {
-    return jdbc.query(
-        "SELECT employment_status FROM employee WHERE id = ? FOR UPDATE",
-        (rs, row) -> EmploymentStatus.valueOf(rs.getString("employment_status")), employeeId)
-        .stream().findFirst()
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+    return jdbc
+        .query(
+            "SELECT employment_status FROM employee WHERE id = ? FOR UPDATE",
+            (rs, row) -> EmploymentStatus.valueOf(rs.getString("employment_status")),
+            employeeId)
+        .stream()
+        .findFirst()
+        .orElseThrow(
+            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private boolean isAllowedTransition(EmploymentStatus current, EmploymentStatus target) {
