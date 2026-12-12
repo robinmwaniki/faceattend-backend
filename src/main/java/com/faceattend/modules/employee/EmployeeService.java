@@ -268,14 +268,14 @@ public class EmployeeService {
   @Transactional(readOnly = true)
   public void requireActiveEmployee(UUID employeeId, String operation) {
     Boolean eligible =
-        jdbc.query(
+        jdbc
+            .query(
                 "SELECT active AND employment_status = 'ACTIVE' AS eligible FROM employee WHERE id = ?",
                 (rs, row) -> rs.getBoolean("eligible"),
                 employeeId)
             .stream()
             .findFirst()
-            .orElseThrow(
-                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+            .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
     if (!eligible) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Inactive employees cannot perform " + operation);
@@ -312,18 +312,23 @@ public class EmployeeService {
     }
     return switch (current) {
       case ACTIVE -> target != EmploymentStatus.ACTIVE;
-      case ON_LEAVE, SUSPENDED -> target == EmploymentStatus.ACTIVE
-          || target == EmploymentStatus.ON_LEAVE
-          || target == EmploymentStatus.SUSPENDED
-          || target == EmploymentStatus.TERMINATED;
+      case ON_LEAVE, SUSPENDED ->
+          target == EmploymentStatus.ACTIVE
+              || target == EmploymentStatus.ON_LEAVE
+              || target == EmploymentStatus.SUSPENDED
+              || target == EmploymentStatus.TERMINATED;
       case INACTIVE -> target == EmploymentStatus.ACTIVE || target == EmploymentStatus.TERMINATED;
       case TERMINATED -> false;
     };
   }
 
   private void transitionLockedEmployeeStatus(
-      UUID employeeId, EmploymentStatus previous, EmploymentStatus target,
-      String reason, UUID actorId, String auditEvent) {
+      UUID employeeId,
+      EmploymentStatus previous,
+      EmploymentStatus target,
+      String reason,
+      UUID actorId,
+      String auditEvent) {
     boolean active = target == EmploymentStatus.ACTIVE;
     jdbc.update(
         """
