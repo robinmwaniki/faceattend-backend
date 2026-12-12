@@ -46,7 +46,7 @@ class LiquibaseMigrationIntegrationTest {
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(8);
+    assertThat(executedChangesets).isEqualTo(9);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
   }
@@ -89,7 +89,7 @@ class LiquibaseMigrationIntegrationTest {
             AND table_name IN (
               'department', 'user_account', 'role', 'user_role',
               'manager_scope', 'account_recovery_token', 'user_session',
-              'access_control_audit', 'audit_chain_head', 'audit_event', 'employee'
+              'access_control_audit', 'audit_chain_head', 'audit_event', 'employee', 'employee_status_history'
             )
             """,
             Integer.class);
@@ -107,13 +107,13 @@ class LiquibaseMigrationIntegrationTest {
               'ix_audit_event_actor_sequence', 'ix_audit_event_target_sequence',
               'ix_audit_event_occurred_at', 'ix_account_recovery_token_user_created_at',
               'ix_employee_department_active_number', 'uq_employee_number_normalized',
-              'uq_employee_user_account', 'uq_department_code_normalized'
+              'uq_employee_user_account', 'uq_department_code_normalized', 'ix_employee_status_history_employee_effective'
             )
             """,
             Integer.class);
 
-    assertThat(tableCount).isEqualTo(11);
-    assertThat(indexCount).isEqualTo(16);
+    assertThat(tableCount).isEqualTo(12);
+    assertThat(indexCount).isEqualTo(17);
   }
 
   @Test

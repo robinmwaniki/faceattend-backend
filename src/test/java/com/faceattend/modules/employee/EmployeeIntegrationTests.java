@@ -1,6 +1,7 @@
 package com.faceattend.modules.employee;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,6 +27,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -53,6 +55,7 @@ class EmployeeIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private AuthService authService;
+  @Autowired private EmployeeService employeeService;
 
   private UUID adminId;
   private UUID hrId;
@@ -102,6 +105,11 @@ class EmployeeIntegrationTests {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update(
+        "DELETE FROM employee_status_history WHERE employee_id IN "
+            + "(SELECT id FROM employee WHERE department_id IN (?, ?))",
+        departmentA,
+        departmentB);
     jdbc.update("DELETE FROM employee WHERE department_id IN (?, ?)", departmentA, departmentB);
     jdbc.update(
         "DELETE FROM manager_scope WHERE user_id IN (?, ?, ?, ?) OR granted_by_user_id IN (?, ?, ?, ?)",
@@ -344,6 +352,106 @@ class EmployeeIntegrationTests {
             post("/api/v1/employees/" + employeeRecordId + "/deactivate")
                 .header("Authorization", "Bearer " + employeeToken))
         .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void hrCanChangeEmploymentStatusAndReadEffectiveDatedHistory() throws Exception {
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    UUID employeeRecordId =
+        createEmployee(hrToken, "EMP-STATUS-01", "Grace", "Wanjiru", departmentA, null);
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ON_LEAVE\",\"reason\":\"Approved parental leave\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.employmentStatus").value("ON_LEAVE"))
+        .andExpect(jsonPath("$.active").value(false));
+
+    assertThrows(
+        ResponseStatusException.class,
+        () -> employeeService.requireActiveEmployee(employeeRecordId, "attendance"));
+
+    mockMvc
+        .perform(
+            get("/api/v1/employees/" + employeeRecordId + "/status-history")
+                .header("Authorization", "Bearer " + hrToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.length()").value(2))
+        .andExpect(jsonPath("$[0].previousStatus").doesNotExist())
+        .andExpect(jsonPath("$[0].newStatus").value("ACTIVE"))
+        .andExpect(jsonPath("$[1].previousStatus").value("ACTIVE"))
+        .andExpect(jsonPath("$[1].newStatus").value("ON_LEAVE"))
+        .andExpect(jsonPath("$[1].reason").value("Approved parental leave"));
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Returned to work\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.active").value(true));
+
+    employeeService.requireActiveEmployee(employeeRecordId, "attendance");
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"TERMINATED\",\"reason\":\"Employment ended\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.employmentStatus").value("TERMINATED"))
+        .andExpect(jsonPath("$.active").value(false));
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"ACTIVE\",\"reason\":\"Invalid reversal\"}"))
+        .andExpect(status().isConflict());
+
+    mockMvc
+        .perform(
+            get("/api/v1/employees/" + employeeRecordId)
+                .header("Authorization", "Bearer " + hrToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.employmentStatus").value("TERMINATED"));
+
+    Integer historyRows =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM employee_status_history WHERE employee_id = ?",
+            Integer.class,
+            employeeRecordId);
+    assertEquals(4, historyRows);
+  }
+
+  @Test
+  void employeeCannotChangeEmploymentStatusAndBlankReasonsAreRejected() throws Exception {
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    UUID employeeRecordId =
+        createEmployee(hrToken, "EMP-STATUS-02", "Mary", "Akinyi", departmentA, employeeId);
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + employeeToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SUSPENDED\",\"reason\":\"Policy review\"}"))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeRecordId + "/status")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"status\":\"SUSPENDED\",\"reason\":\"  \"}"))
+        .andExpect(status().isBadRequest());
   }
 
   private UUID createEmployee(

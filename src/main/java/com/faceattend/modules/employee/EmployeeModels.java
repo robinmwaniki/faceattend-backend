@@ -22,6 +22,26 @@ public final class EmployeeModels {
       UUID userAccountId,
       @NotNull LocalDate hireDate) {}
 
+  public enum EmploymentStatus {
+    ACTIVE,
+    ON_LEAVE,
+    SUSPENDED,
+    INACTIVE,
+    TERMINATED
+  }
+
+  public record EmployeeStatusChangeRequest(
+      @NotNull EmploymentStatus status, @NotBlank @Size(max = 500) String reason) {}
+
+  public record EmployeeStatusHistoryEntry(
+      UUID id,
+      EmploymentStatus previousStatus,
+      EmploymentStatus newStatus,
+      Instant effectiveAt,
+      String reason,
+      UUID changedByUserId,
+      Instant createdAt) {}
+
   public record EmployeeView(
       UUID id,
       String employeeNumber,
@@ -34,6 +54,7 @@ public final class EmployeeModels {
       UUID userAccountId,
       LocalDate hireDate,
       boolean active,
+      EmploymentStatus employmentStatus,
       Instant deactivatedAt,
       Instant createdAt,
       Instant updatedAt) {}
