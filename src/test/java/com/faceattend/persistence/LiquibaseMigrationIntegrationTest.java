@@ -118,7 +118,7 @@ class LiquibaseMigrationIntegrationTest {
             """,
             Integer.class);
 
-    assertThat(timestampColumnCount).isEqualTo(17);
+    assertThat(timestampColumnCount).isEqualTo(18);
   }
 
   @Test
