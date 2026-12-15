@@ -1,7 +1,9 @@
 package com.faceattend.persistence;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 
+import liquibase.integration.spring.SpringLiquibase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -34,6 +36,8 @@ class LiquibaseMigrationIntegrationTest {
 
   @Autowired private JdbcTemplate jdbcTemplate;
 
+  @Autowired private SpringLiquibase liquibase;
+
   @Test
   void appliesAllChangesetsExactlyOnceToAnEmptyDatabase() {
     Integer executedChangesets =
@@ -49,6 +53,25 @@ class LiquibaseMigrationIntegrationTest {
     assertThat(executedChangesets).isEqualTo(9);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
+  }
+
+  @Test
+  void repeatedLiquibaseUpdateDoesNotReapplyChangesetsOrDuplicateSeedData() {
+    Integer initialChangesets =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'", Integer.class);
+    Integer initialRoles = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
+
+    assertThatCode(() -> liquibase.afterPropertiesSet()).doesNotThrowAnyException();
+
+    Integer changesetsAfterRepeat =
+        jdbcTemplate.queryForObject(
+            "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'", Integer.class);
+    Integer rolesAfterRepeat =
+        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
+
+    assertThat(changesetsAfterRepeat).isEqualTo(initialChangesets);
+    assertThat(rolesAfterRepeat).isEqualTo(initialRoles).isEqualTo(4);
   }
 
   @Test
@@ -76,6 +99,25 @@ class LiquibaseMigrationIntegrationTest {
 
     assertThat(idType).isEqualTo("uuid");
     assertThat(createdAtType).isEqualTo("timestamp with time zone");
+  }
+
+  @Test
+  void allIdentityLifecycleTimestampsAreTimezoneAware() {
+    Integer timestampColumnCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+            AND table_name IN (
+              'department', 'user_account', 'role', 'user_role',
+              'manager_scope', 'account_recovery_token', 'user_session'
+            )
+            AND data_type = 'timestamp with time zone'
+            """,
+            Integer.class);
+
+    assertThat(timestampColumnCount).isEqualTo(18);
   }
 
   @Test
@@ -114,6 +156,44 @@ class LiquibaseMigrationIntegrationTest {
 
     assertThat(tableCount).isEqualTo(12);
     assertThat(indexCount).isEqualTo(17);
+  }
+
+  @Test
+  void createsIdentityForeignKeysAndCheckConstraints() {
+    Integer foreignKeyCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_constraint
+            WHERE contype = 'f'
+            AND conname IN (
+              'fk_user_role_user', 'fk_user_role_role', 'fk_user_role_assigned_by',
+              'fk_manager_scope_user', 'fk_manager_scope_department',
+              'fk_manager_scope_granted_by', 'fk_account_recovery_token_user',
+              'fk_user_session_user'
+            )
+            """,
+            Integer.class);
+    Integer checkConstraintCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_constraint
+            WHERE contype = 'c'
+            AND conname IN (
+              'ck_department_code_not_blank', 'ck_department_name_not_blank',
+              'ck_user_account_username_not_blank', 'ck_user_account_password_hash_not_blank',
+              'ck_user_account_status', 'ck_role_code_not_blank', 'ck_role_name_not_blank',
+              'ck_manager_scope_revocation', 'ck_account_recovery_token_hash_not_blank',
+              'ck_account_recovery_token_expiry', 'ck_account_recovery_token_consumed',
+              'ck_user_session_token_hash_not_blank', 'ck_user_session_expiry',
+              'ck_user_session_revocation'
+            )
+            """,
+            Integer.class);
+
+    assertThat(foreignKeyCount).isEqualTo(8);
+    assertThat(checkConstraintCount).isEqualTo(14);
   }
 
   @Test
