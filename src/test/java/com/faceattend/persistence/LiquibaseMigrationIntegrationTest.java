@@ -60,8 +60,7 @@ class LiquibaseMigrationIntegrationTest {
     Integer initialChangesets =
         jdbcTemplate.queryForObject(
             "SELECT COUNT(*) FROM databasechangelog WHERE exectype = 'EXECUTED'", Integer.class);
-    Integer initialRoles =
-        jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
+    Integer initialRoles = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM role", Integer.class);
 
     assertThatCode(() -> liquibase.afterPropertiesSet()).doesNotThrowAnyException();
 
