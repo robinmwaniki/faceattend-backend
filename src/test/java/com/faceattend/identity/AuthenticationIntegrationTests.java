@@ -159,7 +159,7 @@ class AuthenticationIntegrationTests {
                 post("/api/v1/auth/login")
                     .contentType(MediaType.APPLICATION_JSON)
                     .content(
-                        "{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
+                        "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
             .andExpect(status().isOk())
             .andReturn();
 
@@ -182,7 +182,7 @@ class AuthenticationIntegrationTests {
         .perform(
             post("/api/v1/auth/refresh")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\\"token\\":\\"" + rawToken + "\\"}"))
+                .content("{\"token\":\"" + rawToken + "\"}"))
         .andExpect(status().isUnauthorized());
   }
 
@@ -198,7 +198,7 @@ class AuthenticationIntegrationTests {
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
-                    "{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
+                    "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
         .andExpect(status().isOk());
 
     Integer attempts =
