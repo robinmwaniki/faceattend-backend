@@ -14,7 +14,8 @@
 - Sessions expire after 15 minutes, are checked against PostgreSQL on every request, and are revocable immediately.
 - The application is stateless at the HTTP session layer. The database session table is the revocation authority.
 - Login normalizes usernames with trim + lowercase using `Locale.ROOT`. Unknown accounts receive the same generic authentication error as invalid credentials.
-- Five consecutive incorrect password attempts lock the account for 15 minutes. The counter is updated transactionally; the account becomes eligible to unlock on a subsequent login attempt after the lock window. An administrator recovery process is still required for disabled/pending accounts.\n- Successful login, failed/locked login, successful refresh, failed refresh, and successful logout append structured events to the tamper-evident audit chain. Unknown-account and invalid-token failures use a null actor; no username, password, raw token, IP address, or request body is stored.
+- Five consecutive incorrect password attempts lock the account for 15 minutes. The counter is updated transactionally; the account becomes eligible to unlock on a subsequent login attempt after the lock window. An administrator recovery process is still required for disabled/pending accounts.
+- Successful login, failed/locked login, successful refresh, failed refresh, and successful logout append structured events to the tamper-evident audit chain. Unknown-account and invalid-token failures use a null actor; no username, password, raw token, IP address, or request body is stored.
 - Failed-login throttling is account-based in this increment. Add edge/WAF or distributed IP-based throttling before internet exposure.
 
 ## Authorization
