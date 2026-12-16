@@ -3,6 +3,7 @@ package com.faceattend.identity;
 import com.faceattend.identity.AuthModels.AuthResponse;
 import com.faceattend.identity.AuthModels.CurrentUser;
 import com.faceattend.identity.AuthModels.Principal;
+import com.faceattend.modules.audit.AuditEventService;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -27,11 +28,17 @@ public class AuthService {
   private final JdbcTemplate jdbc;
   private final PasswordEncoder passwordEncoder;
   private final TokenSupport tokens;
+  private final AuditEventService auditEvents;
 
-  public AuthService(JdbcTemplate jdbc, PasswordEncoder passwordEncoder, TokenSupport tokens) {
+  public AuthService(
+      JdbcTemplate jdbc,
+      PasswordEncoder passwordEncoder,
+      TokenSupport tokens,
+      AuditEventService auditEvents) {
     this.jdbc = jdbc;
     this.passwordEncoder = passwordEncoder;
     this.tokens = tokens;
+    this.auditEvents = auditEvents;
   }
 
   @Transactional(noRollbackFor = ResponseStatusException.class)
@@ -45,17 +52,20 @@ public class AuthService {
             normalized);
     if (accounts.isEmpty()) {
       passwordEncoder.matches(password, DUMMY_PASSWORD_HASH);
+      auditEvents.record(null, "AUTH_LOGIN_FAILED", "USER_ACCOUNT", null, "DENIED");
       throw unauthorized();
     }
 
     Account account = accounts.getFirst();
     Instant now = Instant.now();
     if (!"ACTIVE".equals(account.status())) {
+      auditEvents.record(account.id(), "AUTH_LOGIN_FAILED", "USER_ACCOUNT", account.id(), "DENIED");
       throw unauthorized();
     }
     int failedAttempts = account.failedAttempts();
     if (account.lockedUntil() != null) {
       if (account.lockedUntil().isAfter(now)) {
+        auditEvents.record(account.id(), "AUTH_LOGIN_LOCKED", "USER_ACCOUNT", account.id(), "DENIED");
         throw unauthorized();
       }
       jdbc.update(
@@ -81,6 +91,7 @@ public class AuthService {
             attempts,
             account.id());
       }
+      auditEvents.record(account.id(), "AUTH_LOGIN_FAILED", "USER_ACCOUNT", account.id(), "DENIED");
       throw unauthorized();
     }
 
@@ -88,7 +99,9 @@ public class AuthService {
         "UPDATE user_account SET failed_login_attempts = 0, locked_until = NULL, "
             + "last_login_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         account.id());
-    return issue(account.id(), account.username());
+    AuthResponse response = issue(account.id(), account.username());
+    auditEvents.record(account.id(), "AUTH_LOGIN_SUCCEEDED", "USER_ACCOUNT", account.id(), "SUCCESS");
+    return response;
   }
 
   @Transactional
@@ -108,12 +121,14 @@ public class AuthService {
                     rs.getString("status")),
             hash);
     if (sessions.isEmpty()) {
+      auditEvents.record(null, "AUTH_REFRESH_FAILED", "USER_SESSION", null, "DENIED");
       throw unauthorized();
     }
 
     Session session = sessions.getFirst();
     Instant now = Instant.now();
     if (!session.expiresAt().isAfter(now) || !"ACTIVE".equals(session.status())) {
+      auditEvents.record(session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
       throw unauthorized();
     }
 
@@ -123,17 +138,30 @@ public class AuthService {
                 + "WHERE id = ? AND revoked_at IS NULL",
             session.id());
     if (revoked != 1) {
+      auditEvents.record(session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
       throw unauthorized();
     }
-    return issue(session.userId(), session.username());
+    AuthResponse response = issue(session.userId(), session.username());
+    auditEvents.record(session.userId(), "AUTH_SESSION_REFRESHED", "USER_SESSION", session.id(), "SUCCESS");
+    return response;
   }
 
   @Transactional
   public void logout(String rawToken) {
-    jdbc.update(
-        "UPDATE user_session SET revoked_at = CURRENT_TIMESTAMP "
-            + "WHERE token_hash = ? AND revoked_at IS NULL",
-        tokens.hash(rawToken));
+    String tokenHash = tokens.hash(rawToken);
+    List<UUID> userIds =
+        jdbc.query(
+            "SELECT user_id FROM user_session WHERE token_hash = ? AND revoked_at IS NULL FOR UPDATE",
+            (rs, row) -> rs.getObject("user_id", UUID.class),
+            tokenHash);
+    int revoked =
+        jdbc.update(
+            "UPDATE user_session SET revoked_at = CURRENT_TIMESTAMP "
+                + "WHERE token_hash = ? AND revoked_at IS NULL",
+            tokenHash);
+    if (revoked == 1 && !userIds.isEmpty()) {
+      auditEvents.record(userIds.getFirst(), "AUTH_LOGOUT", "USER_SESSION", null, "SUCCESS");
+    }
   }
 
   public CurrentUser currentUser(Principal principal) {
