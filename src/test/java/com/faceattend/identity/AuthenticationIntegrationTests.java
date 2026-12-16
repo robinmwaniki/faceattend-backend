@@ -171,7 +171,7 @@ class AuthenticationIntegrationTests {
     org.junit.jupiter.api.Assertions.assertNotEquals(rawToken, storedVerifier);
 
     jdbc.update(
-        "UPDATE user_session SET expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second' "
+        "UPDATE user_session SET created_at = CURRENT_TIMESTAMP - INTERVAL '2 seconds', expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second' "
             + "WHERE user_id = ?",
         userId);
 
