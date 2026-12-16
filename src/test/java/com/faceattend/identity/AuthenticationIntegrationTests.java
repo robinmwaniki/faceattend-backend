@@ -49,6 +49,7 @@ class AuthenticationIntegrationTests {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
+  @Autowired private TokenSupport tokenSupport;
 
   private final UUID userId = UUID.randomUUID();
   private final String username = "auth-test-" + UUID.randomUUID();
@@ -148,6 +149,65 @@ class AuthenticationIntegrationTests {
     org.junit.jupiter.api.Assertions.assertEquals(5, attempts);
     org.junit.jupiter.api.Assertions.assertEquals("ACTIVE", accountStatus);
     org.junit.jupiter.api.Assertions.assertNotNull(lockedUntil);
+  }
+
+  @Test
+  void storesOnlyTokenVerifierAndRejectsExpiredSessions() throws Exception {
+    MvcResult login =
+        mockMvc
+            .perform(
+                post("/api/v1/auth/login")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+            .andExpect(status().isOk())
+            .andReturn();
+
+    String rawToken = tokenFrom(login);
+    String storedVerifier =
+        jdbc.queryForObject(
+            "SELECT token_hash FROM user_session WHERE user_id = ?", String.class, userId);
+    org.junit.jupiter.api.Assertions.assertEquals(tokenSupport.hash(rawToken), storedVerifier);
+    org.junit.jupiter.api.Assertions.assertNotEquals(rawToken, storedVerifier);
+
+    jdbc.update(
+        "UPDATE user_session SET created_at = CURRENT_TIMESTAMP - INTERVAL '2 seconds', expires_at = CURRENT_TIMESTAMP - INTERVAL '1 second' "
+            + "WHERE user_id = ?",
+        userId);
+
+    mockMvc
+        .perform(get("/api/v1/auth/me").header("Authorization", "Bearer " + rawToken))
+        .andExpect(status().isUnauthorized());
+    mockMvc
+        .perform(
+            post("/api/v1/auth/refresh")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"" + rawToken + "\"}"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void successfulLoginAfterTemporaryLockoutExpiryResetsFailureCounter() throws Exception {
+    jdbc.update(
+        "UPDATE user_account SET failed_login_attempts = 5, "
+            + "locked_until = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE id = ?",
+        userId);
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+        .andExpect(status().isOk());
+
+    Integer attempts =
+        jdbc.queryForObject(
+            "SELECT failed_login_attempts FROM user_account WHERE id = ?", Integer.class, userId);
+    java.sql.Timestamp lockedUntil =
+        jdbc.queryForObject(
+            "SELECT locked_until FROM user_account WHERE id = ?", java.sql.Timestamp.class, userId);
+    org.junit.jupiter.api.Assertions.assertEquals(0, attempts);
+    org.junit.jupiter.api.Assertions.assertNull(lockedUntil);
   }
 
   @Test
