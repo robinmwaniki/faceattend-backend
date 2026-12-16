@@ -65,7 +65,8 @@ public class AuthService {
     int failedAttempts = account.failedAttempts();
     if (account.lockedUntil() != null) {
       if (account.lockedUntil().isAfter(now)) {
-        auditEvents.record(account.id(), "AUTH_LOGIN_LOCKED", "USER_ACCOUNT", account.id(), "DENIED");
+        auditEvents.record(
+            account.id(), "AUTH_LOGIN_LOCKED", "USER_ACCOUNT", account.id(), "DENIED");
         throw unauthorized();
       }
       jdbc.update(
@@ -100,7 +101,8 @@ public class AuthService {
             + "last_login_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP WHERE id = ?",
         account.id());
     AuthResponse response = issue(account.id(), account.username());
-    auditEvents.record(account.id(), "AUTH_LOGIN_SUCCEEDED", "USER_ACCOUNT", account.id(), "SUCCESS");
+    auditEvents.record(
+        account.id(), "AUTH_LOGIN_SUCCEEDED", "USER_ACCOUNT", account.id(), "SUCCESS");
     return response;
   }
 
@@ -128,7 +130,8 @@ public class AuthService {
     Session session = sessions.getFirst();
     Instant now = Instant.now();
     if (!session.expiresAt().isAfter(now) || !"ACTIVE".equals(session.status())) {
-      auditEvents.record(session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
+      auditEvents.record(
+          session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
       throw unauthorized();
     }
 
@@ -138,11 +141,13 @@ public class AuthService {
                 + "WHERE id = ? AND revoked_at IS NULL",
             session.id());
     if (revoked != 1) {
-      auditEvents.record(session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
+      auditEvents.record(
+          session.userId(), "AUTH_REFRESH_FAILED", "USER_SESSION", session.id(), "DENIED");
       throw unauthorized();
     }
     AuthResponse response = issue(session.userId(), session.username());
-    auditEvents.record(session.userId(), "AUTH_SESSION_REFRESHED", "USER_SESSION", session.id(), "SUCCESS");
+    auditEvents.record(
+        session.userId(), "AUTH_SESSION_REFRESHED", "USER_SESSION", session.id(), "SUCCESS");
     return response;
   }
 
