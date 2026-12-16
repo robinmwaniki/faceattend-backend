@@ -197,8 +197,7 @@ class AuthenticationIntegrationTests {
         .perform(
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
+                .content("{\"username\":\"" + username + "\",\"password\":\"" + password + "\"}"))
         .andExpect(status().isOk());
 
     Integer attempts =
