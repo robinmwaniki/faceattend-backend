@@ -15,6 +15,7 @@
 - The application is stateless at the HTTP session layer. The database session table is the revocation authority.
 - Login normalizes usernames with trim + lowercase using `Locale.ROOT`. Unknown accounts receive the same generic authentication error as invalid credentials.
 - Five consecutive incorrect password attempts lock the account for 15 minutes. The counter is updated transactionally; the account becomes eligible to unlock on a subsequent login attempt after the lock window. An administrator recovery process is still required for disabled/pending accounts.
+- Successful login, failed/locked login, successful refresh, failed refresh, and successful logout append structured events to the tamper-evident audit chain. Unknown-account and invalid-token failures use a null actor; no username, password, raw token, IP address, or request body is stored.
 - Failed-login throttling is account-based in this increment. Add edge/WAF or distributed IP-based throttling before internet exposure.
 
 ## Authorization
@@ -27,7 +28,7 @@ The bearer filter resolves the active account and role grants from the database 
 - No employee self-registration, password reset, MFA, account provisioning, kiosk authentication, or live biometric processing is introduced here.
 - Do not place bearer tokens in URLs, browser local storage, logs, analytics or error reports. A production browser deployment should use a same-site, secure, HttpOnly cookie or a reviewed in-memory token strategy with CSRF/CORS policy explicitly configured.
 - HTTPS is mandatory outside local development. Configure a managed secret store and rotate database credentials.
-- Before production, add a tested administrator bootstrap/provisioning process, IP/distributed rate limiting, audit events for authentication/session lifecycle, and operational alerting for lockouts.
+- Before production, add a tested administrator bootstrap/provisioning process, IP/distributed rate limiting, and operational alerting for lockouts. IP-based throttling must be enforced at a trusted ingress/WAF or shared distributed limiter, not a per-instance in-memory counter.
 
 ## Example
 
