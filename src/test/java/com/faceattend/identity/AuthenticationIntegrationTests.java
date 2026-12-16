@@ -229,6 +229,38 @@ class AuthenticationIntegrationTests {
     org.junit.jupiter.api.Assertions.assertEquals("LOCKED", accountStatus);
   }
 
+  @Test
+  void loginSuccessAndFailureAreRecordedInTamperEvidentAuditTrail() throws Exception {
+    mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"incorrect\\"}"))
+        .andExpect(status().isUnauthorized());
+
+    mockMvc
+        .perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\\"username\\":\\"" + username + "\\",\\"password\\":\\"" + password + "\\"}"))
+        .andExpect(status().isOk());
+
+    Integer denied =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM audit_event WHERE actor_user_id = ? "
+                + "AND event_type = 'AUTH_LOGIN_FAILED' AND outcome = 'DENIED'",
+            Integer.class,
+            userId);
+    Integer succeeded =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM audit_event WHERE actor_user_id = ? "
+                + "AND event_type = 'AUTH_LOGIN_SUCCEEDED' AND outcome = 'SUCCESS'",
+            Integer.class,
+            userId);
+    org.junit.jupiter.api.Assertions.assertEquals(1, denied);
+    org.junit.jupiter.api.Assertions.assertEquals(1, succeeded);
+  }
+
   private String tokenFrom(MvcResult result) throws Exception {
     Matcher matcher =
         Pattern.compile("\"accessToken\":\"([^\"]+)\"")
