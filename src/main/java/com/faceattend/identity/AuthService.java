@@ -104,7 +104,7 @@ public class AuthService {
     return response;
   }
 
-  @Transactional
+  @Transactional(noRollbackFor = ResponseStatusException.class)
   public AuthResponse refresh(String rawToken) {
     String hash = tokens.hash(rawToken);
     List<Session> sessions =
