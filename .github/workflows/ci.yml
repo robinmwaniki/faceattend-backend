@@ -30,8 +30,16 @@ jobs:
           java-version: '21'
           cache: maven
 
-      - name: Verify build, formatting, unit tests and Liquibase migrations
+      - name: Verify build, formatting, unit tests, Liquibase migrations and generate SBOM
         run: mvn --batch-mode --no-transfer-progress --color=never clean verify
+
+      - name: Upload CycloneDX dependency inventory
+        uses: actions/upload-artifact@v4
+        with:
+          name: faceattend-backend-sbom
+          path: target/classes/META-INF/sbom/application.cdx.json
+          if-no-files-found: error
+          retention-days: 30
 
   dependency-scan:
     name: OSV dependency vulnerability scan
