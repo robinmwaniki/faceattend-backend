@@ -16,7 +16,7 @@ Apply these rulesets to both `main` and `develop` in each of the three repositor
 
 ## CI jobs
 
-Each repository runs build/test and dependency-vulnerability checks. The backend uses a separate OSV scan job; the frontend and recognition workflows run OSV after resolving dependencies in their verification job:
+Each repository runs build/test and dependency-vulnerability checks. The backend uses a separate OSV scan job and publishes a CycloneDX JSON SBOM artifact from Maven verification; the frontend and recognition workflows run OSV after resolving dependencies in their verification job:
 
 | Repository | Verification job |
 |---|---|
