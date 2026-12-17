@@ -87,4 +87,4 @@ commit credentials, production data, employee records, camera captures or biomet
 
 Do not bypass failed checks. A missing check is not a passing check.
 
-CI jobs and recommended GitHub rulesets are documented in [branch protection and CI policy](docs/engineering/BRANCH_PROTECTION.md).
+CI jobs, dependency vulnerability scanning, SBOM artifacts and recommended GitHub rulesets are documented in [branch protection and CI policy](docs/engineering/BRANCH_PROTECTION.md) and [dependency management](docs/engineering/DEPENDENCY_MANAGEMENT.md).
