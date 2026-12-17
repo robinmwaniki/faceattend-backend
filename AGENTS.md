@@ -57,3 +57,7 @@ Repository-wide instructions for AI coding agents and automated contributors.
 - Documentation/configuration are updated only where needed.
 - The PR has a clear summary, linked issue, test evidence, and risk notes.
 - No secrets, unrelated changes, unsafe migrations, or unapproved production actions are included.
+
+
+## Branch naming compatibility
+- Follow repository-specific branch naming rules enforced by CI. When the repository requires feature branches for changes targeting its integration branch, use the required `feature/<descriptive-name>` prefix.
