@@ -233,6 +233,61 @@ class KioskAuthenticationIntegrationTests {
         .andExpect(status().isUnauthorized());
   }
 
+  @Test
+  void credentialRotationRevokesOldCredentialAndReturnsReplacement() throws Exception {
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    String issued =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID oldCredentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
+    String oldSecret = extractJsonString(issued, "secret");
+
+    String rotated =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/kiosks/"
+                        + kioskId
+                        + "/credentials/"
+                        + oldCredentialId
+                        + "/rotate")
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.credentialId").isNotEmpty())
+            .andExpect(jsonPath("$.secret").isNotEmpty())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID newCredentialId = UUID.fromString(extractJsonString(rotated, "credentialId"));
+    String newSecret = extractJsonString(rotated, "secret");
+
+    mockMvc
+        .perform(
+            get("/api/v1/kiosk/session")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, oldCredentialId.toString())
+                .header(SECRET_HEADER, oldSecret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, UUID.randomUUID().toString()))
+        .andExpect(status().isUnauthorized());
+
+    mockMvc
+        .perform(
+            get("/api/v1/kiosk/session")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, newCredentialId.toString())
+                .header(SECRET_HEADER, newSecret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, UUID.randomUUID().toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.kioskId").value(kioskId.toString()));
+  }
+
   private void insertAccount(UUID accountId, String username) {
     jdbc.update(
         """
