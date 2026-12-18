@@ -8,6 +8,8 @@ import com.faceattend.modules.kiosks.KioskModels.KioskView;
 import com.faceattend.modules.kiosks.KioskModels.KioskWriteRequest;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -26,7 +28,8 @@ public class KioskService {
   private static final String SELECT =
       """
       SELECT id, device_id, name, location, status, registered_at, activated_at,
-             suspended_at, revoked_at, created_at, updated_at
+             suspended_at, revoked_at, last_seen_at, software_version,
+             created_at, updated_at
       FROM kiosk
       """;
 
@@ -221,12 +224,20 @@ public class KioskService {
   }
 
   private static KioskView map(ResultSet rs) throws SQLException {
+    java.sql.Timestamp lastSeen = rs.getTimestamp("last_seen_at");
+    Instant lastSeenInstant = lastSeen == null ? null : lastSeen.toInstant();
+    boolean stale =
+        lastSeenInstant == null
+            || lastSeenInstant.isBefore(Instant.now().minus(Duration.ofMinutes(5)));
     return new KioskView(
         rs.getObject("id", UUID.class),
         rs.getString("device_id"),
         rs.getString("name"),
         rs.getString("location"),
         KioskStatus.valueOf(rs.getString("status")),
+        stale,
+        lastSeenInstant,
+        rs.getString("software_version"),
         rs.getTimestamp("registered_at").toInstant(),
         rs.getTimestamp("activated_at") == null
             ? null

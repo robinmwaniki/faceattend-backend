@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="012-kiosk-heartbeat" author="robin">
+        <sql>
+            ALTER TABLE kiosk
+                ADD COLUMN last_seen_at TIMESTAMPTZ,
+                ADD COLUMN software_version VARCHAR(100);
+            CREATE INDEX ix_kiosk_last_seen_at
+                ON kiosk (last_seen_at);
+        </sql>
+        <rollback>
+            <sql>
+                DROP INDEX IF EXISTS ix_kiosk_last_seen_at;
+                ALTER TABLE kiosk
+                    DROP COLUMN IF EXISTS software_version,
+                    DROP COLUMN IF EXISTS last_seen_at;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
