@@ -9,6 +9,7 @@ Super Admin is the only role that may register or manage kiosk identities.
 | POST | `/api/v1/kiosks` | Register a pending kiosk |
 | GET | `/api/v1/kiosks?page=0&size=50&status=ACTIVE` | List kiosks with optional status filtering |
 | GET | `/api/v1/kiosks/{kioskId}` | Read one kiosk |
+| POST | `/api/v1/kiosk/heartbeat` | Record an authenticated kiosk heartbeat |
 | PUT | `/api/v1/kiosks/{kioskId}` | Update name, location, or device identifier |
 | POST | `/api/v1/kiosks/{kioskId}/activate` | Move a pending kiosk to active |
 | POST | `/api/v1/kiosks/{kioskId}/suspend` | Suspend an active kiosk |
@@ -43,9 +44,9 @@ they do not contain credentials or biometric data.
 | Duplicate normalized device identifier | 409 |
 | Invalid lifecycle transition or revoked update | 409 |
 
-This capability defines registration and state only. Device authentication
-credentials, heartbeats, and attendance acceptance are separate dependent
-features and are not enabled by this issue.
+This capability defines kiosk registration, lifecycle state, credential
+authentication, credential rotation/revocation, and heartbeat health reporting.
+Attendance-event acceptance and biometric processing remain separate features.
 
 ## Device request authentication
 

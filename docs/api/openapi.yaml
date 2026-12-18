@@ -405,6 +405,56 @@ paths:
                 $ref: "#/components/schemas/KioskSession"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/kiosk/heartbeat:
+    post:
+      tags: [Kiosks]
+      operationId: recordKioskHeartbeat
+      security: []
+      parameters:
+        - name: X-Kiosk-Device-ID
+          in: header
+          required: true
+          schema:
+            type: string
+        - name: X-Kiosk-Credential-ID
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: X-Kiosk-Secret
+          in: header
+          required: true
+          schema:
+            type: string
+            format: password
+        - name: X-Kiosk-Timestamp
+          in: header
+          required: true
+          schema:
+            type: string
+            format: date-time
+        - name: X-Kiosk-Nonce
+          in: header
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HeartbeatRequest"
+      responses:
+        "200":
+          description: Heartbeat recorded
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HeartbeatResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -461,6 +511,7 @@ components:
         - name
         - location
         - status
+        - stale
         - registeredAt
         - createdAt
         - updatedAt
@@ -477,6 +528,14 @@ components:
           type: string
         status:
           $ref: "#/components/schemas/KioskStatus"
+        stale:
+          type: boolean
+        lastSeenAt:
+          type: [string, "null"]
+          format: date-time
+        softwareVersion:
+          type: [string, "null"]
+          maxLength: 100
         registeredAt:
           type: string
           format: date-time
@@ -538,6 +597,27 @@ components:
           format: uuid
         deviceId:
           type: string
+    HeartbeatRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        softwareVersion:
+          type: [string, "null"]
+          maxLength: 100
+    HeartbeatResponse:
+      type: object
+      required: [kioskId, lastSeenAt]
+      additionalProperties: false
+      properties:
+        kioskId:
+          type: string
+          format: uuid
+        lastSeenAt:
+          type: string
+          format: date-time
+        softwareVersion:
+          type: [string, "null"]
+          maxLength: 100
     HealthStatus:
       type: object
       additionalProperties: false

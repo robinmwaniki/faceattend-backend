@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
@@ -150,6 +151,42 @@ class KioskAuthenticationIntegrationTests {
             nonce);
     org.junit.jupiter.api.Assertions.assertEquals(1, nonceRows);
     org.junit.jupiter.api.Assertions.assertEquals(200, first.getResponse().getStatus());
+
+    UUID heartbeatNonce = UUID.randomUUID();
+    mockMvc
+        .perform(
+            post("/api/v1/kiosk/heartbeat")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, credentialId.toString())
+                .header(SECRET_HEADER, secret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, heartbeatNonce.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"softwareVersion\":\"1.2.3\"}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.kioskId").value(kioskId.toString()))
+        .andExpect(jsonPath("$.softwareVersion").value("1.2.3"));
+
+    UUID heartbeatWithoutVersionNonce = UUID.randomUUID();
+    mockMvc
+        .perform(
+            post("/api/v1/kiosk/heartbeat")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, credentialId.toString())
+                .header(SECRET_HEADER, secret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, heartbeatWithoutVersionNonce.toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.softwareVersion").value("1.2.3"));
+
+    mockMvc
+        .perform(get("/api/v1/kiosks/" + kioskId).header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.lastSeenAt").isNotEmpty())
+        .andExpect(jsonPath("$.softwareVersion").value("1.2.3"))
+        .andExpect(jsonPath("$.stale").value(false));
 
     mockMvc
         .perform(

@@ -12,6 +12,11 @@ public final class KioskModels {
 
   public record KioskCredentialResponse(UUID credentialId, String secret, Instant issuedAt) {}
 
+  public record HeartbeatRequest(
+      @jakarta.validation.constraints.Size(max = 100) String softwareVersion) {}
+
+  public record HeartbeatResponse(UUID kioskId, Instant lastSeenAt, String softwareVersion) {}
+
   public record KioskWriteRequest(
       @NotBlank String deviceId, @NotBlank String name, @NotBlank String location) {}
 
@@ -28,6 +33,9 @@ public final class KioskModels {
       String name,
       String location,
       KioskStatus status,
+      boolean stale,
+      Instant lastSeenAt,
+      String softwareVersion,
       Instant registeredAt,
       Instant activatedAt,
       Instant suspendedAt,
