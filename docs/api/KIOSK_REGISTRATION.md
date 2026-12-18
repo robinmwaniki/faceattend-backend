@@ -46,3 +46,23 @@ they do not contain credentials or biometric data.
 This capability defines registration and state only. Device authentication
 credentials, heartbeats, and attendance acceptance are separate dependent
 features and are not enabled by this issue.
+
+## Device request authentication
+
+Super Admin may issue a credential for a pending or active kiosk:
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/v1/admin/kiosks/{kioskId}/credentials` | Issue a one-time raw credential |
+| POST | `/api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/revoke` | Revoke a credential |
+| GET | `/api/v1/kiosk/session` | Verify kiosk authentication |
+
+Credential issuance returns a raw secret once. The backend stores only a
+SHA-256 digest. The raw secret must be stored by the kiosk runtime in protected
+device storage and must never be committed to source or frontend assets.
+
+Kiosk requests include `X-Kiosk-Device-ID`, `X-Kiosk-Credential-ID`,
+`X-Kiosk-Secret`, `X-Kiosk-Timestamp`, and `X-Kiosk-Nonce`. Timestamps must be
+within five minutes of the backend clock and nonce values are one-time per kiosk.
+Only active kiosks with active credentials are accepted. Revoked or suspended
+kiosks and replayed nonce values fail closed with HTTP 401.

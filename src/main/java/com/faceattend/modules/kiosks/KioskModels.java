@@ -8,6 +8,10 @@ import java.util.UUID;
 public final class KioskModels {
   private KioskModels() {}
 
+  public record KioskPrincipal(UUID kioskId, String deviceId) {}
+
+  public record KioskCredentialResponse(UUID credentialId, String secret, Instant issuedAt) {}
+
   public record KioskWriteRequest(
       @NotBlank String deviceId, @NotBlank String name, @NotBlank String location) {}
 

@@ -1,5 +1,6 @@
 package com.faceattend.identity;
 
+import com.faceattend.modules.kiosks.KioskAuthenticationFilter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -21,7 +22,10 @@ public class SecurityConfiguration {
   }
 
   @Bean
-  SecurityFilterChain securityFilterChain(HttpSecurity http, BearerTokenFilter bearerTokenFilter)
+  SecurityFilterChain securityFilterChain(
+      HttpSecurity http,
+      BearerTokenFilter bearerTokenFilter,
+      KioskAuthenticationFilter kioskAuthenticationFilter)
       throws Exception {
     return http.csrf(csrf -> csrf.disable())
         .cors(Customizer.withDefaults())
@@ -36,6 +40,8 @@ public class SecurityConfiguration {
                 authorize
                     .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                     .permitAll()
+                    .requestMatchers("/api/v1/kiosk/**")
+                    .authenticated()
                     .requestMatchers(
                         HttpMethod.POST,
                         "/api/v1/auth/login",
@@ -44,6 +50,7 @@ public class SecurityConfiguration {
                     .permitAll()
                     .anyRequest()
                     .authenticated())
+        .addFilterBefore(kioskAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
         .addFilterBefore(bearerTokenFilter, UsernamePasswordAuthenticationFilter.class)
         .httpBasic(basic -> basic.disable())
         .formLogin(form -> form.disable())
