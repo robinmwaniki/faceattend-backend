@@ -9,6 +9,14 @@ info:
     are UTC instants. Authorization is enforced by the backend; this document does
     not grant access.
 
+    `/api/v1` is reserved for public versioned REST resources. Recognition results,
+    kiosk identity, employee identity and timestamps cannot be supplied by a client
+    as authority for attendance decisions.
+
+servers:
+  - url: /
+    description: Same-origin deployment
+
 tags:
   - name: Authentication
   - name: Account recovery

@@ -52,6 +52,8 @@ Issue #1 specification documents:
 - [Open decision log](docs/architecture/DECISION_LOG.md)
 - [Stakeholder review checklist](docs/architecture/REVIEW_CHECKLIST.md)
 
+The backend API baseline is maintained in [OpenAPI 3.1](docs/api/openapi.yaml).
+
 ## Local development
 
 Requirements: JDK 21, Maven 3.9+ and Docker Compose.
