@@ -218,6 +218,65 @@ class KioskIntegrationTests {
         .andExpect(jsonPath("$.status").value("PENDING"));
   }
 
+  @Test
+  void onlySuperAdminCanReadKioskFleetMetrics() throws Exception {
+    UUID recentKioskId = UUID.randomUUID();
+    UUID staleKioskId = UUID.randomUUID();
+    UUID pendingKioskId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO kiosk (
+          id, device_id, name, location, status, activated_at, last_seen_at
+        ) VALUES (?, ?, ?, ?, 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        """,
+        recentKioskId,
+        "METRIC-RECENT",
+        "Recent kiosk",
+        "Test lobby");
+    jdbc.update(
+        """
+INSERT INTO kiosk (
+  id, device_id, name, location, status, activated_at, last_seen_at
+) VALUES (?, ?, ?, ?, 'ACTIVE', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP - INTERVAL '10 minutes')
+""",
+        staleKioskId,
+        "METRIC-STALE",
+        "Stale kiosk",
+        "Test lobby");
+    jdbc.update(
+        """
+        INSERT INTO kiosk (id, device_id, name, location, status)
+        VALUES (?, ?, ?, ?, 'PENDING')
+        """,
+        pendingKioskId,
+        "METRIC-PENDING",
+        "Pending kiosk",
+        "Test lobby");
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/actuator/metrics/faceattend.kiosks.active")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("faceattend.kiosks.active"))
+        .andExpect(jsonPath("$.measurements[0].value").value(2.0));
+    mockMvc
+        .perform(
+            get("/actuator/metrics/faceattend.kiosks.stale")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.name").value("faceattend.kiosks.stale"))
+        .andExpect(jsonPath("$.measurements[0].value").value(1.0));
+
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/actuator/metrics/faceattend.kiosks.active")
+                .header("Authorization", "Bearer " + hrToken))
+        .andExpect(status().isForbidden());
+  }
+
   private void insertAccount(UUID accountId, String username, String role) {
     jdbc.update(
         """
