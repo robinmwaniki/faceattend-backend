@@ -50,7 +50,7 @@ class LiquibaseMigrationIntegrationTest {
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(9);
+    assertThat(executedChangesets).isEqualTo(11);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
   }
@@ -125,33 +125,33 @@ class LiquibaseMigrationIntegrationTest {
     Integer tableCount =
         jdbcTemplate.queryForObject(
             """
-            SELECT COUNT(*)
-            FROM information_schema.tables
-            WHERE table_schema = 'public'
-            AND table_name IN (
-              'department', 'user_account', 'role', 'user_role',
-              'manager_scope', 'account_recovery_token', 'user_session',
-              'access_control_audit', 'audit_chain_head', 'audit_event', 'employee', 'employee_status_history'
-            )
-            """,
+SELECT COUNT(*)
+FROM information_schema.tables
+WHERE table_schema = 'public'
+AND table_name IN (
+  'department', 'user_account', 'role', 'user_role',
+  'manager_scope', 'account_recovery_token', 'user_session',
+  'access_control_audit', 'audit_chain_head', 'audit_event', 'employee', 'employee_status_history'
+)
+""",
             Integer.class);
     Integer indexCount =
         jdbcTemplate.queryForObject(
             """
-            SELECT COUNT(*)
-            FROM pg_indexes
-            WHERE schemaname = 'public'
-            AND indexname IN (
-              'ix_user_role_role_id', 'ix_manager_scope_active_user',
-              'ix_manager_scope_department', 'ix_account_recovery_token_user_expiry',
-              'ix_account_recovery_token_active', 'ix_user_session_active_user_expiry',
-              'ix_access_control_audit_target_time', 'ix_access_control_audit_actor_time',
-              'ix_audit_event_actor_sequence', 'ix_audit_event_target_sequence',
-              'ix_audit_event_occurred_at', 'ix_account_recovery_token_user_created_at',
-              'ix_employee_department_active_number', 'uq_employee_number_normalized',
-              'uq_employee_user_account', 'uq_department_code_normalized', 'ix_employee_status_history_employee_effective'
-            )
-            """,
+SELECT COUNT(*)
+FROM pg_indexes
+WHERE schemaname = 'public'
+AND indexname IN (
+  'ix_user_role_role_id', 'ix_manager_scope_active_user',
+  'ix_manager_scope_department', 'ix_account_recovery_token_user_expiry',
+  'ix_account_recovery_token_active', 'ix_user_session_active_user_expiry',
+  'ix_access_control_audit_target_time', 'ix_access_control_audit_actor_time',
+  'ix_audit_event_actor_sequence', 'ix_audit_event_target_sequence',
+  'ix_audit_event_occurred_at', 'ix_account_recovery_token_user_created_at',
+  'ix_employee_department_active_number', 'uq_employee_number_normalized',
+  'uq_employee_user_account', 'uq_department_code_normalized', 'ix_employee_status_history_employee_effective'
+)
+""",
             Integer.class);
 
     assertThat(tableCount).isEqualTo(12);
