@@ -19,7 +19,8 @@
 - Validate untrusted input at the boundary using Jakarta Bean Validation.
 - Use RFC 9457 Problem Details for errors. Do not return stack traces, SQL details, secrets or biometric data.
 - Use stable error types and safe, actionable messages.
-- Generate a server-side `X-Correlation-ID` for every request. It is included in logs and returned in the response.
+- Generate a server-side `X-Correlation-ID` for every request. It is included in logs and
+  returned in the response; caller-supplied values are not trusted.
 - Store instants in UTC; convert to `Africa/Nairobi` only for business rules and presentation.
 
 ## Configuration and security
