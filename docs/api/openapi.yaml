@@ -307,104 +307,6 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
-  /api/v1/admin/kiosks/{kioskId}/credentials:
-    post:
-      tags: [Kiosks]
-      operationId: issueKioskCredential
-      parameters:
-        - name: kioskId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "201":
-          description: Raw kiosk credential issued once
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/KioskCredentialResponse"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/revoke:
-    post:
-      tags: [Kiosks]
-      operationId: revokeKioskCredential
-      parameters:
-        - name: kioskId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: credentialId
-          in: path
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "204":
-          description: Credential revoked
-        "401":
-          $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
-  /api/v1/kiosk/session:
-    get:
-      tags: [Kiosks]
-      operationId: verifyKioskSession
-      security: []
-      parameters:
-        - name: X-Kiosk-Device-ID
-          in: header
-          required: true
-          schema:
-            type: string
-        - name: X-Kiosk-Credential-ID
-          in: header
-          required: true
-          schema:
-            type: string
-            format: uuid
-        - name: X-Kiosk-Secret
-          in: header
-          required: true
-          schema:
-            type: string
-            format: password
-        - name: X-Kiosk-Timestamp
-          in: header
-          required: true
-          schema:
-            type: string
-            format: date-time
-        - name: X-Kiosk-Nonce
-          in: header
-          required: true
-          schema:
-            type: string
-            format: uuid
-      responses:
-        "200":
-          description: Kiosk authentication accepted
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/KioskSession"
-        "401":
-          $ref: "#/components/responses/Unauthorized"
 components:
   securitySchemes:
     bearerAuth:
@@ -513,31 +415,6 @@ components:
           type: integer
         totalPages:
           type: integer
-    KioskCredentialResponse:
-      type: object
-      required: [credentialId, secret, issuedAt]
-      additionalProperties: false
-      properties:
-        credentialId:
-          type: string
-          format: uuid
-        secret:
-          type: string
-          format: password
-          description: Raw secret returned once. Store in protected kiosk storage.
-        issuedAt:
-          type: string
-          format: date-time
-    KioskSession:
-      type: object
-      required: [kioskId, deviceId]
-      additionalProperties: false
-      properties:
-        kioskId:
-          type: string
-          format: uuid
-        deviceId:
-          type: string
     HealthStatus:
       type: object
       additionalProperties: false

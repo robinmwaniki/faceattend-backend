@@ -197,13 +197,6 @@ public class KioskService {
         WHERE id = ?
         """,
         kioskId);
-    jdbc.update(
-        """
-        UPDATE kiosk_credential
-        SET active = FALSE, revoked_at = CURRENT_TIMESTAMP
-        WHERE kiosk_id = ? AND active = TRUE
-        """,
-        kioskId);
     auditEvents.record(actor.userId(), "KIOSK_REVOKED", "KIOSK", kioskId, "SUCCESS");
     return findById(kioskId);
   }
