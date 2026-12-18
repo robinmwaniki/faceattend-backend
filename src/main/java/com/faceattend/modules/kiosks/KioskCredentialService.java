@@ -90,6 +90,70 @@ public class KioskCredentialService {
     auditEvents.record(actor.userId(), "KIOSK_CREDENTIAL_REVOKED", "KIOSK", kioskId, "SUCCESS");
   }
 
+  @PreAuthorize("@authorizationPolicy.canManageKiosks(authentication)")
+  @Transactional
+  public KioskCredentialResponse rotate(UUID kioskId, UUID credentialId, Principal actor) {
+    String kioskStatus =
+        jdbc
+            .query(
+                "SELECT status FROM kiosk WHERE id = ? FOR UPDATE",
+                (rs, row) -> rs.getString("status"),
+                kioskId)
+            .stream()
+            .findFirst()
+            .orElseThrow(
+                () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Kiosk not found"));
+    if (!"PENDING".equals(kioskStatus) && !"ACTIVE".equals(kioskStatus)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Credentials can only be rotated for pending or active kiosks");
+    }
+
+    UUID oldCredentialId =
+        jdbc
+            .query(
+                """
+                SELECT credential_id
+                FROM kiosk_credential
+                WHERE kiosk_id = ? AND credential_id = ? AND active = TRUE
+                FOR UPDATE
+                """,
+                (rs, row) -> rs.getObject("credential_id", UUID.class),
+                kioskId,
+                credentialId)
+            .stream()
+            .findFirst()
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.CONFLICT, "Credential is missing or already revoked"));
+
+    jdbc.update(
+        """
+        UPDATE kiosk_credential
+        SET active = FALSE, revoked_at = CURRENT_TIMESTAMP
+        WHERE kiosk_id = ? AND credential_id = ? AND active = TRUE
+        """,
+        kioskId,
+        oldCredentialId);
+
+    UUID newCredentialId = UUID.randomUUID();
+    byte[] secretBytes = new byte[32];
+    RANDOM.nextBytes(secretBytes);
+    String secret = Base64.getUrlEncoder().withoutPadding().encodeToString(secretBytes);
+    String secretHash = sha256(secret);
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        kioskId,
+        newCredentialId,
+        secretHash);
+    auditEvents.record(actor.userId(), "KIOSK_CREDENTIAL_ROTATED", "KIOSK", kioskId, "SUCCESS");
+    return new KioskCredentialResponse(newCredentialId, secret, Instant.now());
+  }
+
   private static String sha256(String value) {
     try {
       MessageDigest digest = MessageDigest.getInstance("SHA-256");

@@ -361,6 +361,38 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/rotate:
+    post:
+      tags: [Kiosks]
+      operationId: rotateKioskCredential
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: credentialId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Replacement credential issued and old credential revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskCredentialResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/kiosk/session:
     get:
       tags: [Kiosks]

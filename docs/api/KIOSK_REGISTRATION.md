@@ -55,6 +55,7 @@ Super Admin may issue a credential for a pending or active kiosk:
 |---|---|---|
 | POST | `/api/v1/admin/kiosks/{kioskId}/credentials` | Issue a one-time raw credential |
 | POST | `/api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/revoke` | Revoke a credential |
+| POST | `/api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/rotate` | Atomically rotate a credential |
 | GET | `/api/v1/kiosk/session` | Verify kiosk authentication |
 
 Credential issuance returns a raw secret once. The backend stores only a

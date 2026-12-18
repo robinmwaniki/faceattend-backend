@@ -35,4 +35,12 @@ public class KioskCredentialController {
       @AuthenticationPrincipal Principal actor) {
     credentialService.revoke(kioskId, credentialId, actor);
   }
+
+  @PostMapping("/{credentialId}/rotate")
+  public KioskCredentialResponse rotate(
+      @PathVariable UUID kioskId,
+      @PathVariable UUID credentialId,
+      @AuthenticationPrincipal Principal actor) {
+    return credentialService.rotate(kioskId, credentialId, actor);
+  }
 }
