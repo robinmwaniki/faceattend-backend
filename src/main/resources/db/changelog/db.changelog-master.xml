@@ -15,4 +15,5 @@
     <include file="db/changelog/changes/009-employee-status-history.xml"/>
     <include file="db/changelog/changes/010-kiosk-registration.xml"/>
     <include file="db/changelog/changes/011-kiosk-authentication.xml"/>
+    <include file="db/changelog/changes/013-maintenance-tickets.xml"/>
 </databaseChangeLog>
