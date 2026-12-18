@@ -62,6 +62,13 @@ class FaceAttendApplicationTests {
   }
 
   @Test
+  void kioskFleetMetricsRequireAuthentication() throws Exception {
+    mockMvc
+        .perform(get("/actuator/metrics/faceattend.kiosks.active"))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
   void responsesIncludeGeneratedCorrelationId() throws Exception {
     mockMvc
         .perform(get("/actuator/health"))
