@@ -1,6 +1,6 @@
 # FaceAttend — System Architecture & Requirements Baseline
 
-**Status:** Architecture baseline v0.1 — proposed for stakeholder review  
+**Status:** Architecture baseline v0.2 — proposed for stakeholder review
 **Date:** 2026-12-01  
 **Scope:** One company, one physical location, 500+ employees, multiple fixed attendance kiosks  
 **Repositories:** `faceattend-backend`, `faceattend-frontend`, `faceattend-recognition`
@@ -56,6 +56,47 @@
 All permissions are enforced by the backend. Hiding a button or route in the frontend is not authorization.
 
 ## 4. High-level architecture
+
+### Context diagram
+
+```mermaid
+flowchart TB
+    EMP[Employees] -->|Use kiosk to clock attendance| K[Kiosk runtime]
+    HR[HR and department managers] -->|Administer staff and review attendance| UI[React web UI]
+    IT[Company IT / administrators] -->|Provision and operate kiosks| UI
+    PRIV[Privacy/legal and security reviewers] -->|Review controls and approve gates| UI
+    UI -->|HTTPS staff APIs| API[FaceAttend backend]
+    K -->|HTTPS device API| API
+    API -->|Authenticated recognition request| REC[Recognition service]
+    REC -->|Bounded verification assertion| API
+    API --> DB[(PostgreSQL)]
+    API --> EXT[Notifications and reporting integrations]
+```
+
+### Container diagram
+
+```mermaid
+flowchart LR
+    subgraph Staff and operations
+        UI[React / TypeScript admin and employee UI]
+    end
+    subgraph Kiosk at the physical site
+        KR[Kiosk runtime]
+        CAM[Camera]
+        KR --> CAM
+    end
+    subgraph FaceAttend deployment
+        API[Spring Boot modular-monolith backend]
+        PG[(PostgreSQL)]
+        REC[Python recognition container/service]
+    end
+    UI -->|HTTPS /api/v1| API
+    KR -->|HTTPS device-authenticated /api/v1| API
+    API -->|TLS; service identity| REC
+    REC -->|Authenticated, expiring result| API
+    API -->|JDBC| PG
+    API -->|Redacted notifications| MSG[Email/in-app adapter]
+```
 
 The system is split into three deployable codebases. The backend is the system of record and remains a modular monolith for business workflows. The recognition service is separated because biometric processing has a distinct runtime, dependency and security boundary.
 

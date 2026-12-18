@@ -42,6 +42,13 @@ the trust boundaries, replay protections and unresolved transport decisions.
 See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
 [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
+Issue #1 specification documents:
+
+- [Implementation requirements](docs/architecture/REQUIREMENTS.md)
+- [Threat model](docs/architecture/THREAT_MODEL.md)
+- [Open decision log](docs/architecture/DECISION_LOG.md)
+- [Stakeholder review checklist](docs/architecture/REVIEW_CHECKLIST.md)
+
 ## Local development
 
 Requirements: JDK 21, Maven 3.9+ and Docker Compose.
