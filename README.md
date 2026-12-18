@@ -42,6 +42,10 @@ the trust boundaries, replay protections and unresolved transport decisions.
 See [the architecture baseline](docs/architecture/ARCHITECTURE.md) and
 [engineering standards](docs/engineering/ENGINEERING_STANDARDS.md).
 
+The [OpenAPI specification](docs/api/openapi.yaml) describes the HTTP endpoints
+currently implemented by the backend. Kiosk registration and lifecycle behavior
+is documented in [the kiosk registration API guide](docs/api/KIOSK_REGISTRATION.md).
+
 Issue #1 specification documents:
 
 - [Implementation requirements](docs/architecture/REQUIREMENTS.md)

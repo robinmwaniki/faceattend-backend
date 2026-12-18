@@ -13,4 +13,5 @@
     <include file="db/changelog/changes/007-employee-lifecycle.xml"/>
     <include file="db/changelog/changes/008-department-management.xml"/>
     <include file="db/changelog/changes/009-employee-status-history.xml"/>
+    <include file="db/changelog/changes/010-kiosk-registration.xml"/>
 </databaseChangeLog>

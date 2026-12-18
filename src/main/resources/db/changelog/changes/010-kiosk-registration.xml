@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="010-kiosk-registration" author="robin">
+        <sql>
+            CREATE TABLE kiosk (
+                id UUID PRIMARY KEY,
+                device_id VARCHAR(100) NOT NULL,
+                name VARCHAR(150) NOT NULL,
+                location VARCHAR(150) NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                registered_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                activated_at TIMESTAMPTZ,
+                suspended_at TIMESTAMPTZ,
+                revoked_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_kiosk_device_id
+                    CHECK (
+                        length(trim(device_id)) BETWEEN 1 AND 100
+                        AND upper(trim(device_id)) = trim(device_id)
+                    ),
+                CONSTRAINT ck_kiosk_name
+                    CHECK (length(trim(name)) BETWEEN 1 AND 150),
+                CONSTRAINT ck_kiosk_location
+                    CHECK (length(trim(location)) BETWEEN 1 AND 150),
+                CONSTRAINT ck_kiosk_status
+                    CHECK (status IN ('PENDING', 'ACTIVE', 'SUSPENDED', 'REVOKED')),
+                CONSTRAINT ck_kiosk_status_timestamps
+                    CHECK (
+                        (status = 'PENDING' AND activated_at IS NULL
+                            AND suspended_at IS NULL AND revoked_at IS NULL)
+                        OR (status = 'ACTIVE' AND activated_at IS NOT NULL
+                            AND suspended_at IS NULL AND revoked_at IS NULL)
+                        OR (status = 'SUSPENDED' AND activated_at IS NOT NULL
+                            AND suspended_at IS NOT NULL AND revoked_at IS NULL)
+                        OR (
+                            status = 'REVOKED'
+                            AND revoked_at IS NOT NULL
+                            AND (
+                                (activated_at IS NULL AND suspended_at IS NULL)
+                                OR (activated_at IS NOT NULL AND suspended_at IS NULL)
+                                OR (activated_at IS NOT NULL AND suspended_at IS NOT NULL)
+                            )
+                        )
+                    )
+            );
+            CREATE UNIQUE INDEX uq_kiosk_device_id_normalized
+                ON kiosk (upper(trim(device_id)));
+            CREATE INDEX ix_kiosk_status
+                ON kiosk (status, upper(trim(device_id)), id);
+        </sql>
+        <rollback>
+            <sql>DROP TABLE IF EXISTS kiosk;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
