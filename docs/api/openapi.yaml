@@ -1,0 +1,127 @@
+openapi: 3.1.0
+info:
+  title: FaceAttend Backend API
+  version: 0.1.0
+  description: |
+    Baseline API contract for the FaceAttend backend.
+
+    `/api/v1` is reserved for public versioned REST resources. The backend
+    remains the system of record and authorization boundary. Recognition
+    results, kiosk identity, employee identity and timestamps cannot be
+    supplied by a client as authority for attendance decisions.
+servers:
+  - url: /
+    description: Same-origin deployment
+tags:
+  - name: Operations
+    description: Health and runtime operations
+paths:
+  /actuator/health:
+    get:
+      tags: [Operations]
+      operationId: getHealth
+      summary: Get overall application readiness and liveness status
+      description: |
+        Returns safe aggregate health information. Process liveness and
+        dependency readiness are available through dedicated probe endpoints.
+      responses:
+        "200":
+          description: The application reports UP
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: The application is not ready
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /actuator/health/liveness:
+    get:
+      tags: [Operations]
+      operationId: getLiveness
+      summary: Check process liveness
+      responses:
+        "200":
+          description: The process is alive
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+  /actuator/health/readiness:
+    get:
+      tags: [Operations]
+      operationId: getReadiness
+      summary: Check dependency readiness
+      responses:
+        "200":
+          description: The application is ready to serve traffic
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: One or more required dependencies are unavailable
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+components:
+  headers:
+    CorrelationId:
+      description: Server-generated correlation identifier for logs and audit records.
+      required: true
+      schema:
+        type: string
+        format: uuid
+  schemas:
+    HealthStatus:
+      type: object
+      additionalProperties: false
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
+    ProblemDetail:
+      type: object
+      additionalProperties: true
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          format: int32
+        detail:
+          type: string
+        instance:
+          type: string
+        errors:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            properties:
+              field:
+                type: string
+              message:
+                type: string
