@@ -1,0 +1,239 @@
+package com.faceattend.modules.kiosks;
+
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.faceattend.identity.AuthService;
+import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class KioskIntegrationTests {
+  @Container
+  static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:17.6-alpine")
+          .withDatabaseName("faceattend_kiosk_test")
+          .withUsername("faceattend_test")
+          .withPassword("test-only-password");
+
+  @DynamicPropertySource
+  static void registerDatabaseProperties(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+  }
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private PasswordEncoder passwordEncoder;
+  @Autowired private AuthService authService;
+
+  private UUID adminId;
+  private UUID hrId;
+  private String adminUsername;
+  private String hrUsername;
+  private final String password = "Strong-test-password-123!";
+
+  @BeforeEach
+  void setUp() {
+    adminId = UUID.randomUUID();
+    hrId = UUID.randomUUID();
+    adminUsername = "kiosk-admin-" + UUID.randomUUID();
+    hrUsername = "kiosk-hr-" + UUID.randomUUID();
+    insertAccount(adminId, adminUsername, "SUPER_ADMIN");
+    insertAccount(hrId, hrUsername, "HR_MANAGER");
+  }
+
+  @AfterEach
+  void cleanUp() {
+    jdbc.update("DELETE FROM kiosk");
+    jdbc.update("DELETE FROM user_session WHERE user_id IN (?, ?)", adminId, hrId);
+    jdbc.update("DELETE FROM user_role WHERE user_id IN (?, ?)", adminId, hrId);
+    jdbc.update("DELETE FROM user_account WHERE id IN (?, ?)", adminId, hrId);
+  }
+
+  @Test
+  void superAdminCanRegisterAndManageKioskLifecycle() throws Exception {
+    String token = authService.login(adminUsername, password).accessToken();
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/kiosks")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"deviceId":"kiosk-001","name":"Reception","location":"Main entrance"}
+                        """))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.deviceId").value("KIOSK-001"))
+            .andExpect(jsonPath("$.status").value("PENDING"))
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String kioskId =
+        created.substring(
+            created.indexOf("\"id\":\"") + 6,
+            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"deviceId":"kiosk-001","name":"Duplicate","location":"Other"}
+                    """))
+        .andExpect(status().isConflict());
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/activate")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/suspend")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("SUSPENDED"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/reactivate")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("ACTIVE"));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/revoke")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("REVOKED"))
+        .andExpect(jsonPath("$.revokedAt").isNotEmpty());
+
+    mockMvc
+        .perform(
+            put("/api/v1/kiosks/" + kioskId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"deviceId":"KIOSK-001","name":"Should not update","location":"Nowhere"}
+                    """))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void hrAndUnauthenticatedUsersCannotManageKiosks() throws Exception {
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks")
+                .header("Authorization", "Bearer " + hrToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"deviceId":"KIOSK-002","name":"HR kiosk","location":"Lobby"}
+                    """))
+        .andExpect(status().isForbidden());
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"deviceId":"KIOSK-003","name":"Anonymous","location":"Lobby"}
+                    """))
+        .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void malformedKioskAndInvalidLifecycleTransitionsAreRejected() throws Exception {
+    String token = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"deviceId":" ","name":"Reception","location":"Lobby"}
+                    """))
+        .andExpect(status().isBadRequest());
+
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/kiosks")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"deviceId":"KIOSK-004","name":"Reception","location":"Lobby"}
+                        """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String kioskId =
+        created.substring(
+            created.indexOf("\"id\":\"") + 6,
+            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/reactivate")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isConflict());
+
+    mockMvc
+        .perform(get("/api/v1/kiosks/" + kioskId).header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.status").value("PENDING"));
+  }
+
+  private void insertAccount(UUID accountId, String username, String role) {
+    jdbc.update(
+        """
+        INSERT INTO user_account (
+          id, username, username_normalized, password_hash, status,
+          failed_login_attempts
+        ) VALUES (?, ?, ?, ?, 'ACTIVE', 0)
+        """,
+        accountId,
+        username,
+        username,
+        passwordEncoder.encode(password));
+    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, role);
+    jdbc.update(
+        "INSERT INTO user_role (user_id, role_id, assigned_by_user_id) VALUES (?, ?, NULL)",
+        accountId,
+        roleId);
+  }
+}

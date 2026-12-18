@@ -15,9 +15,14 @@ servers:
 tags:
   - name: Operations
     description: Health and runtime operations
+  - name: Kiosks
+    description: Registered kiosk identity and lifecycle
+security:
+  - bearerAuth: []
 paths:
   /actuator/health:
     get:
+      security: []
       tags: [Operations]
       operationId: getHealth
       summary: Get overall application readiness and liveness status
@@ -45,6 +50,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
   /actuator/health/liveness:
     get:
+      security: []
       tags: [Operations]
       operationId: getLiveness
       summary: Check process liveness
@@ -60,6 +66,7 @@ paths:
                 $ref: "#/components/schemas/HealthStatus"
   /actuator/health/readiness:
     get:
+      security: []
       tags: [Operations]
       operationId: getReadiness
       summary: Check dependency readiness
@@ -82,7 +89,229 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /api/v1/kiosks:
+    post:
+      tags: [Kiosks]
+      operationId: registerKiosk
+      summary: Register a pending kiosk
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskWriteRequest"
+      responses:
+        "201":
+          description: Kiosk registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [Kiosks]
+      operationId: listKiosks
+      summary: List registered kiosks
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 100000
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/KioskStatus"
+      responses:
+        "200":
+          description: Paginated kiosk identities
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/kiosks/{kioskId}:
+    parameters:
+      - name: kioskId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Kiosks]
+      operationId: getKiosk
+      summary: Get a kiosk identity
+      responses:
+        "200":
+          description: Kiosk identity
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Kiosks]
+      operationId: updateKiosk
+      summary: Update kiosk identity details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskWriteRequest"
+      responses:
+        "200":
+          description: Kiosk updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/kiosks/{kioskId}/activate:
+    post:
+      tags: [Kiosks]
+      operationId: activateKiosk
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Kiosk activated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/kiosks/{kioskId}/suspend:
+    post:
+      tags: [Kiosks]
+      operationId: suspendKiosk
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Kiosk suspended
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/kiosks/{kioskId}/reactivate:
+    post:
+      tags: [Kiosks]
+      operationId: reactivateKiosk
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Kiosk reactivated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/kiosks/{kioskId}/revoke:
+    post:
+      tags: [Kiosks]
+      operationId: revokeKiosk
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Kiosk revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
   headers:
     CorrelationId:
       description: Server-generated correlation identifier for logs and audit records.
@@ -90,7 +319,102 @@ components:
       schema:
         type: string
         format: uuid
+  responses:
+    BadRequest:
+      description: Request body or parameters are invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: Authentication is missing or invalid
+    Forbidden:
+      description: The authenticated user is not authorized
+    NotFound:
+      description: The requested resource does not exist
+    Conflict:
+      description: The request conflicts with the current resource state
   schemas:
+    KioskStatus:
+      type: string
+      enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]
+    KioskWriteRequest:
+      type: object
+      required: [deviceId, name, location]
+      additionalProperties: false
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+        location:
+          type: string
+          minLength: 1
+          maxLength: 150
+    KioskView:
+      type: object
+      required:
+        - id
+        - deviceId
+        - name
+        - location
+        - status
+        - registeredAt
+        - createdAt
+        - updatedAt
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+        name:
+          type: string
+        location:
+          type: string
+        status:
+          $ref: "#/components/schemas/KioskStatus"
+        registeredAt:
+          type: string
+          format: date-time
+        activatedAt:
+          type: [string, "null"]
+          format: date-time
+        suspendedAt:
+          type: [string, "null"]
+          format: date-time
+        revokedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    KioskPage:
+      type: object
+      required: [content, totalElements, page, size, totalPages]
+      additionalProperties: false
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/KioskView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
     HealthStatus:
       type: object
       additionalProperties: false
