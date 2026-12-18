@@ -1,0 +1,1082 @@
+openapi: 3.1.0
+info:
+  title: FaceAttend Backend API
+  version: 1.0.0
+  description: |
+    Baseline contract for the HTTP endpoints currently implemented by the backend.
+    Endpoints are versioned under `/api/v1` except the documented Actuator probes.
+    Every response includes a server-generated `X-Correlation-ID`. Date-time values
+    are UTC instants. Authorization is enforced by the backend; this document does
+    not grant access.
+
+tags:
+  - name: Authentication
+  - name: Account recovery
+  - name: Authorization
+  - name: Employees
+  - name: Departments
+  - name: Audit
+  - name: Health
+
+security:
+  - bearerAuth: []
+
+paths:
+  /api/v1/auth/login:
+    post:
+      operationId: login
+      tags: [Authentication]
+      summary: Create an authenticated session
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Session created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/refresh:
+    post:
+      operationId: refreshSession
+      tags: [Authentication]
+      summary: Rotate an existing session token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenRequest"
+      responses:
+        "200":
+          description: Session token rotated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/logout:
+    delete:
+      operationId: logout
+      tags: [Authentication]
+      summary: Revoke the current session token
+      responses:
+        "204":
+          description: Session revoked, or already inactive
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [Authentication]
+      summary: Get the authenticated user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/auth/password-reset:
+    post:
+      operationId: resetPassword
+      tags: [Account recovery]
+      summary: Reset a password using a recovery token
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PasswordResetRequest"
+      responses:
+        "204":
+          description: Password reset completed
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /api/v1/admin/users/{userId}/recovery-tokens:
+    post:
+      operationId: issueRecoveryToken
+      tags: [Account recovery]
+      summary: Issue an account recovery token
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "201":
+          description: Recovery token issued
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RecoveryTokenResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+
+  /api/v1/admin/users/{userId}/sessions/revoke:
+    post:
+      operationId: revokeUserSessions
+      tags: [Account recovery]
+      summary: Revoke all active sessions for a user
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "200":
+          description: Number of active sessions revoked
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SessionRevocationResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/admin/users/{userId}/unlock:
+    post:
+      operationId: unlockUser
+      tags: [Account recovery]
+      summary: Unlock a user account
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+      responses:
+        "204":
+          description: Account unlocked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/users/{userId}/roles/{roleCode}:
+    post:
+      operationId: assignRole
+      tags: [Authorization]
+      summary: Assign a system role to a user
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/RoleCode"
+      responses:
+        "204":
+          description: Role assigned, or already assigned
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    delete:
+      operationId: revokeRole
+      tags: [Authorization]
+      summary: Revoke a system role from a user
+      parameters:
+        - $ref: "#/components/parameters/UserId"
+        - $ref: "#/components/parameters/RoleCode"
+      responses:
+        "204":
+          description: Role revoked, or already absent
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/audit-events:
+    get:
+      operationId: listAuditEvents
+      tags: [Audit]
+      summary: List audit events
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          description: Audit events ordered by sequence
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AuditEventView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/admin/audit-events/integrity:
+    get:
+      operationId: verifyAuditIntegrity
+      tags: [Audit]
+      summary: Verify audit-chain integrity
+      responses:
+        "200":
+          description: Integrity verification result
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IntegrityResult"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/employees:
+    post:
+      operationId: createEmployee
+      tags: [Employees]
+      summary: Create an employee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeWriteRequest"
+      responses:
+        "201":
+          description: Employee created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      operationId: listEmployees
+      tags: [Employees]
+      summary: List employees visible to the authenticated user
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - name: departmentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Paginated employees
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/employees/{employeeId}:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    get:
+      operationId: getEmployee
+      tags: [Employees]
+      summary: Get an employee
+      responses:
+        "200":
+          description: Employee details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateEmployee
+      tags: [Employees]
+      summary: Replace writable employee details
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeWriteRequest"
+      responses:
+        "200":
+          description: Employee updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/employees/{employeeId}/status:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    put:
+      operationId: changeEmployeeStatus
+      tags: [Employees]
+      summary: Change an employee's employment status
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeStatusChangeRequest"
+      responses:
+        "200":
+          description: Updated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/employees/{employeeId}/status-history:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    get:
+      operationId: getEmployeeStatusHistory
+      tags: [Employees]
+      summary: Get employment status history
+      responses:
+        "200":
+          description: Status history entries
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmployeeStatusHistoryEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+
+  /api/v1/employees/{employeeId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    post:
+      operationId: deactivateEmployee
+      tags: [Employees]
+      summary: Deactivate an employee without deleting the record
+      responses:
+        "204":
+          description: Employee deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/employees/{employeeId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    post:
+      operationId: reactivateEmployee
+      tags: [Employees]
+      summary: Reactivate an inactive employee
+      responses:
+        "204":
+          description: Employee reactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/departments:
+    post:
+      operationId: createDepartment
+      tags: [Departments]
+      summary: Create a department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWriteRequest"
+      responses:
+        "201":
+          description: Department created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      operationId: listDepartments
+      tags: [Departments]
+      summary: List departments visible to the authenticated user
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - name: active
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: Paginated departments
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
+  /api/v1/departments/{departmentId}:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    get:
+      operationId: getDepartment
+      tags: [Departments]
+      summary: Get a department
+      responses:
+        "200":
+          description: Department details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      operationId: updateDepartment
+      tags: [Departments]
+      summary: Replace department code and name
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWriteRequest"
+      responses:
+        "200":
+          description: Department updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/departments/{departmentId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    post:
+      operationId: deactivateDepartment
+      tags: [Departments]
+      summary: Deactivate a department without deleting it
+      responses:
+        "204":
+          description: Department deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /api/v1/departments/{departmentId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    post:
+      operationId: reactivateDepartment
+      tags: [Departments]
+      summary: Reactivate an inactive department
+      responses:
+        "204":
+          description: Department reactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+
+  /actuator/health:
+    get:
+      operationId: getHealth
+      tags: [Health]
+      summary: Get aggregate health status
+      security: []
+      responses:
+        "200":
+          description: Aggregate health status
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: One or more readiness health indicators are down
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /actuator/health/liveness:
+    get:
+      operationId: getLiveness
+      tags: [Health]
+      summary: Check whether the process is alive
+      security: []
+      responses:
+        "200":
+          description: Process is alive
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /actuator/health/readiness:
+    get:
+      operationId: getReadiness
+      tags: [Health]
+      summary: Check whether the service is ready
+      security: []
+      responses:
+        "200":
+          description: Service is ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+        "503":
+          description: Service is not ready
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthStatus"
+
+  /actuator/info:
+    get:
+      operationId: getInfo
+      tags: [Health]
+      summary: Get safe application information
+      security: []
+      responses:
+        "200":
+          description: Application information
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    UserId:
+      name: userId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    RoleCode:
+      name: roleCode
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [SUPER_ADMIN, HR_MANAGER, DEPARTMENT_MANAGER, EMPLOYEE]
+    EmployeeId:
+      name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DepartmentId:
+      name: departmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Zero-based result page.
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+  responses:
+    BadRequest:
+      description: Request body or parameters are invalid
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+    Unauthorized:
+      description: Authentication is missing or invalid
+    Forbidden:
+      description: The authenticated user is not authorized for this operation
+    NotFound:
+      description: The requested resource does not exist
+    Conflict:
+      description: The request conflicts with the current resource state
+    TooManyRequests:
+      description: The request rate limit was exceeded
+  schemas:
+    ProblemDetail:
+      type: object
+      properties:
+        type:
+          type: string
+          format: uri
+        title:
+          type: string
+        status:
+          type: integer
+          minimum: 400
+          maximum: 599
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+        errors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          minLength: 1
+          format: password
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token:
+          type: string
+          minLength: 1
+          format: password
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresAt, userId, username, roles]
+      properties:
+        accessToken:
+          type: string
+          format: password
+          description: Short-lived bearer token. Store securely and never log it.
+        tokenType:
+          type: string
+          const: Bearer
+        expiresAt:
+          type: string
+          format: date-time
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+    CurrentUser:
+      type: object
+      required: [userId, username, roles]
+      properties:
+        userId:
+          type: string
+          format: uuid
+        username:
+          type: string
+        roles:
+          type: array
+          items:
+            type: string
+    PasswordResetRequest:
+      type: object
+      required: [token, newPassword]
+      properties:
+        token:
+          type: string
+          minLength: 32
+          maxLength: 128
+          format: password
+        newPassword:
+          type: string
+          minLength: 12
+          maxLength: 128
+          format: password
+    RecoveryTokenResponse:
+      type: object
+      required: [token, expiresAt]
+      properties:
+        token:
+          type: string
+          format: password
+          description: Single-use recovery token. Store securely and never log it.
+        expiresAt:
+          type: string
+          format: date-time
+    SessionRevocationResponse:
+      type: object
+      required: [revokedSessions]
+      properties:
+        revokedSessions:
+          type: integer
+          minimum: 0
+    EmployeeWriteRequest:
+      type: object
+      required: [employeeNumber, firstName, lastName, departmentId, hireDate]
+      properties:
+        employeeNumber:
+          type: string
+          minLength: 1
+          maxLength: 50
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        workEmail:
+          type: [string, "null"]
+          format: email
+          maxLength: 254
+        phone:
+          type: [string, "null"]
+          maxLength: 30
+        departmentId:
+          type: string
+          format: uuid
+        userAccountId:
+          type: [string, "null"]
+          format: uuid
+        hireDate:
+          type: string
+          format: date
+    EmployeeStatusChangeRequest:
+      type: object
+      required: [status, reason]
+      properties:
+        status:
+          $ref: "#/components/schemas/EmploymentStatus"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    EmploymentStatus:
+      type: string
+      enum: [ACTIVE, ON_LEAVE, SUSPENDED, INACTIVE, TERMINATED]
+    EmployeeStatusHistoryEntry:
+      type: object
+      required: [id, newStatus, effectiveAt, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        previousStatus:
+          oneOf:
+            - $ref: "#/components/schemas/EmploymentStatus"
+            - type: "null"
+        newStatus:
+          $ref: "#/components/schemas/EmploymentStatus"
+        effectiveAt:
+          type: string
+          format: date-time
+        reason:
+          type: [string, "null"]
+        changedByUserId:
+          type: [string, "null"]
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    EmployeeView:
+      type: object
+      required:
+        - id
+        - employeeNumber
+        - firstName
+        - lastName
+        - departmentId
+        - hireDate
+        - active
+        - employmentStatus
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeNumber:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        workEmail:
+          type: [string, "null"]
+          format: email
+        phone:
+          type: [string, "null"]
+        departmentId:
+          type: string
+          format: uuid
+        departmentName:
+          type: [string, "null"]
+        userAccountId:
+          type: [string, "null"]
+          format: uuid
+        hireDate:
+          type: string
+          format: date
+        active:
+          type: boolean
+        employmentStatus:
+          $ref: "#/components/schemas/EmploymentStatus"
+        deactivatedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EmployeePage:
+      type: object
+      required: [content, totalElements, page, size, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeeView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
+    DepartmentWriteRequest:
+      type: object
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+    DepartmentView:
+      type: object
+      required: [id, code, name, active, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DepartmentPage:
+      type: object
+      required: [content, totalElements, page, size, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepartmentView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
+    AuditEventView:
+      type: object
+      required: [sequence, id, eventType, targetType, outcome, correlationId, occurredAt]
+      properties:
+        sequence:
+          type: integer
+          format: int64
+        id:
+          type: string
+          format: uuid
+        actorUserId:
+          type: [string, "null"]
+          format: uuid
+        eventType:
+          type: string
+        targetType:
+          type: string
+        targetId:
+          type: [string, "null"]
+          format: uuid
+        outcome:
+          type: string
+        correlationId:
+          type: string
+        occurredAt:
+          type: string
+          format: date-time
+    IntegrityResult:
+      type: object
+      required: [valid, verifiedEvents, message]
+      properties:
+        valid:
+          type: boolean
+        verifiedEvents:
+          type: integer
+          format: int64
+        message:
+          type: string
+    HealthStatus:
+      type: object
+      required: [status]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN, OUT_OF_SERVICE, UNKNOWN]
