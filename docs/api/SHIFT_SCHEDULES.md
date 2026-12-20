@@ -3,7 +3,7 @@
 ## Business rules
 
 - The business calendar is fixed to `Africa/Nairobi`. Schedule times are local wall-clock times in that zone; persisted event timestamps remain UTC instants.
-- A schedule requires an explicit start time, end time, grace period and non-empty set of ISO weekdays (1=Monday through 7=Sunday). There is no implicit default schedule or default work week.
+- A schedule requires an explicit start time, end time, grace period and non-empty set of ISO weekdays (1=Monday through 7=Sunday). There is no implicit default schedule or default work week. The grace period must be non-negative and cannot exceed the scheduled shift duration.
 - If end time is earlier than start time, the shift is overnight and ends on the following local calendar date. Equal start/end times are rejected; 24-hour shifts are not supported.
 - The shift work date is the local date on which the shift starts. Grace deadline is the scheduled start instant plus the configured grace period.
 - Effective dates on assignments are inclusive. A null `effectiveTo` means no planned end date.
