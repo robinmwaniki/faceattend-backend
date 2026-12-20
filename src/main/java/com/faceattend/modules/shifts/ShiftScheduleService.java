@@ -11,6 +11,7 @@ import java.sql.SQLException;
 import java.sql.Time;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
@@ -27,6 +28,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ShiftScheduleService {
   public static final String BUSINESS_TIME_ZONE = "Africa/Nairobi";
+  private static final ZoneId BUSINESS_ZONE = ShiftScheduleCalculator.BUSINESS_ZONE;
   private static final int MAX_PAGE_SIZE = 100;
   private static final String SCHEDULE_SELECT =
       """
@@ -153,11 +155,12 @@ public class ShiftScheduleService {
             SELECT EXISTS (
               SELECT 1 FROM shift_schedule_assignment
               WHERE shift_schedule_id = ?
-                AND (effective_to IS NULL OR effective_to >= CURRENT_DATE)
+                AND (effective_to IS NULL OR effective_to >= ?)
             )
             """,
             Boolean.class,
-            scheduleId);
+            scheduleId,
+            Date.valueOf(LocalDate.now(BUSINESS_ZONE)));
     if (Boolean.TRUE.equals(assigned)) {
       throw conflict("Close all current and future assignments before deactivating this schedule");
     }
