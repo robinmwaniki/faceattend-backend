@@ -82,13 +82,25 @@ public class AttendanceSigningService {
             "iat", issuedAt.getEpochSecond(),
             "exp", expiresAt.getEpochSecond(),
             "ver", "1");
-    return sign(claims, challengePrivateKey, challengeKeyId);
+    try {
+      return sign(claims, challengePrivateKey, challengeKeyId);
+    } catch (RuntimeException exception) {
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE, "Attendance challenge signing is unavailable");
+    }
   }
 
   public VerifiedRecognitionAssertion verifyRecognitionAssertion(String compactJws) {
     if (isBlank(recognitionPublicKey) || isBlank(recognitionKeyId) || isBlank(allowedModelVersions)) {
       throw new ResponseStatusException(
           HttpStatus.SERVICE_UNAVAILABLE, "Recognition assertion verification is not configured");
+    }
+    PublicKey verificationKey;
+    try {
+      verificationKey = decodePublicKey(recognitionPublicKey);
+    } catch (Exception exception) {
+      throw new ResponseStatusException(
+          HttpStatus.SERVICE_UNAVAILABLE, "Recognition assertion verification key is invalid");
     }
     try {
       String[] parts = compactJws.split("\\.", -1);
@@ -109,7 +121,7 @@ public class AttendanceSigningService {
 
       String signingInput = parts[0] + "." + parts[1];
       Signature verifier = Signature.getInstance("Ed25519");
-      verifier.initVerify(decodePublicKey(recognitionPublicKey));
+      verifier.initVerify(verificationKey);
       verifier.update(signingInput.getBytes(StandardCharsets.US_ASCII));
       if (!verifier.verify(Base64.getUrlDecoder().decode(parts[2]))) {
         throw invalidAssertion();
@@ -130,7 +142,9 @@ public class AttendanceSigningService {
       UUID challengeId = UUID.fromString(payload.path("challengeId").asText());
       UUID employeeReference = UUID.fromString(payload.path("employeeReference").asText());
       String modelVersion = payload.path("modelVersion").asText();
-      if (modelVersion.isBlank() || modelVersion.length() > 64
+      if (modelVersion.isBlank()
+          || !modelVersion.equals(modelVersion.trim())
+          || modelVersion.length() > 64
           || java.util.Arrays.stream(allowedModelVersions.split(",")).map(String::trim).noneMatch(modelVersion::equals)) {
         throw invalidAssertion();
       }
