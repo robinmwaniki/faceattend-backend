@@ -72,12 +72,14 @@
             CREATE INDEX ix_attendance_session_employee_started
                 ON attendance_session (employee_id, started_at DESC);
 
+        </sql>
+        <sql splitStatements="false">
             CREATE OR REPLACE FUNCTION reject_attendance_event_mutation()
-            RETURNS trigger AS $$
+            RETURNS trigger AS $
             BEGIN
                 RAISE EXCEPTION 'attendance_event rows are immutable';
             END;
-            $$ LANGUAGE plpgsql;
+            $ LANGUAGE plpgsql;
         </sql>
         <sql>
             CREATE TRIGGER trg_attendance_event_immutable
