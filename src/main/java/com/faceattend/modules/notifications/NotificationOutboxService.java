@@ -35,11 +35,14 @@ public class NotificationOutboxService {
     List<EmployeeRecipient> recipients =
         jdbc.query(
             """
-            SELECT e.first_name, e.last_name, e.work_email, k.location,
+            SELECT e.first_name, e.last_name,
+                   COALESCE(NULLIF(trim(e.work_email), ''), ua.email) AS recipient_email,
+                   k.location,
                    COALESCE(employee_preference.email_enabled,
                             user_preference.email_enabled, TRUE) AS email_enabled
             FROM employee e
             JOIN kiosk k ON k.id = ?
+            LEFT JOIN user_account ua ON ua.id = e.user_account_id AND ua.status = 'ACTIVE'
             LEFT JOIN notification_preference employee_preference
               ON employee_preference.employee_id = e.id
             LEFT JOIN notification_preference user_preference
@@ -50,7 +53,7 @@ public class NotificationOutboxService {
                 new EmployeeRecipient(
                     rs.getString("first_name"),
                     rs.getString("last_name"),
-                    rs.getString("work_email"),
+                    rs.getString("recipient_email"),
                     rs.getString("location"),
                     rs.getBoolean("email_enabled")),
             kioskId,
@@ -73,13 +76,13 @@ public class NotificationOutboxService {
     Map<String, Object> payload =
         Map.of(
             "employeeName",
-            (recipient.firstName() + " " + recipient.lastName()).trim(),
+            displayName(recipient.firstName(), recipient.lastName()),
             "action",
             action.name(),
             "occurredAt",
             occurredAt.toString(),
             "kioskLocation",
-            recipient.kioskLocation());
+            displayValue(recipient.kioskLocation(), "registered kiosk"));
     insertOutbox(
         attendanceEventId,
         type,
@@ -146,11 +149,11 @@ public class NotificationOutboxService {
             (rs, row) -> rs.getString("email"));
     Map<String, Object> payload =
         Map.of(
-            "employeeName", (event.firstName() + " " + event.lastName()).trim(),
-            "employeeNumber", event.employeeNumber(),
+            "employeeName", displayName(event.firstName(), event.lastName()),
+            "employeeNumber", displayValue(event.employeeNumber(), "Not available"),
             "action", event.action(),
             "occurredAt", event.occurredAt().toString(),
-            "kioskLocation", event.kioskLocation(),
+            "kioskLocation", displayValue(event.kioskLocation(), "registered kiosk"),
             "alertReason", safeReason(reason));
     for (String recipient : recipients) {
       insertOutbox(
@@ -182,6 +185,14 @@ public class NotificationOutboxService {
     } catch (JsonProcessingException exception) {
       throw new IllegalStateException("Unable to serialize notification payload", exception);
     }
+  }
+
+  private static String displayName(String firstName, String lastName) {
+    return (displayValue(firstName, "Employee") + " " + displayValue(lastName, "")).trim();
+  }
+
+  private static String displayValue(String value, String fallback) {
+    return value == null || value.isBlank() ? fallback : value.trim();
   }
 
   private static String safeReason(String value) {
