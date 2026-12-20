@@ -224,7 +224,7 @@ public class NotificationOutboxService {
 
   private static String safeReason(String reasonCode) {
     if ("LATE_ARRIVAL".equals(reasonCode)) {
-      return "Employee arrived after the configured start time.";
+      return "Employee checked in after the configured shift grace deadline.";
     }
     if ("EARLY_DEPARTURE".equals(reasonCode)) {
       return "Employee left before the configured shift end.";
