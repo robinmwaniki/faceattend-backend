@@ -16,6 +16,9 @@ public final class AttendanceSessionModels {
   public record AttendanceSessionSummaryResponse(
       UUID sessionId,
       UUID employeeReference,
+      String employeeNumber,
+      String firstName,
+      String lastName,
       UUID checkInEventId,
       UUID checkOutEventId,
       Instant originalCheckInAt,
