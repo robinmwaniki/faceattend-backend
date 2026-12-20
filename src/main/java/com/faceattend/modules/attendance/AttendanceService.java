@@ -328,8 +328,7 @@ public class AttendanceService {
     return jdbc
         .query(
             """
-            SELECT s.id AS session_id,
-                   e.work_date, e.schedule_status, e.shift_schedule_id,
+            SELECT e.work_date, e.schedule_status, e.shift_schedule_id,
                    e.shift_schedule_code, e.scheduled_start_at, e.scheduled_end_at,
                    e.grace_deadline_at, e.grace_period_minutes, e.holiday_name
             FROM attendance_session s
@@ -339,7 +338,6 @@ public class AttendanceService {
             """,
             (rs, row) ->
                 new OpenSessionSnapshot(
-                    rs.getObject("session_id", UUID.class),
                     new ScheduleSnapshot(
                         rs.getDate("work_date").toLocalDate(),
                         AttendanceScheduleStatus.valueOf(rs.getString("schedule_status")),
@@ -494,7 +492,7 @@ public class AttendanceService {
       Integer lateMinutes,
       Integer earlyDepartureMinutes) {}
 
-  private record OpenSessionSnapshot(UUID sessionId, ScheduleSnapshot schedule) {}
+  private record OpenSessionSnapshot(ScheduleSnapshot schedule) {}
 
   private record ScheduleSnapshot(
       LocalDate workDate,
