@@ -10,6 +10,7 @@ import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class NotificationOutboxService {
@@ -26,6 +27,7 @@ public class NotificationOutboxService {
     this.maxAttempts = Math.max(1, Math.min(maxAttempts, 10));
   }
 
+  @Transactional
   public void enqueueAttendanceEvent(
       UUID attendanceEventId,
       UUID employeeId,
@@ -91,10 +93,12 @@ public class NotificationOutboxService {
         payload);
   }
 
+  @Transactional
   public void enqueueLateArrivalAlert(UUID attendanceEventId, String policyReason) {
     enqueueHrAlert(attendanceEventId, "ATTENDANCE_LATE", policyReason);
   }
 
+  @Transactional
   public void enqueueHrAttendanceAlert(UUID attendanceEventId, String alertReason) {
     enqueueHrAlert(attendanceEventId, "HR_ATTENDANCE_ALERT", alertReason);
   }
