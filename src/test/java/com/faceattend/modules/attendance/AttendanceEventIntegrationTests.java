@@ -527,10 +527,7 @@ class AttendanceEventIntegrationTests {
   void holidayCheckInDoesNotCreateLateMinutesOrLateAlert() throws Exception {
     UUID actor = insertUserAccount("holiday-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
     LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
-    LocalDate workDate =
-        localNow.isBefore(LocalTime.of(0, 20))
-            ? LocalDate.now(BUSINESS_ZONE).minusDays(1)
-            : LocalDate.now(BUSINESS_ZONE);
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
     createEmployeeSchedule(
         actor,
         "HOL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
