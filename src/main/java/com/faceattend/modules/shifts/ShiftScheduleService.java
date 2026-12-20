@@ -682,11 +682,9 @@ public class ShiftScheduleService {
       return historicalDepartment.getFirst();
     }
     return jdbc.query(
-            "SELECT department_id, hire_date FROM employee WHERE id = ?",
+            "SELECT hire_date FROM employee WHERE id = ?",
             (rs, row) ->
-                new EmployeeScheduleContext(
-                    rs.getObject("department_id", UUID.class),
-                    rs.getDate("hire_date").toLocalDate()),
+                new EmployeeScheduleContext(null, rs.getDate("hire_date").toLocalDate()),
             employeeId)
         .stream()
         .findFirst()
