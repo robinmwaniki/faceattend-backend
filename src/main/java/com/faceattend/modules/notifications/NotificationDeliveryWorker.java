@@ -18,8 +18,10 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 @Component
+@Profile("!test")
 @ConditionalOnProperty(
     prefix = "faceattend.notifications.smtp", name = "enabled", havingValue = "true")
 public class NotificationDeliveryWorker {
