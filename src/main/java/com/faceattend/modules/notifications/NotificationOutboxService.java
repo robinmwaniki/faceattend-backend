@@ -199,12 +199,14 @@ public class NotificationOutboxService {
     return value == null || value.isBlank() ? fallback : value.trim();
   }
 
-  private static String safeReason(String value) {
-    if (value == null || value.isBlank()) {
-      return "An attendance exception requires HR review.";
+  private static String safeReason(String reasonCode) {
+    if ("LATE_ARRIVAL".equals(reasonCode)) {
+      return "Employee arrived after the configured start time.";
     }
-    String normalized = value.replaceAll("[\\p{Cntrl}]", " ").trim();
-    return normalized.length() > 250 ? normalized.substring(0, 250) : normalized;
+    if ("ATTENDANCE_EXCEPTION".equals(reasonCode)) {
+      return "Attendance event requires HR review.";
+    }
+    return "Attendance policy requires HR review.";
   }
 
   private record EmployeeRecipient(
