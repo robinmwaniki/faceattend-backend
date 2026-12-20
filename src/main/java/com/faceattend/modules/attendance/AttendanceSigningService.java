@@ -131,6 +131,11 @@ public class AttendanceSigningService {
       }
 
       JsonNode payload = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
+      for (String field : ASSERTION_FIELDS) {
+        if (!payload.path(field).isTextual()) {
+          throw invalidAssertion();
+        }
+      }
       Set<String> payloadFields = new HashSet<>();
       payload.fieldNames().forEachRemaining(payloadFields::add);
       if (!payloadFields.equals(ASSERTION_FIELDS)
