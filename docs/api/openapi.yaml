@@ -2552,7 +2552,7 @@ components:
           description: Compact recognition-service EdDSA JWS; no unsigned recognition fields are accepted.
     AttendanceEventResponse:
       type: object
-      required: [eventId, employeeReference, action, occurredAt, kioskReference, correlationId, duplicate]
+      required: [eventId, employeeReference, action, occurredAt, kioskReference, correlationId, duplicate, workDate, scheduleStatus]
       additionalProperties: false
       properties:
         eventId:
@@ -2566,6 +2566,7 @@ components:
         occurredAt:
           type: string
           format: date-time
+          description: Server-authoritative UTC event timestamp.
         kioskReference:
           type: string
           format: uuid
@@ -2573,6 +2574,29 @@ components:
           type: string
         duplicate:
           type: boolean
+        workDate:
+          type: string
+          format: date
+          description: Africa/Nairobi business date associated with the scheduled shift.
+        scheduleStatus:
+          type: string
+          enum: [SCHEDULED, HOLIDAY, NON_WORKING_DAY, UNASSIGNED]
+        shiftScheduleCode:
+          type: string
+          nullable: true
+        holidayName:
+          type: string
+          nullable: true
+        lateMinutes:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Whole minutes after the shift grace deadline; null when no scheduled work applies.
+        earlyDepartureMinutes:
+          type: integer
+          minimum: 0
+          nullable: true
+          description: Whole minutes before the scheduled end; null when no scheduled work applies.
 
     EmailNotificationPreferenceRequest:
       type: object
