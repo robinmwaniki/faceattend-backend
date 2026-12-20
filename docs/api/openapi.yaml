@@ -468,6 +468,9 @@ paths:
             type: boolean
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Paginated shift schedules
           content:
             application/json:
@@ -491,6 +494,9 @@ paths:
               $ref: "#/components/schemas/ShiftScheduleWriteRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift schedule created
           content:
             application/json:
@@ -513,6 +519,9 @@ paths:
       summary: Get a shift schedule
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift schedule
           content:
             application/json:
@@ -537,6 +546,9 @@ paths:
               $ref: "#/components/schemas/ShiftScheduleWriteRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift schedule updated
           content:
             application/json:
@@ -561,6 +573,9 @@ paths:
       summary: Deactivate a schedule with no current or future assignments
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift schedule deactivated
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -579,6 +594,9 @@ paths:
       summary: Reactivate a shift schedule
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift schedule reactivated
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -606,6 +624,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift assignments
           content:
             application/json:
@@ -632,6 +653,9 @@ paths:
               $ref: "#/components/schemas/ShiftAssignmentWriteRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift assignment created
           content:
             application/json:
@@ -662,6 +686,9 @@ paths:
               $ref: "#/components/schemas/ShiftAssignmentCloseRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Shift assignment closed
           content:
             application/json:
@@ -697,6 +724,9 @@ paths:
             format: date
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Resolved shift, holiday or unscheduled day
           content:
             application/json:
@@ -728,6 +758,9 @@ paths:
             format: date-time
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Resolved shift for the supplied instant
           content:
             application/json:
@@ -767,6 +800,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Holidays in the requested date range
           content:
             application/json:
@@ -792,6 +828,9 @@ paths:
               $ref: "#/components/schemas/CompanyHolidayWriteRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Holiday created
           content:
             application/json:
@@ -822,6 +861,9 @@ paths:
               $ref: "#/components/schemas/CompanyHolidayWriteRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Holiday updated
           content:
             application/json:
@@ -846,6 +888,9 @@ paths:
       summary: Deactivate a future holiday
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Holiday deactivated
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -864,6 +909,9 @@ paths:
       summary: Reactivate a future holiday
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Holiday reactivated
         "401":
           $ref: "#/components/responses/Unauthorized"
