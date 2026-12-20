@@ -192,7 +192,11 @@ class ShiftScheduleIntegrationTests {
         monday);
 
     Instant afterMidnight =
-        monday.atTime(LocalTime.of(22, 0)).atZone(BUSINESS_ZONE).toInstant().plusSeconds(4 * 60 * 60L);
+        monday
+            .atTime(LocalTime.of(22, 0))
+            .atZone(BUSINESS_ZONE)
+            .toInstant()
+            .plusSeconds(4 * 60 * 60L);
     mockMvc
         .perform(
             get("/api/v1/admin/shift-schedules/resolve-at")
