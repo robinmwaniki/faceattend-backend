@@ -1,0 +1,52 @@
+package com.faceattend.modules.notifications;
+
+import java.nio.charset.StandardCharsets;
+import java.util.Properties;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
+import org.springframework.scheduling.annotation.EnableScheduling;
+
+@Configuration
+@EnableScheduling
+@ConditionalOnProperty(
+    prefix = "faceattend.notifications.smtp", name = "enabled", havingValue = "true")
+public class SmtpMailConfiguration {
+  @Bean
+  JavaMailSender notificationMailSender(
+      @Value("${faceattend.notifications.smtp.host:}") String host,
+      @Value("${faceattend.notifications.smtp.port:587}") int port,
+      @Value("${faceattend.notifications.smtp.username:}") String username,
+      @Value("${faceattend.notifications.smtp.password:}") String password,
+      @Value("${faceattend.notifications.smtp.from:}") String from) {
+    if (isBlank(host) || isBlank(username) || isBlank(password) || isBlank(from)) {
+      throw new IllegalStateException(
+          "SMTP is enabled but host, username, password or sender address is missing");
+    }
+
+    JavaMailSenderImpl sender = new JavaMailSenderImpl();
+    sender.setHost(host);
+    sender.setPort(port);
+    sender.setUsername(username);
+    sender.setPassword(password);
+    sender.setProtocol("smtp");
+    sender.setDefaultEncoding(StandardCharsets.UTF_8.name());
+
+    Properties properties = sender.getJavaMailProperties();
+    properties.put("mail.smtp.auth", "true");
+    properties.put("mail.smtp.starttls.enable", "true");
+    properties.put("mail.smtp.starttls.required", "true");
+    properties.put("mail.smtp.ssl.enable", "false");
+    properties.put("mail.smtp.connectiontimeout", "5000");
+    properties.put("mail.smtp.timeout", "10000");
+    properties.put("mail.smtp.writetimeout", "10000");
+    return sender;
+  }
+
+  private static boolean isBlank(String value) {
+    return value == null || value.isBlank();
+  }
+}
