@@ -102,7 +102,7 @@ class AttendanceCorrectionIntegrationTests {
     jdbc.update(
         """
         INSERT INTO employee (
-          id, employee_number, employee_number_normalized, first_name, last_name,
+          id, employee_number, normalized_employee_number, first_name, last_name,
           work_email, department_id, hire_date, active, employment_status
         ) VALUES (?, ?, ?, 'Correction', 'Employee', ?, ?, ?, TRUE, 'ACTIVE')
         """,
