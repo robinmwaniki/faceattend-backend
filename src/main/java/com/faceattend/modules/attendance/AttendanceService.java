@@ -107,7 +107,8 @@ public class AttendanceService {
     if (!challenge.employeeId().equals(assertion.employeeReference())
         || !challenge.id().equals(assertion.challengeId())
         || assertion.issuedAt().isBefore(challenge.createdAt())
-        || assertion.issuedAt().isAfter(challenge.expiresAt())) {
+        || assertion.issuedAt().isAfter(challenge.expiresAt())
+        || assertion.expiresAt().isAfter(challenge.expiresAt())) {
       throw invalidRecognitionResult();
     }
     if (challenge.consumedAt() != null || !challenge.expiresAt().isAfter(now)) {
