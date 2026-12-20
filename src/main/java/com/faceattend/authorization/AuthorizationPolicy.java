@@ -78,6 +78,10 @@ public class AuthorizationPolicy {
     return hasAnyRole(authentication, "SUPER_ADMIN");
   }
 
+  public boolean canManageMaintenanceTickets(Authentication authentication) {
+    return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
+  }
+
   public boolean canReviewAttendance(Authentication authentication) {
     return hasAnyRole(authentication, "SUPER_ADMIN", "HR_MANAGER");
   }
