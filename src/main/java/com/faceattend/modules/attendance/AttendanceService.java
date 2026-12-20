@@ -184,14 +184,24 @@ public class AttendanceService {
           HttpStatus.CONFLICT, "Attendance challenge is expired or consumed");
     }
 
-    auditEvents.record(
-        null,
-        challenge.action() == AttendanceAction.CHECK_IN
-            ? "ATTENDANCE_CHECKED_IN"
-            : "ATTENDANCE_CHECKED_OUT",
-        "ATTENDANCE_EVENT",
-        eventId,
-        "SUCCESS");
+    String previousCorrelationId = MDC.get("correlationId");
+    MDC.put("correlationId", correlationId);
+    try {
+      auditEvents.record(
+          null,
+          challenge.action() == AttendanceAction.CHECK_IN
+              ? "ATTENDANCE_CHECKED_IN"
+              : "ATTENDANCE_CHECKED_OUT",
+          "ATTENDANCE_EVENT",
+          eventId,
+          "SUCCESS");
+    } finally {
+      if (previousCorrelationId == null) {
+        MDC.remove("correlationId");
+      } else {
+        MDC.put("correlationId", previousCorrelationId);
+      }
+    }
 
     return new AttendanceEventResponse(
         eventId,
