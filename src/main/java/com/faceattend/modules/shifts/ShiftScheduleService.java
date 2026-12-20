@@ -141,7 +141,8 @@ public class ShiftScheduleService {
             scheduleId);
     if (Boolean.TRUE.equals(assigned)) {
       throw conflict(
-          "Assigned schedule definitions are immutable; create a new schedule code for revised terms");
+          "Assigned schedule definitions are immutable; "
+              + "create a new schedule code for revised terms");
     }
     NormalizedSchedule schedule = normalizeSchedule(request);
     try {
