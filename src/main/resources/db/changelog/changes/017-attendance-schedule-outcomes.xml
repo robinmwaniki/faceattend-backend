@@ -7,7 +7,7 @@
     <changeSet id="017-attendance-schedule-outcomes" author="robin">
         <sql>
             ALTER TABLE attendance_event
-                ADD COLUMN work_date DATE DEFAULT ((CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date),
+                ADD COLUMN work_date DATE,
                 ADD COLUMN schedule_status VARCHAR(24) NOT NULL DEFAULT 'UNASSIGNED',
                 ADD COLUMN shift_schedule_id UUID REFERENCES shift_schedule(id) ON DELETE RESTRICT,
                 ADD COLUMN shift_schedule_code VARCHAR(50),
