@@ -180,7 +180,8 @@ public class AttendanceService {
             challenge.id(),
             java.sql.Timestamp.from(now));
     if (consumed != 1) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Attendance challenge is expired or consumed");
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Attendance challenge is expired or consumed");
     }
 
     auditEvents.record(
