@@ -97,7 +97,8 @@ public class AttendanceService {
 
     Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
     if (!challenge.kioskId().equals(kiosk.kioskId())) {
-      throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Challenge is not bound to this kiosk");
+      throw new ResponseStatusException(
+          HttpStatus.FORBIDDEN, "Challenge is not bound to this kiosk");
     }
     if (!challenge.employeeId().equals(assertion.employeeReference())
         || !challenge.id().equals(assertion.challengeId())
@@ -106,7 +107,8 @@ public class AttendanceService {
       throw invalidRecognitionResult();
     }
     if (challenge.consumedAt() != null || !challenge.expiresAt().isAfter(now)) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Attendance challenge is expired or consumed");
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Attendance challenge is expired or consumed");
     }
 
     lockEligibleEmployee(challenge.employeeId());
@@ -249,10 +251,12 @@ public class AttendanceService {
 
   private static void validateActionState(AttendanceAction action, boolean hasOpenSession) {
     if (action == AttendanceAction.CHECK_IN && hasOpenSession) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Employee already has an open attendance session");
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Employee already has an open attendance session");
     }
     if (action == AttendanceAction.CHECK_OUT && !hasOpenSession) {
-      throw new ResponseStatusException(HttpStatus.CONFLICT, "Employee has no open attendance session");
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Employee has no open attendance session");
     }
   }
 
@@ -280,7 +284,9 @@ public class AttendanceService {
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance challenge not found"));
+            () ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Attendance challenge not found"));
   }
 
   private ExistingEvent findByIdempotencyKey(UUID kioskId, UUID idempotencyKey) {
@@ -330,7 +336,8 @@ public class AttendanceService {
 
   private static ResponseStatusException invalidRecognitionResult() {
     return new ResponseStatusException(
-        HttpStatus.UNPROCESSABLE_ENTITY, "Recognition assertion does not match the attendance challenge");
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        "Recognition assertion does not match the attendance challenge");
   }
 
   private static String sha256(String value) {
