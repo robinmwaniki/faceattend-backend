@@ -465,6 +465,9 @@ paths:
               $ref: "#/components/schemas/KioskWriteRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk registered
           content:
             application/json:
@@ -503,6 +506,9 @@ paths:
             $ref: "#/components/schemas/KioskStatus"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Paginated kiosk identities
           content:
             application/json:
@@ -528,6 +534,9 @@ paths:
       summary: Get a kiosk identity
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk identity
           content:
             application/json:
@@ -551,6 +560,9 @@ paths:
               $ref: "#/components/schemas/KioskWriteRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk updated
           content:
             application/json:
@@ -579,6 +591,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk activated
           content:
             application/json:
@@ -605,6 +620,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk suspended
           content:
             application/json:
@@ -631,6 +649,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk reactivated
           content:
             application/json:
@@ -657,6 +678,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk revoked
           content:
             application/json:
@@ -683,6 +707,9 @@ paths:
             format: uuid
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Raw kiosk credential issued once
           content:
             application/json:
@@ -715,6 +742,9 @@ paths:
             format: uuid
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Credential revoked
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -743,6 +773,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Replacement credential issued and old credential revoked
           content:
             application/json:
@@ -793,6 +826,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk authentication accepted
           content:
             application/json:
@@ -843,6 +879,9 @@ paths:
               $ref: "#/components/schemas/HeartbeatRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Heartbeat recorded
           content:
             application/json:
@@ -862,6 +901,9 @@ paths:
               $ref: "#/components/schemas/MaintenanceTicketCreateRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket created
           content:
             application/json:
@@ -904,6 +946,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Paginated tickets
           content:
             application/json:
@@ -926,6 +971,9 @@ paths:
       operationId: getMaintenanceTicket
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket details
           content:
             application/json:
@@ -948,6 +996,9 @@ paths:
               $ref: "#/components/schemas/MaintenanceTicketUpdateRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket updated
           content:
             application/json:
@@ -976,6 +1027,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket started
           content:
             application/json:
@@ -1002,6 +1056,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket resolved
           content:
             application/json:
@@ -1028,6 +1085,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket closed
           content:
             application/json:
@@ -1061,6 +1121,9 @@ paths:
               $ref: "#/components/schemas/AttendanceChallengeRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Short-lived backend-signed recognition challenge
           content:
             application/json:
@@ -1077,6 +1140,9 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
         "503":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Challenge signing is not configured
   /api/v1/kiosk/attendance-events:
     post:
@@ -1097,6 +1163,9 @@ paths:
               $ref: "#/components/schemas/AttendanceEventRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Attendance event accepted or safely replayed
           content:
             application/json:
@@ -1113,8 +1182,14 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Recognition assertion is invalid, expired, untrusted or mismatched
         "503":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Recognition assertion verification is not configured
 
   /api/v1/me/notification-preferences/email:
@@ -1123,6 +1198,9 @@ paths:
       operationId: getEmailNotificationPreference
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Current account email notification preference
           content:
             application/json:
@@ -1141,6 +1219,9 @@ paths:
               $ref: "#/components/schemas/EmailNotificationPreferenceRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Updated email notification preference
           content:
             application/json:
