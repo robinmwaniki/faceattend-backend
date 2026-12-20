@@ -12,6 +12,7 @@ import com.faceattend.modules.employee.EmployeeModels.EmploymentStatus;
 import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -80,6 +81,8 @@ public class EmployeeService {
     } catch (DuplicateKeyException exception) {
       throw duplicateEmployeeConflict();
     }
+    recordInitialDepartmentHistory(
+        employeeId, employee.departmentId(), employee.hireDate(), actor.userId());
     recordStatusHistory(
         employeeId, null, EmploymentStatus.ACTIVE, "Employee record created", actor.userId());
     auditEventService.record(actor.userId(), "EMPLOYEE_CREATED", "EMPLOYEE", employeeId, "SUCCESS");
@@ -122,6 +125,7 @@ public class EmployeeService {
     }
     auditEventService.record(actor.userId(), "EMPLOYEE_UPDATED", "EMPLOYEE", employeeId, "SUCCESS");
     if (!previousDepartmentId.equals(employee.departmentId())) {
+      recordDepartmentChange(employeeId, employee.departmentId(), actor.userId());
       auditEventService.record(
           actor.userId(), "EMPLOYEE_DEPARTMENT_CHANGED", "EMPLOYEE", employeeId, "SUCCESS");
     }
@@ -270,7 +274,10 @@ public class EmployeeService {
     Boolean eligible =
         jdbc
             .query(
-                "SELECT active AND employment_status = 'ACTIVE' AS eligible FROM employee WHERE id = ?",
+                """
+                SELECT active AND employment_status = 'ACTIVE' AS eligible
+                FROM employee WHERE id = ?
+                """,
                 (rs, row) -> rs.getBoolean("eligible"),
                 employeeId)
             .stream()
@@ -344,6 +351,65 @@ public class EmployeeService {
         employeeId);
     recordStatusHistory(employeeId, previous, target, reason, actorId);
     auditEventService.record(actorId, auditEvent, "EMPLOYEE", employeeId, "SUCCESS");
+  }
+
+  private void recordInitialDepartmentHistory(
+      UUID employeeId, UUID departmentId, LocalDate effectiveFrom, UUID actorId) {
+    jdbc.update(
+        """
+        INSERT INTO employee_department_history (
+          id, employee_id, department_id, effective_from, created_by_user_id
+        ) VALUES (?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        employeeId,
+        departmentId,
+        Date.valueOf(effectiveFrom),
+        actorId);
+  }
+
+  private void recordDepartmentChange(
+      UUID employeeId, UUID nextDepartmentId, UUID actorId) {
+    LocalDate effectiveDate = LocalDate.now(ZoneId.of("Africa/Nairobi"));
+    List<DepartmentHistoryRecord> current =
+        jdbc.query(
+            """
+            SELECT id, effective_from
+            FROM employee_department_history
+            WHERE employee_id = ? AND effective_to IS NULL
+            FOR UPDATE
+            """,
+            (rs, row) ->
+                new DepartmentHistoryRecord(
+                    rs.getObject("id", UUID.class), rs.getDate("effective_from").toLocalDate()),
+            employeeId);
+
+    if (current.isEmpty()) {
+      LocalDate hireDate =
+          jdbc.queryForObject(
+              "SELECT hire_date FROM employee WHERE id = ?", LocalDate.class, employeeId);
+      LocalDate historyStart = hireDate.isAfter(effectiveDate) ? hireDate : effectiveDate;
+      recordInitialDepartmentHistory(employeeId, nextDepartmentId, historyStart, actorId);
+      return;
+    }
+
+    DepartmentHistoryRecord history = current.getFirst();
+    if (history.effectiveFrom().isBefore(effectiveDate)) {
+      jdbc.update(
+          "UPDATE employee_department_history SET effective_to = ? WHERE id = ?",
+          Date.valueOf(effectiveDate.minusDays(1)),
+          history.id());
+      recordInitialDepartmentHistory(employeeId, nextDepartmentId, effectiveDate, actorId);
+    } else {
+      jdbc.update(
+          """
+          UPDATE employee_department_history
+          SET department_id = ?, created_by_user_id = ? WHERE id = ?
+          """,
+          nextDepartmentId,
+          actorId,
+          history.id());
+    }
   }
 
   private void recordStatusHistory(
@@ -456,7 +522,7 @@ public class EmployeeService {
   private UUID findDepartmentId(UUID employeeId) {
     return jdbc
         .query(
-            "SELECT department_id FROM employee WHERE id = ?",
+            "SELECT department_id FROM employee WHERE id = ? FOR UPDATE",
             (rs, row) -> rs.getObject("department_id", UUID.class),
             employeeId)
         .stream()
@@ -509,6 +575,8 @@ public class EmployeeService {
     return new ResponseStatusException(
         HttpStatus.CONFLICT, "Employee number or account is already assigned");
   }
+
+  private record DepartmentHistoryRecord(UUID id, LocalDate effectiveFrom) {}
 
   private record NormalizedEmployee(
       String employeeNumber,

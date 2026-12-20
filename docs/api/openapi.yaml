@@ -452,6 +452,475 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /api/v1/admin/shift-schedules:
+    get:
+      tags: [Shift Schedules]
+      operationId: listShiftSchedules
+      summary: List shift schedules
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - name: active
+          in: query
+          required: false
+          schema:
+            type: boolean
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Paginated shift schedules
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftSchedulePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Shift Schedules]
+      operationId: createShiftSchedule
+      summary: Create a shift schedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftScheduleWriteRequest"
+      responses:
+        "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift schedule created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftScheduleView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/shift-schedules/{scheduleId}:
+    parameters:
+      - $ref: "#/components/parameters/ShiftScheduleId"
+    get:
+      tags: [Shift Schedules]
+      operationId: getShiftSchedule
+      summary: Get a shift schedule
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift schedule
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftScheduleView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Shift Schedules]
+      operationId: updateShiftSchedule
+      summary: Update an unassigned shift schedule
+      description: A schedule referenced by any assignment is immutable; create a new schedule code for revised terms.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftScheduleWriteRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift schedule updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftScheduleView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/shift-schedules/{scheduleId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/ShiftScheduleId"
+    post:
+      tags: [Shift Schedules]
+      operationId: deactivateShiftSchedule
+      summary: Deactivate a schedule with no current or future assignments
+      responses:
+        "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift schedule deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/shift-schedules/{scheduleId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/ShiftScheduleId"
+    post:
+      tags: [Shift Schedules]
+      operationId: reactivateShiftSchedule
+      summary: Reactivate a shift schedule
+      responses:
+        "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift schedule reactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/shift-schedules/assignments:
+    get:
+      tags: [Shift Schedules]
+      operationId: listShiftAssignments
+      summary: List assignments, optionally filtered to one employee or department
+      parameters:
+        - name: employeeId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: departmentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift assignments
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ShiftAssignmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Shift Schedules]
+      operationId: createShiftAssignment
+      summary: Create an effective-dated employee or department assignment
+      description: Exactly one of employeeId or departmentId is required. Date ranges are inclusive and cannot overlap for the same target.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftAssignmentWriteRequest"
+      responses:
+        "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift assignment created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftAssignmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/shift-schedules/assignments/{assignmentId}/close:
+    parameters:
+      - $ref: "#/components/parameters/ShiftAssignmentId"
+    post:
+      tags: [Shift Schedules]
+      operationId: closeShiftAssignment
+      summary: Set the inclusive end date for an assignment without deleting it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ShiftAssignmentCloseRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Shift assignment closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ShiftAssignmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/shift-schedules/resolve:
+    get:
+      tags: [Shift Schedules]
+      operationId: resolveShiftForWorkDate
+      summary: Resolve the effective schedule for a local work date
+      parameters:
+        - name: employeeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: workDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Resolved shift, holiday or unscheduled day
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedShiftView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/shift-schedules/resolve-at:
+    get:
+      tags: [Shift Schedules]
+      operationId: resolveShiftAtInstant
+      summary: Resolve the active shift for an instant, including an overnight shift
+      parameters:
+        - name: employeeId
+          in: query
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: at
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Resolved shift for the supplied instant
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ResolvedShiftView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/company-holidays:
+    get:
+      tags: [Company Holidays]
+      operationId: listCompanyHolidays
+      summary: List company-wide and department-specific holidays
+      parameters:
+        - name: fromDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: departmentId
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Holidays in the requested date range
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/CompanyHolidayView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Company Holidays]
+      operationId: createCompanyHoliday
+      summary: Create a company-wide or department-specific holiday
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyHolidayWriteRequest"
+      responses:
+        "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Holiday created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyHolidayView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/company-holidays/{holidayId}:
+    parameters:
+      - $ref: "#/components/parameters/CompanyHolidayId"
+    put:
+      tags: [Company Holidays]
+      operationId: updateCompanyHoliday
+      summary: Update a future holiday
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompanyHolidayWriteRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Holiday updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompanyHolidayView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/company-holidays/{holidayId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/CompanyHolidayId"
+    post:
+      tags: [Company Holidays]
+      operationId: deactivateCompanyHoliday
+      summary: Deactivate a future holiday
+      responses:
+        "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Holiday deactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/company-holidays/{holidayId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/CompanyHolidayId"
+    post:
+      tags: [Company Holidays]
+      operationId: reactivateCompanyHoliday
+      summary: Reactivate a future holiday
+      responses:
+        "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Holiday reactivated
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/kiosks:
     post:
       tags: [Kiosks]
@@ -1289,6 +1758,27 @@ components:
       schema:
         type: string
         format: uuid
+    ShiftScheduleId:
+      name: scheduleId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    ShiftAssignmentId:
+      name: assignmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    CompanyHolidayId:
+      name: holidayId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     KioskDeviceId:
       name: X-Kiosk-Device-ID
       in: header
@@ -1538,6 +2028,241 @@ components:
           type: integer
         totalPages:
           type: integer
+    ShiftScheduleWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name, startTime, endTime, gracePeriodMinutes, workingDays]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+          pattern: '^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+        gracePeriodMinutes:
+          type: integer
+          minimum: 0
+          maximum: 1440
+        workingDays:
+          type: array
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items:
+            type: integer
+            minimum: 1
+            maximum: 7
+    ShiftScheduleView:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, timeZone, startTime, endTime, workingDays, gracePeriodMinutes, overnight, active, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        timeZone:
+          type: string
+          enum: [Africa/Nairobi]
+        startTime:
+          type: string
+          format: time
+        endTime:
+          type: string
+          format: time
+        workingDays:
+          type: array
+          items:
+            type: integer
+        gracePeriodMinutes:
+          type: integer
+        overnight:
+          type: boolean
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ShiftSchedulePage:
+      type: object
+      additionalProperties: false
+      required: [content, totalElements, page, size, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/ShiftScheduleView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
+    ShiftAssignmentWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [shiftScheduleId, effectiveFrom]
+      properties:
+        shiftScheduleId:
+          type: string
+          format: uuid
+        employeeId:
+          type: [string, "null"]
+          format: uuid
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+      description: Exactly one of employeeId or departmentId must be supplied.
+    ShiftAssignmentCloseRequest:
+      type: object
+      additionalProperties: false
+      required: [effectiveTo]
+      properties:
+        effectiveTo:
+          type: string
+          format: date
+    ShiftAssignmentView:
+      type: object
+      additionalProperties: false
+      required: [id, shiftScheduleId, scheduleCode, effectiveFrom, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        shiftScheduleId:
+          type: string
+          format: uuid
+        scheduleCode:
+          type: string
+        employeeId:
+          type: [string, "null"]
+          format: uuid
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        effectiveFrom:
+          type: string
+          format: date
+        effectiveTo:
+          type: [string, "null"]
+          format: date
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    CompanyHolidayWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [holidayDate, name]
+      properties:
+        holidayDate:
+          type: string
+          format: date
+        name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+    CompanyHolidayView:
+      type: object
+      additionalProperties: false
+      required: [id, holidayDate, name, active, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        holidayDate:
+          type: string
+          format: date
+        name:
+          type: string
+        departmentId:
+          type: [string, "null"]
+          format: uuid
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ResolvedShiftView:
+      type: object
+      additionalProperties: false
+      required: [employeeId, workDate, timeZone, holiday, hasAssignment, workingDay, scheduled, gracePeriodMinutes, overnight]
+      properties:
+        employeeId:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+        timeZone:
+          type: string
+          enum: [Africa/Nairobi]
+        holiday:
+          type: boolean
+        holidayName:
+          type: [string, "null"]
+        hasAssignment:
+          type: boolean
+        workingDay:
+          type: boolean
+        scheduled:
+          type: boolean
+        shiftScheduleId:
+          type: [string, "null"]
+          format: uuid
+        scheduleCode:
+          type: [string, "null"]
+        startTime:
+          type: [string, "null"]
+          format: time
+        endTime:
+          type: [string, "null"]
+          format: time
+        startAt:
+          type: [string, "null"]
+          format: date-time
+        endAt:
+          type: [string, "null"]
+          format: date-time
+        graceDeadline:
+          type: [string, "null"]
+          format: date-time
+        gracePeriodMinutes:
+          type: integer
+        overnight:
+          type: boolean
     KioskStatus:
       type: string
       enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]

@@ -109,3 +109,5 @@ Email notification delivery uses the transactional SMTP outbox documented in [NO
 Kiosk heartbeat authentication, freshness and failure behavior are documented in [KIOSK_HEARTBEAT.md](docs/api/KIOSK_HEARTBEAT.md).
 
 Cross-service API, authentication, correlation, idempotency and retry rules are documented in [INTEGRATION_GUIDE.md](docs/api/INTEGRATION_GUIDE.md).
+
+Shift schedules, effective-dated assignments, overnight windows and company/department holidays are documented in [SHIFT_SCHEDULES.md](docs/api/SHIFT_SCHEDULES.md).

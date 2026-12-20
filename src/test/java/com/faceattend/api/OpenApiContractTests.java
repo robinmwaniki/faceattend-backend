@@ -38,7 +38,9 @@ class OpenApiContractTests {
             "/api/v1/departments",
             "/api/v1/kiosk/attendance-challenges",
             "/api/v1/kiosk/attendance-events",
-            "/api/v1/me/notification-preferences/email");
+            "/api/v1/me/notification-preferences/email",
+            "/api/v1/admin/shift-schedules",
+            "/api/v1/admin/company-holidays");
 
     Set<String> operationIds = new HashSet<>();
     for (Object pathValue : paths.values()) {

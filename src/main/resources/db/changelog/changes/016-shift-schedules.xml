@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="016-shift-schedules" author="robin">
+        <sql>
+            CREATE TABLE shift_schedule (
+                id UUID PRIMARY KEY,
+                code VARCHAR(50) NOT NULL,
+                code_normalized VARCHAR(50) NOT NULL UNIQUE,
+                name VARCHAR(120) NOT NULL,
+                time_zone VARCHAR(64) NOT NULL DEFAULT 'Africa/Nairobi',
+                start_time TIME NOT NULL,
+                end_time TIME NOT NULL,
+                working_days_mask SMALLINT NOT NULL,
+                grace_period_minutes SMALLINT NOT NULL,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_shift_schedule_code
+                    CHECK (length(trim(code)) BETWEEN 1 AND 50),
+                CONSTRAINT ck_shift_schedule_name
+                    CHECK (length(trim(name)) BETWEEN 1 AND 120),
+                CONSTRAINT ck_shift_schedule_timezone
+                    CHECK (time_zone = 'Africa/Nairobi'),
+                CONSTRAINT ck_shift_schedule_time_range
+                    CHECK (start_time <> end_time),
+                CONSTRAINT ck_shift_schedule_working_days
+                    CHECK (working_days_mask BETWEEN 1 AND 127),
+                CONSTRAINT ck_shift_schedule_grace
+                    CHECK (grace_period_minutes BETWEEN 0 AND 1440)
+            );
+
+            CREATE TABLE employee_department_history (
+                id UUID PRIMARY KEY,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                department_id UUID NOT NULL REFERENCES department(id) ON DELETE RESTRICT,
+                effective_from DATE NOT NULL,
+                effective_to DATE,
+                created_by_user_id UUID REFERENCES user_account(id) ON DELETE SET NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_employee_department_history_dates
+                    CHECK (effective_to IS NULL OR effective_to >= effective_from)
+            );
+
+            INSERT INTO employee_department_history (
+                id, employee_id, department_id, effective_from
+            )
+            SELECT gen_random_uuid(), id, department_id,
+                   (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date
+            FROM employee
+            WHERE department_id IS NOT NULL;
+
+            CREATE UNIQUE INDEX uq_employee_department_history_current
+                ON employee_department_history (employee_id)
+                WHERE effective_to IS NULL;
+            CREATE INDEX ix_employee_department_history_effective
+                ON employee_department_history (employee_id, effective_from, effective_to);
+
+            CREATE TABLE shift_schedule_assignment (
+                id UUID PRIMARY KEY,
+                shift_schedule_id UUID NOT NULL REFERENCES shift_schedule(id) ON DELETE RESTRICT,
+                employee_id UUID REFERENCES employee(id) ON DELETE RESTRICT,
+                department_id UUID REFERENCES department(id) ON DELETE RESTRICT,
+                effective_from DATE NOT NULL,
+                effective_to DATE,
+                created_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_shift_assignment_target
+                    CHECK ((employee_id IS NULL) <> (department_id IS NULL)),
+                CONSTRAINT ck_shift_assignment_dates
+                    CHECK (effective_to IS NULL OR effective_to >= effective_from)
+            );
+
+            CREATE INDEX ix_shift_assignment_employee_effective
+                ON shift_schedule_assignment (employee_id, effective_from, effective_to)
+                WHERE employee_id IS NOT NULL;
+            CREATE INDEX ix_shift_assignment_department_effective
+                ON shift_schedule_assignment (department_id, effective_from, effective_to)
+                WHERE department_id IS NOT NULL;
+            CREATE INDEX ix_shift_assignment_schedule
+                ON shift_schedule_assignment (shift_schedule_id);
+
+            CREATE TABLE company_holiday (
+                id UUID PRIMARY KEY,
+                holiday_date DATE NOT NULL,
+                name VARCHAR(120) NOT NULL,
+                department_id UUID REFERENCES department(id) ON DELETE RESTRICT,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                created_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_company_holiday_name
+                    CHECK (length(trim(name)) BETWEEN 1 AND 120)
+            );
+
+            CREATE UNIQUE INDEX uq_company_holiday_company_date
+                ON company_holiday (holiday_date)
+                WHERE department_id IS NULL AND active = TRUE;
+            CREATE UNIQUE INDEX uq_company_holiday_department_date
+                ON company_holiday (holiday_date, department_id)
+                WHERE department_id IS NOT NULL AND active = TRUE;
+            CREATE INDEX ix_company_holiday_department_date
+                ON company_holiday (department_id, holiday_date)
+                WHERE active = TRUE;
+        </sql>
+        <rollback>
+            <sql>
+                DROP TABLE IF EXISTS company_holiday;
+                DROP TABLE IF EXISTS shift_schedule_assignment;
+                DROP TABLE IF EXISTS employee_department_history;
+                DROP TABLE IF EXISTS shift_schedule;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
