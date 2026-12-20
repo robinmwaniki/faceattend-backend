@@ -103,9 +103,10 @@ class AttendanceSigningServiceTest {
             UUID.randomUUID(),
             UUID.randomUUID(),
             "approved-model-v1");
-    String tampered =
-        valid.substring(0, valid.length() - 1)
-            + (valid.endsWith("A") ? "B" : "A");
+    String[] tokenParts = valid.split("\\.");
+    tokenParts[2] =
+        (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
+    String tampered = String.join(".", tokenParts);
 
     assertThrows(ResponseStatusException.class, () -> signingService.verifyRecognitionAssertion(tampered));
 
