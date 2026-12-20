@@ -2738,6 +2738,9 @@ components:
       required:
         - sessionId
         - employeeReference
+        - employeeNumber
+        - firstName
+        - lastName
         - checkInEventId
         - effectiveStartedAt
         - workDate
@@ -2752,6 +2755,12 @@ components:
         employeeReference:
           type: string
           format: uuid
+        employeeNumber:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
         checkInEventId:
           type: string
           format: uuid
