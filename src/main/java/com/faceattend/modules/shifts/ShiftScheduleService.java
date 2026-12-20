@@ -211,7 +211,8 @@ public class ShiftScheduleService {
       ShiftAssignmentWriteRequest request, Principal actor) {
     NormalizedAssignment assignment = normalizeAssignment(request);
     validateScheduleActive(assignment.shiftScheduleId());
-    lockAssignmentTarget(assignment.employeeId(), assignment.departmentId());
+    lockAssignmentTarget(
+        assignment.employeeId(), assignment.departmentId(), assignment.effectiveFrom());
     if (hasOverlappingAssignment(
         assignment.employeeId(),
         assignment.departmentId(),
@@ -402,9 +403,11 @@ public class ShiftScheduleService {
   @Transactional(readOnly = true)
   public ResolvedShiftView resolve(UUID employeeId, LocalDate workDate) {
     EmployeeScheduleContext employee = findEmployeeContext(employeeId, workDate);
+    boolean beforeHireDate = workDate.isBefore(employee.hireDate());
+    UUID departmentId = beforeHireDate ? null : employee.departmentId();
     AssignmentSchedule assignment =
-        findEffectiveAssignment(employeeId, employee.departmentId(), workDate);
-    String holidayName = findHolidayName(workDate, employee.departmentId());
+        beforeHireDate ? null : findEffectiveAssignment(employeeId, departmentId, workDate);
+    String holidayName = findHolidayName(workDate, departmentId);
     boolean holiday = holidayName != null;
 
     if (assignment == null) {
@@ -566,21 +569,28 @@ public class ShiftScheduleService {
     }
   }
 
-  private void lockAssignmentTarget(UUID employeeId, UUID departmentId) {
+  private void lockAssignmentTarget(
+      UUID employeeId, UUID departmentId, LocalDate effectiveFrom) {
     if (employeeId != null) {
-      List<Boolean> eligible =
+      List<EmployeeAssignmentTarget> targets =
           jdbc.query(
               """
-              SELECT active AND employment_status = 'ACTIVE' AS eligible
+              SELECT active AND employment_status = 'ACTIVE' AS eligible, hire_date
               FROM employee WHERE id = ? FOR UPDATE
               """,
-              (rs, row) -> rs.getBoolean("eligible"),
+              (rs, row) ->
+                  new EmployeeAssignmentTarget(
+                      rs.getBoolean("eligible"), rs.getDate("hire_date").toLocalDate()),
               employeeId);
-      if (eligible.isEmpty()) {
+      if (targets.isEmpty()) {
         throw notFound("Employee not found");
       }
-      if (!eligible.getFirst()) {
+      EmployeeAssignmentTarget target = targets.getFirst();
+      if (!target.eligible()) {
         throw conflict("Only active employees can receive a shift assignment");
+      }
+      if (effectiveFrom.isBefore(target.hireDate())) {
+        throw badRequest("An employee shift assignment cannot start before the employee hire date");
       }
       return;
     }
@@ -653,15 +663,18 @@ public class ShiftScheduleService {
     List<EmployeeScheduleContext> historicalDepartment =
         jdbc.query(
             """
-            SELECT department_id
-            FROM employee_department_history
-            WHERE employee_id = ? AND effective_from <= ?
-              AND (effective_to IS NULL OR effective_to >= ?)
-            ORDER BY effective_from DESC
+            SELECT h.department_id, e.hire_date
+            FROM employee_department_history h
+            JOIN employee e ON e.id = h.employee_id
+            WHERE h.employee_id = ? AND h.effective_from <= ?
+              AND (h.effective_to IS NULL OR h.effective_to >= ?)
+            ORDER BY h.effective_from DESC
             LIMIT 1
             """,
             (rs, row) ->
-                new EmployeeScheduleContext(rs.getObject("department_id", UUID.class)),
+                new EmployeeScheduleContext(
+                    rs.getObject("department_id", UUID.class),
+                    rs.getDate("hire_date").toLocalDate()),
             employeeId,
             Date.valueOf(workDate),
             Date.valueOf(workDate));
@@ -669,9 +682,11 @@ public class ShiftScheduleService {
       return historicalDepartment.getFirst();
     }
     return jdbc.query(
-            "SELECT department_id FROM employee WHERE id = ?",
+            "SELECT department_id, hire_date FROM employee WHERE id = ?",
             (rs, row) ->
-                new EmployeeScheduleContext(rs.getObject("department_id", UUID.class)),
+                new EmployeeScheduleContext(
+                    rs.getObject("department_id", UUID.class),
+                    rs.getDate("hire_date").toLocalDate()),
             employeeId)
         .stream()
         .findFirst()
@@ -900,7 +915,9 @@ public class ShiftScheduleService {
   private record NormalizedHoliday(
       LocalDate holidayDate, String name, UUID departmentId) {}
 
-  private record EmployeeScheduleContext(UUID departmentId) {}
+  private record EmployeeScheduleContext(UUID departmentId, LocalDate hireDate) {}
+
+  private record EmployeeAssignmentTarget(boolean eligible, LocalDate hireDate) {}
 
   private record AssignmentRecord(
       UUID id,
