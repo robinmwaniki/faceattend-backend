@@ -276,13 +276,19 @@ class AttendanceCorrectionIntegrationTests {
   @Test
   void onlyOnePendingCorrectionCanExistPerSessionField() {
     authenticate(requesterId, "HR_MANAGER");
-    correctionService.request(
-        new CreateAttendanceCorrectionRequest(
-            sessionId,
-            CorrectionField.CHECK_IN,
-            scheduledStart.plusSeconds(5 * 60L),
-            "First request"),
-        principal(requesterId));
+    AttendanceCorrectionResponse first =
+        correctionService.request(
+            new CreateAttendanceCorrectionRequest(
+                sessionId,
+                CorrectionField.CHECK_IN,
+                scheduledStart.plusSeconds(5 * 60L),
+                "First request"),
+            principal(requesterId));
+    var pendingPage = correctionService.list(CorrectionStatus.PENDING, 0, 25);
+    assertThat(pendingPage.totalElements()).isEqualTo(1);
+    assertThat(pendingPage.content().getFirst().correctionId()).isEqualTo(first.correctionId());
+    assertThat(correctionService.get(first.correctionId()).status())
+        .isEqualTo(CorrectionStatus.PENDING);
 
     assertThatThrownBy(
             () ->
