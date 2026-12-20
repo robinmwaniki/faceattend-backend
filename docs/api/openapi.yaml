@@ -2778,6 +2778,18 @@ components:
           enum: [SCHEDULED, HOLIDAY, NON_WORKING_DAY, UNASSIGNED]
         shiftScheduleCode:
           type: [string, "null"]
+        scheduledStartAt:
+          type: [string, "null"]
+          format: date-time
+        scheduledEndAt:
+          type: [string, "null"]
+          format: date-time
+        graceDeadlineAt:
+          type: [string, "null"]
+          format: date-time
+        gracePeriodMinutes:
+          type: [integer, "null"]
+          minimum: 0
         holidayName:
           type: [string, "null"]
         rawLateMinutes:
