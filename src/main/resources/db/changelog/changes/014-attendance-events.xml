@@ -75,11 +75,11 @@
         </sql>
         <sql splitStatements="false">
             CREATE OR REPLACE FUNCTION reject_attendance_event_mutation()
-            RETURNS trigger AS $
+            RETURNS trigger AS $attendance$
             BEGIN
                 RAISE EXCEPTION 'attendance_event rows are immutable';
             END;
-            $ LANGUAGE plpgsql;
+            $attendance$ LANGUAGE plpgsql;
         </sql>
         <sql>
             CREATE TRIGGER trg_attendance_event_immutable
