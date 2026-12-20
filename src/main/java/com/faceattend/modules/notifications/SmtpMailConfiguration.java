@@ -56,6 +56,7 @@ public class SmtpMailConfiguration {
     properties.put("mail.smtp.starttls.enable", Boolean.toString(startTlsEnabled));
     properties.put("mail.smtp.starttls.required", Boolean.toString(startTlsRequired));
     properties.put("mail.smtp.ssl.enable", Boolean.toString(sslEnabled));
+    properties.put("mail.smtp.ssl.checkserveridentity", "true");
     properties.put("mail.smtp.connectiontimeout", "5000");
     properties.put("mail.smtp.timeout", "10000");
     properties.put("mail.smtp.writetimeout", "10000");
