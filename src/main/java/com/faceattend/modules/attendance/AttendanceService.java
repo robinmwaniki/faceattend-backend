@@ -136,7 +136,8 @@ public class AttendanceService {
 
     // Re-check the short-lived trust window after acquiring the employee/session locks.
     // Lock contention must not allow an expired challenge or assertion to be committed.
-    now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    now = nextEventInstant(
+        challenge.employeeId(), Instant.now().truncatedTo(ChronoUnit.MICROS));
     if (!challenge.expiresAt().isAfter(now) || !assertion.expiresAt().isAfter(now)) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Attendance challenge or recognition assertion expired");
@@ -330,6 +331,19 @@ public class AttendanceService {
         .stream()
         .findFirst()
         .orElse(null);
+  }
+
+  private Instant nextEventInstant(UUID employeeId, Instant candidate) {
+    java.sql.Timestamp latest =
+        jdbc.queryForObject(
+            "SELECT MAX(occurred_at) FROM attendance_event WHERE employee_id = ?",
+            java.sql.Timestamp.class,
+            employeeId);
+    if (latest == null) {
+      return candidate;
+    }
+    Instant previous = latest.toInstant();
+    return candidate.isAfter(previous) ? candidate : previous.plus(1, ChronoUnit.MICROS);
   }
 
   private OpenSessionSnapshot findOpenSessionSnapshot(UUID employeeId) {
