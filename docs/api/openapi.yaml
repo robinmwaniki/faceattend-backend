@@ -20,7 +20,7 @@ tags:
   - name: Maintenance
     description: Operational maintenance ticket management
   - name: Attendance
-    description: Kiosk-authenticated attendance challenge and event ingestion
+    description: Kiosk attendance ingestion and HR session reporting, correction and approval
   - name: Notifications
     description: Authenticated email notification preferences and asynchronous SMTP delivery
 security:
