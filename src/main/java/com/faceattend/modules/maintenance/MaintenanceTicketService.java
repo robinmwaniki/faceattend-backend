@@ -122,7 +122,7 @@ public class MaintenanceTicketService {
     String title = normalizeRequired(request.title(), "Title", 150);
     String description = normalizeRequired(request.description(), "Description", 2000);
     TicketPriority priority =
-        request.priority() == null ? TicketPriority.NORMAL : request.priority();
+        request.priority() == null ? current.priority() : request.priority();
     validateKiosk(request.kioskId());
     validateAssignee(request.assignedToUserId());
     jdbc.update(
