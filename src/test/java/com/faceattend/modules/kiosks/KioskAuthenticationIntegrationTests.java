@@ -357,7 +357,7 @@ class KioskAuthenticationIntegrationTests {
                 .header(TIMESTAMP_HEADER, Instant.now().toString())
                 .header(NONCE_HEADER, UUID.randomUUID().toString())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"softwareVersion\":\"1.2.3\\\\nInjected\"}"))
+                .content("{\"softwareVersion\":\"1.2.3\\nInjected\"}"))
         .andExpect(status().isBadRequest());
 
     Integer lastSeenCount =
