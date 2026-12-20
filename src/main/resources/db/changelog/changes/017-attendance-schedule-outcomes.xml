@@ -19,13 +19,16 @@
                 ADD COLUMN late_minutes INTEGER,
                 ADD COLUMN early_departure_minutes INTEGER;
 
+            DROP TRIGGER IF EXISTS trg_attendance_event_immutable ON attendance_event;
+
             UPDATE attendance_event
             SET work_date = (occurred_at AT TIME ZONE 'Africa/Nairobi')::date
             WHERE work_date IS NULL;
 
             ALTER TABLE attendance_event
                 ALTER COLUMN work_date SET NOT NULL,
-                ALTER COLUMN schedule_status DROP DEFAULT,
+                ALTER COLUMN work_date SET DEFAULT
+                    ((CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date),
                 ADD CONSTRAINT ck_attendance_event_schedule_status
                     CHECK (schedule_status IN (
                         'SCHEDULED', 'HOLIDAY', 'NON_WORKING_DAY', 'UNASSIGNED'
