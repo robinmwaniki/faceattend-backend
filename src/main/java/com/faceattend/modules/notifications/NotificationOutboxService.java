@@ -112,7 +112,7 @@ public class NotificationOutboxService {
     List<HrAlertDetails> events =
         jdbc.query(
             """
-            SELECT e.id AS employee_id, e.first_name, e.last_name, e.employee_number,
+            SELECT e.first_name, e.last_name, e.employee_number,
                    ae.action, ae.occurred_at, k.location
             FROM attendance_event ae
             JOIN employee e ON e.id = ae.employee_id
@@ -121,7 +121,6 @@ public class NotificationOutboxService {
             """,
             (rs, row) ->
                 new HrAlertDetails(
-                    rs.getObject("employee_id", UUID.class),
                     rs.getString("first_name"),
                     rs.getString("last_name"),
                     rs.getString("employee_number"),
@@ -219,7 +218,6 @@ public class NotificationOutboxService {
       boolean emailEnabled) {}
 
   private record HrAlertDetails(
-      UUID employeeId,
       String firstName,
       String lastName,
       String employeeNumber,
