@@ -14,6 +14,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.time.temporal.TemporalAdjusters;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -329,6 +334,40 @@ class ShiftScheduleIntegrationTests {
   }
 
   @Test
+  void concurrentOverlappingEmployeeAssignmentsAllowOnlyOneWriter() throws Exception {
+    LocalDate effectiveFrom = nextMonday();
+    UUID firstSchedule =
+        createSchedule("CONCURRENT_A", "08:00:00", "16:00:00", 5, "[1,2,3,4,5,6,7]");
+    UUID secondSchedule =
+        createSchedule("CONCURRENT_B", "09:00:00", "17:00:00", 5, "[1,2,3,4,5,6,7]");
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<Integer> first =
+          executor.submit(
+              () -> {
+                start.await();
+                return createAssignmentStatus(firstSchedule, effectiveFrom);
+              });
+      Future<Integer> second =
+          executor.submit(
+              () -> {
+                start.await();
+                return createAssignmentStatus(secondSchedule, effectiveFrom);
+              });
+      start.countDown();
+      int firstStatus = first.get(20, TimeUnit.SECONDS);
+      int secondStatus = second.get(20, TimeUnit.SECONDS);
+
+      assertTrue(
+          (firstStatus == 201 && secondStatus == 409)
+              || (firstStatus == 409 && secondStatus == 201));
+    } finally {
+      executor.shutdownNow();
+    }
+  }
+
+  @Test
   void rejectsInvalidSchedulesAndUnauthenticatedScheduleManagement() throws Exception {
     mockMvc
         .perform(
@@ -351,6 +390,26 @@ class ShiftScheduleIntegrationTests {
     mockMvc
         .perform(get("/api/v1/admin/shift-schedules"))
         .andExpect(status().isUnauthorized());
+  }
+
+  private int createAssignmentStatus(UUID scheduleId, LocalDate effectiveFrom) throws Exception {
+    return mockMvc
+        .perform(
+            post("/api/v1/admin/shift-schedules/assignments")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "shiftScheduleId": "%s",
+                      "employeeId": "%s",
+                      "effectiveFrom": "%s"
+                    }
+                    """
+                        .formatted(scheduleId, employeeId, effectiveFrom)))
+        .andReturn()
+        .getResponse()
+        .getStatus();
   }
 
   private UUID createSchedule(
