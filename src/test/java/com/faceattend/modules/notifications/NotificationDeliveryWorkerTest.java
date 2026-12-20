@@ -94,10 +94,9 @@ class NotificationDeliveryWorkerTest {
     var transientMessage = message(transientId);
     var authMessage = message(authId);
     when(outbox.claimDue(20)).thenReturn(List.of(transientMessage, authMessage));
-    doThrow(new MailSendException("private SMTP details"))
-        .when(mailSender)
-        .send(any(SimpleMailMessage.class));
-    doThrow(new MailAuthenticationException("private credentials"))
+    doThrow(
+            new MailSendException("private SMTP details"),
+            new MailAuthenticationException("private credentials"))
         .when(mailSender)
         .send(any(SimpleMailMessage.class));
 
