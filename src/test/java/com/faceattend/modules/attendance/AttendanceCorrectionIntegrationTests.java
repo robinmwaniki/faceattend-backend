@@ -98,7 +98,7 @@ class AttendanceCorrectionIntegrationTests {
         "INSERT INTO department (id, code, name, active) VALUES (?, ?, ?, TRUE)",
         departmentId,
         "CORR-" + departmentId.toString().substring(0, 8).toUpperCase(),
-        "Correction integration");
+        "Correction integration " + departmentId.toString().substring(0, 8));
     jdbc.update(
         """
         INSERT INTO employee (
