@@ -209,7 +209,11 @@ public class NotificationOutboxService {
   }
 
   private record EmployeeRecipient(
-      String firstName, String lastName, String email, String kioskLocation, boolean emailEnabled) {}
+      String firstName,
+      String lastName,
+      String email,
+      String kioskLocation,
+      boolean emailEnabled) {}
 
   private record HrAlertDetails(
       UUID employeeId,
