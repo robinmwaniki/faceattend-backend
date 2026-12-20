@@ -63,6 +63,7 @@ class ShiftScheduleIntegrationTests {
   private UUID hrId;
   private UUID departmentId;
   private UUID employeeId;
+  private UUID secondDepartmentId;
   private String hrUsername;
   private String token;
   private final String password = "Strong-test-password-123!";
@@ -103,6 +104,9 @@ class ShiftScheduleIntegrationTests {
     jdbc.update("DELETE FROM shift_schedule");
     jdbc.update("DELETE FROM employee_status_history WHERE employee_id = ?", employeeId);
     jdbc.update("DELETE FROM employee WHERE id = ?", employeeId);
+    if (secondDepartmentId != null) {
+      jdbc.update("DELETE FROM department WHERE id = ?", secondDepartmentId);
+    }
     jdbc.update("DELETE FROM department WHERE id = ?", departmentId);
     jdbc.update("DELETE FROM user_session WHERE user_id = ?", hrId);
     jdbc.update("DELETE FROM user_role WHERE user_id = ?", hrId);
@@ -241,6 +245,85 @@ class ShiftScheduleIntegrationTests {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.holiday").value(true))
         .andExpect(jsonPath("$.holidayName").value("Department Holiday"))
+        .andExpect(jsonPath("$.scheduled").value(false));
+  }
+
+  @Test
+  void historicalDepartmentScheduleResolutionSurvivesEmployeeTransfer() throws Exception {
+    LocalDate today = LocalDate.now(BUSINESS_ZONE);
+    LocalDate yesterday = today.minusDays(1);
+    secondDepartmentId = UUID.randomUUID();
+    jdbc.update(
+        "INSERT INTO department (id, code, name) VALUES (?, ?, ?)",
+        secondDepartmentId,
+        "D-" + secondDepartmentId.toString().substring(0, 8),
+        "Transfer Destination");
+    jdbc.update(
+        "UPDATE employee SET hire_date = ? WHERE id = ?",
+        java.sql.Date.valueOf(yesterday),
+        employeeId);
+    jdbc.update(
+        """
+        UPDATE employee_department_history
+        SET effective_from = ?
+        WHERE employee_id = ? AND effective_to IS NULL
+        """,
+        java.sql.Date.valueOf(yesterday),
+        employeeId);
+
+    UUID schedule =
+        createSchedule("HISTORICAL_DEPT", "08:00:00", "17:00:00", 5, "[1,2,3,4,5,6,7]");
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, department_id, effective_from, created_by_user_id
+        ) VALUES (?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        schedule,
+        departmentId,
+        java.sql.Date.valueOf(yesterday),
+        hrId);
+
+    mockMvc
+        .perform(
+            put("/api/v1/employees/" + employeeId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {
+                      "employeeNumber": "%s",
+                      "firstName": "Test",
+                      "lastName": "Employee",
+                      "departmentId": "%s",
+                      "hireDate": "%s"
+                    }
+                    """
+                        .formatted(
+                            "E-" + employeeId.toString().substring(0, 8),
+                            secondDepartmentId,
+                            yesterday)))
+        .andExpect(status().isOk());
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/shift-schedules/resolve")
+                .header("Authorization", "Bearer " + token)
+                .param("employeeId", employeeId.toString())
+                .param("workDate", yesterday.toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.scheduleCode").value("HISTORICAL_DEPT"))
+        .andExpect(jsonPath("$.scheduled").value(true));
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/shift-schedules/resolve")
+                .header("Authorization", "Bearer " + token)
+                .param("employeeId", employeeId.toString())
+                .param("workDate", today.toString()))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.hasAssignment").value(false))
         .andExpect(jsonPath("$.scheduled").value(false));
   }
 
