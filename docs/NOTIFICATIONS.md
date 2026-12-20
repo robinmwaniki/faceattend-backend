@@ -20,7 +20,7 @@ The unique key on attendance event, notification type and recipient prevents dup
 - Employee email for recorded check-in and check-out events.
 - HR Manager and Super Admin alerts for late arrival or an attendance exception when an approved attendance-policy component explicitly requests one.
 
-There is no hard-coded late-arrival threshold. The policy layer must define schedules, grace periods, holidays and employee exceptions before calling `enqueueLateArrivalAlert`. The notification layer does not infer lateness from a clock time.
+There is no hard-coded late-arrival threshold. The policy layer must define schedules, grace periods, holidays and employee exceptions before calling `enqueueLateArrivalAlert` with the controlled `LATE_ARRIVAL` reason code. HR exception messages use the controlled `ATTENDANCE_EXCEPTION` code; arbitrary free-form reasons are not copied into email payloads. The notification layer does not infer lateness from a clock time.
 
 Recipients are resolved server-side from an employee's HR-managed work email, falling back to the linked active account email. HR alerts go only to active accounts with the `HR_MANAGER` or `SUPER_ADMIN` role. Kiosk and recognition requests cannot choose recipients.
 
