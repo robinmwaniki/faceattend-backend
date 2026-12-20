@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="018-attendance-correction-workflow" author="robin">
+        <sql>
+            ALTER TABLE attendance_session
+                ADD CONSTRAINT uq_attendance_session_id_employee UNIQUE (id, employee_id);
+
+            CREATE TABLE attendance_correction (
+                id UUID PRIMARY KEY,
+                session_id UUID NOT NULL,
+                employee_id UUID NOT NULL,
+                field VARCHAR(20) NOT NULL,
+                before_value TIMESTAMPTZ NOT NULL,
+                requested_value TIMESTAMPTZ NOT NULL,
+                reason VARCHAR(1000) NOT NULL,
+                status VARCHAR(20) NOT NULL DEFAULT 'PENDING',
+                requested_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                reviewed_by_user_id UUID REFERENCES user_account(id) ON DELETE RESTRICT,
+                reviewed_at TIMESTAMPTZ,
+                review_note VARCHAR(1000),
+                correlation_id VARCHAR(128) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT fk_attendance_correction_session_employee
+                    FOREIGN KEY (session_id, employee_id)
+                    REFERENCES attendance_session(id, employee_id) ON DELETE RESTRICT,
+                CONSTRAINT ck_attendance_correction_field
+                    CHECK (field IN ('CHECK_IN', 'CHECK_OUT')),
+                CONSTRAINT ck_attendance_correction_status
+                    CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+                CONSTRAINT ck_attendance_correction_values
+                    CHECK (before_value <> requested_value),
+                CONSTRAINT ck_attendance_correction_reason
+                    CHECK (length(trim(reason)) BETWEEN 1 AND 1000),
+                CONSTRAINT ck_attendance_correction_review_note
+                    CHECK (review_note IS NULL OR length(review_note) <= 1000),
+                CONSTRAINT ck_attendance_correction_correlation
+                    CHECK (length(trim(correlation_id)) BETWEEN 1 AND 128),
+                CONSTRAINT ck_attendance_correction_separation
+                    CHECK (reviewed_by_user_id IS NULL
+                        OR reviewed_by_user_id <> requested_by_user_id),
+                CONSTRAINT ck_attendance_correction_review_state
+                    CHECK (
+                        (status = 'PENDING'
+                            AND reviewed_by_user_id IS NULL
+                            AND reviewed_at IS NULL)
+                        OR (status IN ('APPROVED', 'REJECTED')
+                            AND reviewed_by_user_id IS NOT NULL
+                            AND reviewed_at IS NOT NULL)
+                    )
+            );
+
+            CREATE UNIQUE INDEX uq_attendance_correction_pending_field
+                ON attendance_correction (session_id, field)
+                WHERE status = 'PENDING';
+            CREATE INDEX ix_attendance_correction_status_created
+                ON attendance_correction (status, created_at DESC, id);
+            CREATE INDEX ix_attendance_correction_employee_created
+                ON attendance_correction (employee_id, created_at DESC, id);
+
+            CREATE OR REPLACE FUNCTION enforce_attendance_correction_transition()
+            RETURNS trigger AS $correction$
+            BEGIN
+                IF TG_OP = 'DELETE' THEN
+                    RAISE EXCEPTION 'attendance correction records cannot be deleted';
+                END IF;
+
+                IF OLD.status <> 'PENDING'
+                    OR NEW.status NOT IN ('APPROVED', 'REJECTED') THEN
+                    RAISE EXCEPTION 'attendance correction must transition once from PENDING';
+                END IF;
+
+                IF NEW.id IS DISTINCT FROM OLD.id
+                    OR NEW.session_id IS DISTINCT FROM OLD.session_id
+                    OR NEW.employee_id IS DISTINCT FROM OLD.employee_id
+                    OR NEW.field IS DISTINCT FROM OLD.field
+                    OR NEW.before_value IS DISTINCT FROM OLD.before_value
+                    OR NEW.requested_value IS DISTINCT FROM OLD.requested_value
+                    OR NEW.reason IS DISTINCT FROM OLD.reason
+                    OR NEW.requested_by_user_id IS DISTINCT FROM OLD.requested_by_user_id
+                    OR NEW.correlation_id IS DISTINCT FROM OLD.correlation_id
+                    OR NEW.created_at IS DISTINCT FROM OLD.created_at THEN
+                    RAISE EXCEPTION 'attendance correction request details are immutable';
+                END IF;
+
+                RETURN NEW;
+            END;
+            $correction$ LANGUAGE plpgsql;
+
+            CREATE TRIGGER trg_attendance_correction_transition
+            BEFORE UPDATE OR DELETE ON attendance_correction
+            FOR EACH ROW EXECUTE FUNCTION enforce_attendance_correction_transition();
+
+            DROP VIEW attendance_session_summary;
+            CREATE VIEW attendance_session_summary AS
+            SELECT
+                s.id,
+                s.employee_id,
+                s.check_in_event_id,
+                s.check_out_event_id,
+                s.started_at AS effective_started_at,
+                s.ended_at AS effective_ended_at,
+                s.started_at,
+                s.ended_at,
+                s.status,
+                check_in.occurred_at AS original_check_in_at,
+                check_out.occurred_at AS original_check_out_at,
+                check_in.work_date,
+                check_in.schedule_status,
+                check_in.shift_schedule_id,
+                check_in.shift_schedule_code,
+                check_in.scheduled_start_at,
+                check_in.scheduled_end_at,
+                check_in.grace_deadline_at,
+                check_in.grace_period_minutes,
+                check_in.holiday_name,
+                check_in.late_minutes AS raw_late_minutes,
+                check_out.early_departure_minutes AS raw_early_departure_minutes,
+                CASE
+                    WHEN check_in.schedule_status = 'SCHEDULED'
+                    THEN GREATEST(
+                        0,
+                        FLOOR(EXTRACT(EPOCH FROM (s.started_at - check_in.grace_deadline_at)) / 60)::INTEGER
+                    )
+                    ELSE NULL
+                END AS late_minutes,
+                CASE
+                    WHEN check_in.schedule_status = 'SCHEDULED' AND s.ended_at IS NOT NULL
+                    THEN GREATEST(
+                        0,
+                        FLOOR(EXTRACT(EPOCH FROM (check_in.scheduled_end_at - s.ended_at)) / 60)::INTEGER
+                    )
+                    ELSE NULL
+                END AS early_departure_minutes,
+                EXISTS (
+                    SELECT 1 FROM attendance_correction c
+                    WHERE c.session_id = s.id
+                      AND c.field = 'CHECK_IN'
+                      AND c.status = 'APPROVED'
+                ) AS check_in_corrected,
+                EXISTS (
+                    SELECT 1 FROM attendance_correction c
+                    WHERE c.session_id = s.id
+                      AND c.field = 'CHECK_OUT'
+                      AND c.status = 'APPROVED'
+                ) AS check_out_corrected,
+                CASE
+                    WHEN s.status = 'CLOSED'
+                    THEN EXTRACT(EPOCH FROM (s.ended_at - s.started_at))::BIGINT
+                    ELSE NULL
+                END AS worked_seconds
+            FROM attendance_session s
+            JOIN attendance_event check_in ON check_in.id = s.check_in_event_id
+            LEFT JOIN attendance_event check_out ON check_out.id = s.check_out_event_id;
+        </sql>
+        <rollback>
+            <sql>
+                DROP VIEW IF EXISTS attendance_session_summary;
+                DROP TRIGGER IF EXISTS trg_attendance_correction_transition ON attendance_correction;
+                DROP FUNCTION IF EXISTS enforce_attendance_correction_transition();
+                DROP TABLE IF EXISTS attendance_correction;
+                ALTER TABLE attendance_session
+                    DROP CONSTRAINT IF EXISTS uq_attendance_session_id_employee;
+
+                CREATE VIEW attendance_session_summary AS
+                SELECT
+                    s.id,
+                    s.employee_id,
+                    s.check_in_event_id,
+                    s.check_out_event_id,
+                    s.started_at,
+                    s.ended_at,
+                    s.status,
+                    check_in.work_date,
+                    check_in.schedule_status,
+                    check_in.shift_schedule_id,
+                    check_in.shift_schedule_code,
+                    check_in.scheduled_start_at,
+                    check_in.scheduled_end_at,
+                    check_in.grace_deadline_at,
+                    check_in.grace_period_minutes,
+                    check_in.holiday_name,
+                    check_in.late_minutes,
+                    check_out.early_departure_minutes,
+                    CASE
+                        WHEN s.status = 'CLOSED'
+                        THEN EXTRACT(EPOCH FROM (s.ended_at - s.started_at))::BIGINT
+                        ELSE NULL
+                    END AS worked_seconds
+                FROM attendance_session s
+                JOIN attendance_event check_in ON check_in.id = s.check_in_event_id
+                LEFT JOIN attendance_event check_out ON check_out.id = s.check_out_event_id;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
