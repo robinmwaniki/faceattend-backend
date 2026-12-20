@@ -19,6 +19,8 @@ tags:
     description: Registered kiosk identity and lifecycle
   - name: Maintenance
     description: Operational maintenance ticket management
+  - name: Attendance
+    description: Kiosk-authenticated attendance challenge and event ingestion
 security:
   - bearerAuth: []
 paths:
@@ -31,7 +33,43 @@ paths:
       description: |
         Returns safe aggregate health information. Process liveness and
         dependency readiness are available through dedicated probe endpoints.
-      responses:
+    
+  parameters:
+    KioskDeviceId:
+      name: X-Kiosk-Device-ID
+      in: header
+      required: true
+      schema:
+        type: string
+    KioskCredentialId:
+      name: X-Kiosk-Credential-ID
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    KioskSecret:
+      name: X-Kiosk-Secret
+      in: header
+      required: true
+      schema:
+        type: string
+        format: password
+    KioskTimestamp:
+      name: X-Kiosk-Timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+        format: date-time
+    KioskNonce:
+      name: X-Kiosk-Nonce
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
         "200":
           description: The application reports UP
           headers:
@@ -680,6 +718,81 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+
+  /api/v1/kiosk/attendance-challenges:
+    post:
+      tags: [Attendance]
+      operationId: createAttendanceChallenge
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/KioskDeviceId"
+        - $ref: "#/components/parameters/KioskCredentialId"
+        - $ref: "#/components/parameters/KioskSecret"
+        - $ref: "#/components/parameters/KioskTimestamp"
+        - $ref: "#/components/parameters/KioskNonce"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceChallengeRequest"
+      responses:
+        "200":
+          description: Short-lived backend-signed recognition challenge
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceChallengeResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "503":
+          description: Challenge signing is not configured
+  /api/v1/kiosk/attendance-events:
+    post:
+      tags: [Attendance]
+      operationId: appendAttendanceEvent
+      security: []
+      parameters:
+        - $ref: "#/components/parameters/KioskDeviceId"
+        - $ref: "#/components/parameters/KioskCredentialId"
+        - $ref: "#/components/parameters/KioskSecret"
+        - $ref: "#/components/parameters/KioskTimestamp"
+        - $ref: "#/components/parameters/KioskNonce"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AttendanceEventRequest"
+      responses:
+        "200":
+          description: Attendance event accepted or safely replayed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceEventResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          description: Recognition assertion is invalid, expired, untrusted or mismatched
+        "503":
+          description: Recognition assertion verification is not configured
 components:
   securitySchemes:
     bearerAuth:
@@ -949,6 +1062,75 @@ components:
           type: integer
         totalPages:
           type: integer
+
+    AttendanceAction:
+      type: string
+      enum: [CHECK_IN, CHECK_OUT]
+    AttendanceChallengeRequest:
+      type: object
+      required: [employeeReference, action]
+      additionalProperties: false
+      properties:
+        employeeReference:
+          type: string
+          format: uuid
+          description: Backend-generated opaque employee UUID reference.
+        action:
+          $ref: "#/components/schemas/AttendanceAction"
+    AttendanceChallengeResponse:
+      type: object
+      required: [challengeId, challengeToken, expiresAt, action]
+      additionalProperties: false
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        challengeToken:
+          type: string
+          description: Compact backend-signed EdDSA JWS. Never log or persist in browser storage.
+        expiresAt:
+          type: string
+          format: date-time
+        action:
+          $ref: "#/components/schemas/AttendanceAction"
+    AttendanceEventRequest:
+      type: object
+      required: [challengeId, idempotencyKey, recognitionAssertion]
+      additionalProperties: false
+      properties:
+        challengeId:
+          type: string
+          format: uuid
+        idempotencyKey:
+          type: string
+          format: uuid
+        recognitionAssertion:
+          type: string
+          maxLength: 4096
+          description: Compact recognition-service EdDSA JWS; no unsigned recognition fields are accepted.
+    AttendanceEventResponse:
+      type: object
+      required: [eventId, employeeReference, action, occurredAt, kioskReference, correlationId, duplicate]
+      additionalProperties: false
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        employeeReference:
+          type: string
+          format: uuid
+        action:
+          $ref: "#/components/schemas/AttendanceAction"
+        occurredAt:
+          type: string
+          format: date-time
+        kioskReference:
+          type: string
+          format: uuid
+        correlationId:
+          type: string
+        duplicate:
+          type: boolean
     HealthStatus:
       type: object
       additionalProperties: false
