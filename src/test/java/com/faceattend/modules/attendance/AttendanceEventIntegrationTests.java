@@ -348,7 +348,7 @@ class AttendanceEventIntegrationTests {
 
   private String recognitionAssertion(UUID challengeId, UUID employeeReference)
       throws Exception {
-    Instant issuedAt = Instant.now().minusSeconds(1);
+    Instant issuedAt = Instant.now();
     Map<String, Object> payload =
         Map.of(
             "contractVersion", "1",
