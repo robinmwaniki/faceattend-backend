@@ -21,7 +21,10 @@ public class SmtpMailConfiguration {
       @Value("${faceattend.notifications.smtp.port:587}") int port,
       @Value("${faceattend.notifications.smtp.username:}") String username,
       @Value("${faceattend.notifications.smtp.password:}") String password,
-      @Value("${faceattend.notifications.smtp.from:}") String from) {
+      @Value("${faceattend.notifications.smtp.from:}") String from,
+      @Value("${faceattend.notifications.smtp.starttls-enabled:true}") boolean startTlsEnabled,
+      @Value("${faceattend.notifications.smtp.starttls-required:true}") boolean startTlsRequired,
+      @Value("${faceattend.notifications.smtp.ssl-enabled:false}") boolean sslEnabled) {
     if (isBlank(host) || isBlank(username) || isBlank(password) || isBlank(from)) {
       throw new IllegalStateException(
           "SMTP is enabled but host, username, password or sender address is missing");
@@ -37,9 +40,9 @@ public class SmtpMailConfiguration {
 
     Properties properties = sender.getJavaMailProperties();
     properties.put("mail.smtp.auth", "true");
-    properties.put("mail.smtp.starttls.enable", "true");
-    properties.put("mail.smtp.starttls.required", "true");
-    properties.put("mail.smtp.ssl.enable", "false");
+    properties.put("mail.smtp.starttls.enable", Boolean.toString(startTlsEnabled));
+    properties.put("mail.smtp.starttls.required", Boolean.toString(startTlsRequired));
+    properties.put("mail.smtp.ssl.enable", Boolean.toString(sslEnabled));
     properties.put("mail.smtp.connectiontimeout", "5000");
     properties.put("mail.smtp.timeout", "10000");
     properties.put("mail.smtp.writetimeout", "10000");
