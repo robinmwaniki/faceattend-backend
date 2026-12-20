@@ -95,6 +95,363 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  /api/v1/employees:
+    get:
+      tags: [Employees]
+      operationId: listEmployees
+      summary: List employees within the caller's authorized scope
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/EmployeeDepartmentFilter"
+      responses:
+        "200":
+          description: Paginated employee records
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeePage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Employees]
+      operationId: createEmployee
+      summary: Create an employee record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeWriteRequest"
+      responses:
+        "201":
+          description: Employee created
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/employees/{employeeId}:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    get:
+      tags: [Employees]
+      operationId: getEmployee
+      summary: Get an employee within the caller's authorized scope
+      responses:
+        "200":
+          description: Employee record
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Employees]
+      operationId: updateEmployee
+      summary: Update an employee record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeWriteRequest"
+      responses:
+        "200":
+          description: Employee updated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/employees/{employeeId}/status:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    put:
+      tags: [Employees]
+      operationId: changeEmployeeStatus
+      summary: Change employee employment status with a reason
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmployeeStatusChangeRequest"
+      responses:
+        "200":
+          description: Employee status updated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/employees/{employeeId}/status-history:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    get:
+      tags: [Employees]
+      operationId: getEmployeeStatusHistory
+      summary: Get employee status history
+      responses:
+        "200":
+          description: Employee status history
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/EmployeeStatusHistoryEntry"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/employees/{employeeId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    post:
+      tags: [Employees]
+      operationId: deactivateEmployee
+      summary: Deactivate an employee
+      responses:
+        "204":
+          description: Employee deactivated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/employees/{employeeId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/EmployeeId"
+    post:
+      tags: [Employees]
+      operationId: reactivateEmployee
+      summary: Reactivate an inactive employee
+      responses:
+        "204":
+          description: Employee reactivated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/departments:
+    get:
+      tags: [Departments]
+      operationId: listDepartments
+      summary: List departments within the caller's authorized scope
+      parameters:
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+        - $ref: "#/components/parameters/DepartmentActiveFilter"
+      responses:
+        "200":
+          description: Paginated departments
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    post:
+      tags: [Departments]
+      operationId: createDepartment
+      summary: Create a department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWriteRequest"
+      responses:
+        "201":
+          description: Department created
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/departments/{departmentId}:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    get:
+      tags: [Departments]
+      operationId: getDepartment
+      summary: Get a department within the caller's authorized scope
+      responses:
+        "200":
+          description: Department record
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Departments]
+      operationId: updateDepartment
+      summary: Update a department
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DepartmentWriteRequest"
+      responses:
+        "200":
+          description: Department updated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DepartmentView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/departments/{departmentId}/deactivate:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    post:
+      tags: [Departments]
+      operationId: deactivateDepartment
+      summary: Deactivate a department with no active employees
+      responses:
+        "204":
+          description: Department deactivated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/departments/{departmentId}/reactivate:
+    parameters:
+      - $ref: "#/components/parameters/DepartmentId"
+    post:
+      tags: [Departments]
+      operationId: reactivateDepartment
+      summary: Reactivate an inactive department
+      responses:
+        "204":
+          description: Department reactivated
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/kiosks:
     post:
       tags: [Kiosks]
@@ -108,6 +465,9 @@ paths:
               $ref: "#/components/schemas/KioskWriteRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk registered
           content:
             application/json:
@@ -146,6 +506,9 @@ paths:
             $ref: "#/components/schemas/KioskStatus"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Paginated kiosk identities
           content:
             application/json:
@@ -171,6 +534,9 @@ paths:
       summary: Get a kiosk identity
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk identity
           content:
             application/json:
@@ -194,6 +560,9 @@ paths:
               $ref: "#/components/schemas/KioskWriteRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk updated
           content:
             application/json:
@@ -222,6 +591,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk activated
           content:
             application/json:
@@ -248,6 +620,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk suspended
           content:
             application/json:
@@ -274,6 +649,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk reactivated
           content:
             application/json:
@@ -300,6 +678,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk revoked
           content:
             application/json:
@@ -326,6 +707,9 @@ paths:
             format: uuid
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Raw kiosk credential issued once
           content:
             application/json:
@@ -358,6 +742,9 @@ paths:
             format: uuid
       responses:
         "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Credential revoked
         "401":
           $ref: "#/components/responses/Unauthorized"
@@ -386,6 +773,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Replacement credential issued and old credential revoked
           content:
             application/json:
@@ -436,6 +826,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Kiosk authentication accepted
           content:
             application/json:
@@ -486,6 +879,9 @@ paths:
               $ref: "#/components/schemas/HeartbeatRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Heartbeat recorded
           content:
             application/json:
@@ -505,6 +901,9 @@ paths:
               $ref: "#/components/schemas/MaintenanceTicketCreateRequest"
       responses:
         "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket created
           content:
             application/json:
@@ -547,6 +946,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Paginated tickets
           content:
             application/json:
@@ -569,6 +971,9 @@ paths:
       operationId: getMaintenanceTicket
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket details
           content:
             application/json:
@@ -591,6 +996,9 @@ paths:
               $ref: "#/components/schemas/MaintenanceTicketUpdateRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket updated
           content:
             application/json:
@@ -619,6 +1027,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket started
           content:
             application/json:
@@ -645,6 +1056,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket resolved
           content:
             application/json:
@@ -671,6 +1085,9 @@ paths:
             format: uuid
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Ticket closed
           content:
             application/json:
@@ -704,6 +1121,9 @@ paths:
               $ref: "#/components/schemas/AttendanceChallengeRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Short-lived backend-signed recognition challenge
           content:
             application/json:
@@ -720,6 +1140,9 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
         "503":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Challenge signing is not configured
   /api/v1/kiosk/attendance-events:
     post:
@@ -740,6 +1163,9 @@ paths:
               $ref: "#/components/schemas/AttendanceEventRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Attendance event accepted or safely replayed
           content:
             application/json:
@@ -756,8 +1182,14 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
         "422":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Recognition assertion is invalid, expired, untrusted or mismatched
         "503":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Recognition assertion verification is not configured
 
   /api/v1/me/notification-preferences/email:
@@ -766,6 +1198,9 @@ paths:
       operationId: getEmailNotificationPreference
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Current account email notification preference
           content:
             application/json:
@@ -784,6 +1219,9 @@ paths:
               $ref: "#/components/schemas/EmailNotificationPreferenceRequest"
       responses:
         "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
           description: Updated email notification preference
           content:
             application/json:
@@ -806,6 +1244,51 @@ components:
         type: string
         format: uuid
   parameters:
+    Page:
+      name: page
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 0
+        maximum: 100000
+        default: 0
+    Size:
+      name: size
+      in: query
+      required: false
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 50
+    EmployeeDepartmentFilter:
+      name: departmentId
+      in: query
+      required: false
+      schema:
+        type: string
+        format: uuid
+    DepartmentActiveFilter:
+      name: active
+      in: query
+      required: false
+      schema:
+        type: boolean
+    EmployeeId:
+      name: employeeId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    DepartmentId:
+      name: departmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
     KioskDeviceId:
       name: X-Kiosk-Device-ID
       in: header
@@ -843,19 +1326,218 @@ components:
   responses:
     BadRequest:
       description: Request body or parameters are invalid
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetail"
     Unauthorized:
       description: Authentication is missing or invalid
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     Forbidden:
       description: The authenticated user is not authorized
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     NotFound:
       description: The requested resource does not exist
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     Conflict:
       description: The request conflicts with the current resource state
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
   schemas:
+    EmployeeStatus:
+      type: string
+      enum: [ACTIVE, ON_LEAVE, SUSPENDED, INACTIVE, TERMINATED]
+    EmployeeWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [employeeNumber, firstName, lastName, departmentId, hireDate]
+      properties:
+        employeeNumber:
+          type: string
+          minLength: 1
+          maxLength: 50
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        workEmail:
+          type: [string, "null"]
+          format: email
+          maxLength: 254
+        phone:
+          type: [string, "null"]
+          maxLength: 30
+        departmentId:
+          type: string
+          format: uuid
+        userAccountId:
+          type: [string, "null"]
+          format: uuid
+        hireDate:
+          type: string
+          format: date
+    EmployeeStatusChangeRequest:
+      type: object
+      additionalProperties: false
+      required: [status, reason]
+      properties:
+        status:
+          $ref: "#/components/schemas/EmployeeStatus"
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 500
+    EmployeeStatusHistoryEntry:
+      type: object
+      additionalProperties: false
+      required: [id, newStatus, effectiveAt, reason, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        previousStatus:
+          oneOf:
+            - $ref: "#/components/schemas/EmployeeStatus"
+            - type: "null"
+        newStatus:
+          $ref: "#/components/schemas/EmployeeStatus"
+        effectiveAt:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        changedByUserId:
+          type: [string, "null"]
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    EmployeeView:
+      type: object
+      additionalProperties: false
+      required: [id, employeeNumber, firstName, lastName, departmentId, departmentName, hireDate, active, employmentStatus, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        employeeNumber:
+          type: string
+        firstName:
+          type: string
+        lastName:
+          type: string
+        workEmail:
+          type: [string, "null"]
+          format: email
+        phone:
+          type: [string, "null"]
+        departmentId:
+          type: string
+          format: uuid
+        departmentName:
+          type: string
+        userAccountId:
+          type: [string, "null"]
+          format: uuid
+        hireDate:
+          type: string
+          format: date
+        active:
+          type: boolean
+        employmentStatus:
+          $ref: "#/components/schemas/EmployeeStatus"
+        deactivatedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    EmployeePage:
+      type: object
+      additionalProperties: false
+      required: [content, totalElements, page, size, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeeView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
+    DepartmentWriteRequest:
+      type: object
+      additionalProperties: false
+      required: [code, name]
+      properties:
+        code:
+          type: string
+          minLength: 1
+          maxLength: 50
+        name:
+          type: string
+          minLength: 1
+          maxLength: 150
+    DepartmentView:
+      type: object
+      additionalProperties: false
+      required: [id, code, name, active, createdAt, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        code:
+          type: string
+        name:
+          type: string
+        active:
+          type: boolean
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    DepartmentPage:
+      type: object
+      additionalProperties: false
+      required: [content, totalElements, page, size, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/DepartmentView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
     KioskStatus:
       type: string
       enum: [PENDING, ACTIVE, SUSPENDED, REVOKED]

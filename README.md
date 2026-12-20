@@ -107,3 +107,5 @@ Attendance challenge and immutable event ingestion are documented in [the attend
 Email notification delivery uses the transactional SMTP outbox documented in [NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
 
 Kiosk heartbeat authentication, freshness and failure behavior are documented in [KIOSK_HEARTBEAT.md](docs/api/KIOSK_HEARTBEAT.md).
+
+Cross-service API, authentication, correlation, idempotency and retry rules are documented in [INTEGRATION_GUIDE.md](docs/api/INTEGRATION_GUIDE.md).
