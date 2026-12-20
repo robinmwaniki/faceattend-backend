@@ -15,7 +15,6 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
-import java.sql.Timestamp;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -644,26 +643,14 @@ public class ShiftScheduleService {
   }
 
   private EmployeeScheduleContext findEmployeeContext(UUID employeeId) {
-    List<EmployeeScheduleContext> employee =
-        jdbc.query(
-            """
-            SELECT department_id, active, employment_status
-            FROM employee WHERE id = ?
-            """,
+    return jdbc.query(
+            "SELECT department_id FROM employee WHERE id = ?",
             (rs, row) ->
-                new EmployeeScheduleContext(
-                    rs.getObject("department_id", UUID.class),
-                    rs.getBoolean("active"),
-                    rs.getString("employment_status")),
-            employeeId);
-    if (employee.isEmpty()) {
-      throw notFound("Employee not found");
-    }
-    EmployeeScheduleContext context = employee.getFirst();
-    if (!context.active() || !"ACTIVE".equals(context.employmentStatus())) {
-      throw conflict("Inactive employees do not have an active shift resolution");
-    }
-    return context;
+                new EmployeeScheduleContext(rs.getObject("department_id", UUID.class)),
+            employeeId)
+        .stream()
+        .findFirst()
+        .orElseThrow(() -> notFound("Employee not found"));
   }
 
   private AssignmentSchedule findEffectiveAssignment(
@@ -676,7 +663,7 @@ public class ShiftScheduleService {
             FROM shift_schedule_assignment a
             JOIN shift_schedule s ON s.id = a.shift_schedule_id
             WHERE a.employee_id = ? AND a.effective_from <= ?
-              AND (a.effective_to IS NULL OR a.effective_to >= ?) AND s.active = TRUE
+              AND (a.effective_to IS NULL OR a.effective_to >= ?)
             ORDER BY a.effective_from DESC
             LIMIT 1
             """,
@@ -694,7 +681,7 @@ public class ShiftScheduleService {
             FROM shift_schedule_assignment a
             JOIN shift_schedule s ON s.id = a.shift_schedule_id
             WHERE a.department_id = ? AND a.effective_from <= ?
-              AND (a.effective_to IS NULL OR a.effective_to >= ?) AND s.active = TRUE
+              AND (a.effective_to IS NULL OR a.effective_to >= ?)
             ORDER BY a.effective_from DESC
             LIMIT 1
             """,
@@ -878,8 +865,7 @@ public class ShiftScheduleService {
   private record NormalizedHoliday(
       LocalDate holidayDate, String name, UUID departmentId) {}
 
-  private record EmployeeScheduleContext(
-      UUID departmentId, boolean active, String employmentStatus) {}
+  private record EmployeeScheduleContext(UUID departmentId) {}
 
   private record AssignmentRecord(
       UUID id,
