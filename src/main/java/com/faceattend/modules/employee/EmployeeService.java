@@ -125,8 +125,7 @@ public class EmployeeService {
     }
     auditEventService.record(actor.userId(), "EMPLOYEE_UPDATED", "EMPLOYEE", employeeId, "SUCCESS");
     if (!previousDepartmentId.equals(employee.departmentId())) {
-      recordDepartmentChange(
-          employeeId, previousDepartmentId, employee.departmentId(), actor.userId());
+      recordDepartmentChange(employeeId, employee.departmentId(), actor.userId());
       auditEventService.record(
           actor.userId(), "EMPLOYEE_DEPARTMENT_CHANGED", "EMPLOYEE", employeeId, "SUCCESS");
     }
@@ -367,7 +366,7 @@ public class EmployeeService {
   }
 
   private void recordDepartmentChange(
-      UUID employeeId, UUID previousDepartmentId, UUID nextDepartmentId, UUID actorId) {
+      UUID employeeId, UUID nextDepartmentId, UUID actorId) {
     LocalDate effectiveDate = LocalDate.now(ZoneId.of("Africa/Nairobi"));
     List<DepartmentHistoryRecord> current =
         jdbc.query(
