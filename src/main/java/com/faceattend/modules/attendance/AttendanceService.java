@@ -134,6 +134,14 @@ public class AttendanceService {
             : findOpenSession(challenge.employeeId()) != null;
     validateActionState(challenge.action(), hasOpenSession);
 
+    // Re-check the short-lived trust window after acquiring the employee/session locks.
+    // Lock contention must not allow an expired challenge or assertion to be committed.
+    now = Instant.now().truncatedTo(ChronoUnit.MICROS);
+    if (!challenge.expiresAt().isAfter(now) || !assertion.expiresAt().isAfter(now)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Attendance challenge or recognition assertion expired");
+    }
+
     ScheduleSnapshot schedule =
         challenge.action() == AttendanceAction.CHECK_IN
             ? snapshot(shiftAssignments.resolveForAttendance(challenge.employeeId(), now))
