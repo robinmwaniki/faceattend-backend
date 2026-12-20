@@ -751,6 +751,9 @@ public class ShiftScheduleService {
   }
 
   private NormalizedAssignment normalizeAssignment(ShiftAssignmentWriteRequest request) {
+    if (request.effectiveFrom().isBefore(LocalDate.now(BUSINESS_ZONE))) {
+      throw badRequest("New assignments must start today or on a future business date");
+    }
     if ((request.employeeId() == null) == (request.departmentId() == null)) {
       throw badRequest("Specify exactly one employeeId or departmentId");
     }
@@ -766,6 +769,9 @@ public class ShiftScheduleService {
   }
 
   private NormalizedHoliday normalizeHoliday(CompanyHolidayWriteRequest request) {
+    if (request.holidayDate().isBefore(LocalDate.now(BUSINESS_ZONE))) {
+      throw badRequest("New or updated holidays must be today or in the future");
+    }
     return new NormalizedHoliday(
         request.holidayDate(), request.name().trim(), request.departmentId());
   }
