@@ -384,7 +384,8 @@ class AttendanceCorrectionIntegrationTests {
       assertThat(results).containsExactlyInAnyOrder(200, 409);
       Integer pending =
           jdbc.queryForObject(
-              "SELECT COUNT(*) FROM attendance_correction WHERE session_id = ? AND field = 'CHECK_IN' AND status = 'PENDING'",
+              "SELECT COUNT(*) FROM attendance_correction "
+                  + "WHERE session_id = ? AND field = 'CHECK_IN' AND status = 'PENDING'",
               Integer.class,
               sessionId);
       assertThat(pending).isEqualTo(1);
