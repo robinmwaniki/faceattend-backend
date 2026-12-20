@@ -45,6 +45,7 @@ public class AttendanceService {
   @Transactional
   public AttendanceChallengeResponse createChallenge(
       AttendanceChallengeRequest request, KioskPrincipal kiosk) {
+    lockActiveKiosk(kiosk.kioskId());
     UUID employeeId = request.employeeReference();
     lockEligibleEmployee(employeeId);
     boolean hasOpenSession = findOpenSession(employeeId) != null;
@@ -74,6 +75,7 @@ public class AttendanceService {
   @Transactional
   public AttendanceEventResponse appendEvent(
       AttendanceEventRequest request, KioskPrincipal kiosk) {
+    lockActiveKiosk(kiosk.kioskId());
     String assertionHash = sha256(request.recognitionAssertion());
     ExistingEvent previous = findByIdempotencyKey(kiosk.kioskId(), request.idempotencyKey());
     if (previous != null) {
@@ -193,6 +195,18 @@ public class AttendanceService {
         kiosk.kioskId(),
         correlationId,
         false);
+  }
+
+
+  private void lockActiveKiosk(UUID kioskId) {
+    List<UUID> activeKiosks =
+        jdbc.query(
+            "SELECT id FROM kiosk WHERE id = ? AND status = 'ACTIVE' FOR UPDATE",
+            (rs, row) -> rs.getObject("id", UUID.class),
+            kioskId);
+    if (activeKiosks.isEmpty()) {
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Kiosk is not active");
+    }
   }
 
   private void lockEligibleEmployee(UUID employeeId) {
