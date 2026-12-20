@@ -1,0 +1,386 @@
+package com.faceattend.modules.attendance;
+
+import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.CREDENTIAL_HEADER;
+import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.DEVICE_HEADER;
+import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.NONCE_HEADER;
+import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.SECRET_HEADER;
+import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.TIMESTAMP_HEADER;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.nio.charset.StandardCharsets;
+import java.security.KeyPair;
+import java.security.KeyPairGenerator;
+import java.security.MessageDigest;
+import java.security.Signature;
+import java.time.Instant;
+import java.util.Base64;
+import java.util.HexFormat;
+import java.util.Map;
+import java.util.UUID;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Testcontainers
+class AttendanceEventIntegrationTests {
+  private static final String CHALLENGE_KEY_ID = "backend-integration-test";
+  private static final String RECOGNITION_KEY_ID = "recognition-integration-test";
+  private static final String APPROVED_MODEL = "integration-test-model-v1";
+  private static final KeyPair CHALLENGE_KEYS = keyPair();
+  private static final KeyPair RECOGNITION_KEYS = keyPair();
+
+  @Container
+  static final PostgreSQLContainer<?> POSTGRES =
+      new PostgreSQLContainer<>("postgres:17.6-alpine")
+          .withDatabaseName("faceattend_attendance_test")
+          .withUsername("faceattend_test")
+          .withPassword("test-only-password");
+
+  @DynamicPropertySource
+  static void registerDatabaseProperties(DynamicPropertyRegistry registry) {
+    registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+    registry.add("spring.datasource.username", POSTGRES::getUsername);
+    registry.add("spring.datasource.password", POSTGRES::getPassword);
+    registry.add(
+        "faceattend.attendance.challenge.private-key",
+        () -> Base64.getEncoder().encodeToString(CHALLENGE_KEYS.getPrivate().getEncoded()));
+    registry.add("faceattend.attendance.challenge.key-id", () -> CHALLENGE_KEY_ID);
+    registry.add(
+        "faceattend.attendance.recognition.public-key",
+        () -> Base64.getEncoder().encodeToString(RECOGNITION_KEYS.getPublic().getEncoded()));
+    registry.add("faceattend.attendance.recognition.key-id", () -> RECOGNITION_KEY_ID);
+    registry.add("faceattend.attendance.recognition.allowed-model-versions", () -> APPROVED_MODEL);
+  }
+
+  @Autowired private MockMvc mockMvc;
+  @Autowired private JdbcTemplate jdbc;
+  @Autowired private ObjectMapper mapper;
+
+  private UUID departmentId;
+  private UUID employeeId;
+  private UUID kioskId;
+  private UUID credentialId;
+  private String deviceId;
+  private String kioskSecret;
+
+  @BeforeEach
+  void setUp() throws Exception {
+    departmentId = UUID.randomUUID();
+    employeeId = UUID.randomUUID();
+    kioskId = UUID.randomUUID();
+    credentialId = UUID.randomUUID();
+    deviceId = "ATTEND-" + kioskId.toString().toUpperCase();
+    kioskSecret = "test-kiosk-secret-" + UUID.randomUUID();
+
+    jdbc.update(
+        "INSERT INTO department (id, code, name, active) VALUES (?, ?, ?, TRUE)",
+        departmentId,
+        "ATT-" + departmentId.toString().substring(0, 8).toUpperCase(),
+        "Attendance integration");
+    jdbc.update(
+        """
+        INSERT INTO employee (
+          id, employee_number, employee_number_normalized, first_name, last_name,
+          department_id, hire_date, active, employment_status
+        ) VALUES (?, ?, ?, 'Test', 'Employee', ?, CURRENT_DATE, TRUE, 'ACTIVE')
+        """,
+        employeeId,
+        "ATT-" + employeeId.toString().substring(0, 8),
+        ("ATT-" + employeeId.toString().substring(0, 8)).toUpperCase(),
+        departmentId);
+    jdbc.update(
+        """
+        INSERT INTO kiosk (id, device_id, name, location, status, activated_at)
+        VALUES (?, ?, 'Attendance test kiosk', 'Test lobby', 'ACTIVE', CURRENT_TIMESTAMP)
+        """,
+        kioskId,
+        deviceId);
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        kioskId,
+        credentialId,
+        sha256(kioskSecret));
+  }
+
+  @Test
+  void checkInAndCheckOutAreImmutableAndIdempotent() throws Exception {
+    var checkInChallenge = createChallenge("CHECK_IN");
+    UUID checkInKey = UUID.randomUUID();
+    String checkInAssertion =
+        recognitionAssertion(checkInChallenge.challengeId(), employeeId);
+    var checkIn =
+        appendEvent(checkInChallenge.challengeId(), checkInKey, checkInAssertion)
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode checkInResponse = mapper.readTree(checkIn.getResponse().getContentAsString());
+    UUID eventId = UUID.fromString(checkInResponse.path("eventId").asText());
+    assertThat(checkInResponse.path("duplicate").asBoolean()).isFalse();
+
+    var duplicate =
+        appendEvent(checkInChallenge.challengeId(), checkInKey, checkInAssertion)
+            .andExpect(status().isOk())
+            .andReturn();
+    assertThat(mapper.readTree(duplicate.getResponse().getContentAsString()).path("duplicate").asBoolean())
+        .isTrue();
+
+    Integer eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    assertThat(eventCount).isEqualTo(1);
+    assertThatThrownBy(
+            () -> jdbc.update("UPDATE attendance_event SET action = 'CHECK_OUT' WHERE id = ?", eventId))
+        .isInstanceOf(DataIntegrityViolationException.class);
+
+    createChallenge("CHECK_IN").andExpect(status().isConflict());
+
+    var checkOutChallenge = createChallenge("CHECK_OUT");
+    UUID checkOutKey = UUID.randomUUID();
+    appendEvent(
+            checkOutChallenge.challengeId(),
+            checkOutKey,
+            recognitionAssertion(checkOutChallenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    String sessionStatus =
+        jdbc.queryForObject(
+            "SELECT status FROM attendance_session WHERE employee_id = ?",
+            String.class,
+            employeeId);
+    assertThat(sessionStatus).isEqualTo("CLOSED");
+    eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    assertThat(eventCount).isEqualTo(2);
+  }
+
+  @Test
+  void invalidSignatureDoesNotConsumeChallengeOrCreateEvent() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    String valid = recognitionAssertion(challenge.challengeId(), employeeId);
+    String tampered =
+        valid.substring(0, valid.length() - 1) + (valid.endsWith("A") ? "B" : "A");
+
+    appendEvent(challenge.challengeId(), UUID.randomUUID(), tampered)
+        .andExpect(status().isUnprocessableEntity());
+
+    Integer events =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    Integer consumed =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_challenge WHERE id = ? AND consumed_at IS NOT NULL",
+            Integer.class,
+            challenge.challengeId());
+    assertThat(events).isZero();
+    assertThat(consumed).isZero();
+  }
+
+  @Test
+  void idempotencyKeyCannotBeReusedForAnotherAssertion() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    UUID key = UUID.randomUUID();
+    appendEvent(challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    appendEvent(challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  void inactiveEmployeesCannotObtainChallengesAndCheckoutRequiresAnOpenSession() throws Exception {
+    jdbc.update(
+        "UPDATE employee SET active = FALSE, employment_status = 'INACTIVE', deactivated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        employeeId);
+    createChallenge("CHECK_IN").andExpect(status().isNotFound());
+
+    UUID otherEmployee = insertActiveEmployee();
+    MockHttpServletRequestBuilder request =
+        post("/api/v1/kiosk/attendance-challenges")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                mapper.writeValueAsString(
+                    Map.of("employeeReference", otherEmployee, "action", "CHECK_OUT")));
+    mockMvc.perform(withKioskHeaders(request)).andExpect(status().isConflict());
+  }
+
+  @Test
+  void challengeCannotBeUsedByAnotherAuthenticatedKiosk() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    UUID otherKiosk = UUID.randomUUID();
+    UUID otherCredential = UUID.randomUUID();
+    String otherDevice = "OTHER-" + otherKiosk.toString().toUpperCase();
+    String otherSecret = "other-secret-" + UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO kiosk (id, device_id, name, location, status, activated_at)
+        VALUES (?, ?, 'Other kiosk', 'Other lobby', 'ACTIVE', CURRENT_TIMESTAMP)
+        """,
+        otherKiosk,
+        otherDevice);
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        otherKiosk,
+        otherCredential,
+        sha256(otherSecret));
+
+    MockHttpServletRequestBuilder request =
+        post("/api/v1/kiosk/attendance-events")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                mapper.writeValueAsString(
+                    Map.of(
+                        "challengeId",
+                        challenge.challengeId(),
+                        "idempotencyKey",
+                        UUID.randomUUID(),
+                        "recognitionAssertion",
+                        recognitionAssertion(challenge.challengeId(), employeeId))));
+    mockMvc
+        .perform(withKioskHeaders(request, otherDevice, otherCredential, otherSecret))
+        .andExpect(status().isForbidden());
+  }
+
+  private org.springframework.test.web.servlet.MvcResult createChallenge(String action)
+      throws Exception {
+    MockHttpServletRequestBuilder request =
+        post("/api/v1/kiosk/attendance-challenges")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                mapper.writeValueAsString(
+                    Map.of("employeeReference", employeeId, "action", action)));
+    return mockMvc
+        .perform(withKioskHeaders(request))
+        .andReturn();
+  }
+
+  private org.springframework.test.web.servlet.ResultActions appendEvent(
+      UUID challengeId, UUID idempotencyKey, String assertion) throws Exception {
+    MockHttpServletRequestBuilder request =
+        post("/api/v1/kiosk/attendance-events")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                mapper.writeValueAsString(
+                    Map.of(
+                        "challengeId", challengeId,
+                        "idempotencyKey", idempotencyKey,
+                        "recognitionAssertion", assertion)));
+    return mockMvc.perform(withKioskHeaders(request));
+  }
+
+  private MockHttpServletRequestBuilder withKioskHeaders(
+      MockHttpServletRequestBuilder request) {
+    return withKioskHeaders(request, deviceId, credentialId, kioskSecret);
+  }
+
+  private MockHttpServletRequestBuilder withKioskHeaders(
+      MockHttpServletRequestBuilder request,
+      String requestDeviceId,
+      UUID requestCredentialId,
+      String requestSecret) {
+    return request
+        .header(DEVICE_HEADER, requestDeviceId)
+        .header(CREDENTIAL_HEADER, requestCredentialId.toString())
+        .header(SECRET_HEADER, requestSecret)
+        .header(TIMESTAMP_HEADER, Instant.now().toString())
+        .header(NONCE_HEADER, UUID.randomUUID().toString());
+  }
+
+  private UUID insertActiveEmployee() {
+    UUID id = UUID.randomUUID();
+    String number = "ATT-" + id.toString().substring(0, 8);
+    jdbc.update(
+        """
+        INSERT INTO employee (
+          id, employee_number, employee_number_normalized, first_name, last_name,
+          department_id, hire_date, active, employment_status
+        ) VALUES (?, ?, ?, 'Other', 'Employee', ?, CURRENT_DATE, TRUE, 'ACTIVE')
+        """,
+        id,
+        number,
+        number.toUpperCase(),
+        departmentId);
+    return id;
+  }
+
+  private String recognitionAssertion(UUID challengeId, UUID employeeReference)
+      throws Exception {
+    Instant issuedAt = Instant.now().minusSeconds(1);
+    Map<String, Object> payload =
+        Map.of(
+            "contractVersion", "1",
+            "requestId", UUID.randomUUID().toString(),
+            "challengeId", challengeId.toString(),
+            "employeeReference", employeeReference.toString(),
+            "modelVersion", APPROVED_MODEL,
+            "quality", "PASS",
+            "match", "MATCH",
+            "liveness", "PASS",
+            "issuedAt", issuedAt.toString(),
+            "expiresAt", issuedAt.plusSeconds(20).toString());
+    String header =
+        mapper.writeValueAsString(
+            Map.of("alg", "EdDSA", "typ", "JWT", "kid", RECOGNITION_KEY_ID));
+    String encodedHeader = encode(header.getBytes(StandardCharsets.UTF_8));
+    String encodedPayload = encode(mapper.writeValueAsBytes(payload));
+    String input = encodedHeader + "." + encodedPayload;
+    Signature signer = Signature.getInstance("Ed25519");
+    signer.initSign(RECOGNITION_KEYS.getPrivate());
+    signer.update(input.getBytes(StandardCharsets.US_ASCII));
+    return input + "." + encode(signer.sign());
+  }
+
+  private static KeyPair keyPair() {
+    try {
+      return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+    } catch (Exception exception) {
+      throw new ExceptionInInitializerError(exception);
+    }
+  }
+
+  private static String encode(byte[] value) {
+    return Base64.getUrlEncoder().withoutPadding().encodeToString(value);
+  }
+
+  private static String sha256(String value) {
+    try {
+      return HexFormat.of()
+          .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+    } catch (Exception exception) {
+      throw new IllegalStateException(exception);
+    }
+  }
+}
