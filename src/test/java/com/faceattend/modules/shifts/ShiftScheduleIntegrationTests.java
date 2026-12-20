@@ -103,6 +103,7 @@ class ShiftScheduleIntegrationTests {
     jdbc.update("DELETE FROM company_holiday");
     jdbc.update("DELETE FROM shift_schedule");
     jdbc.update("DELETE FROM employee_status_history WHERE employee_id = ?", employeeId);
+    jdbc.update("DELETE FROM employee_department_history WHERE employee_id = ?", employeeId);
     jdbc.update("DELETE FROM employee WHERE id = ?", employeeId);
     if (secondDepartmentId != null) {
       jdbc.update("DELETE FROM department WHERE id = ?", secondDepartmentId);
