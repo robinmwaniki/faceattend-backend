@@ -50,9 +50,53 @@ class LiquibaseMigrationIntegrationTest {
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(13);
+    assertThat(executedChangesets).isEqualTo(14);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
+  }
+
+
+  @Test
+  void createsAttendanceEventTablesIndexesAndImmutabilityTrigger() {
+    Integer tableCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name IN ('attendance_challenge', 'attendance_event', 'attendance_session')
+            """,
+            Integer.class);
+    Integer indexCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+              AND indexname IN (
+                'ix_attendance_challenge_kiosk_expiry',
+                'ix_attendance_challenge_employee_created',
+                'uq_attendance_event_kiosk_idempotency',
+                'ix_attendance_event_employee_time',
+                'ix_attendance_event_kiosk_time',
+                'uq_attendance_session_open_employee',
+                'ix_attendance_session_employee_started'
+              )
+            """,
+            Integer.class);
+    Integer triggerCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_trigger
+            WHERE tgname = 'trg_attendance_event_immutable'
+              AND NOT tgisinternal
+            """,
+            Integer.class);
+
+    assertThat(tableCount).isEqualTo(3);
+    assertThat(indexCount).isEqualTo(7);
+    assertThat(triggerCount).isEqualTo(1);
   }
 
   @Test

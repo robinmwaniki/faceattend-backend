@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="014-attendance-events" author="robin">
+        <sql>
+            CREATE TABLE attendance_challenge (
+                id UUID PRIMARY KEY,
+                kiosk_id UUID NOT NULL REFERENCES kiosk(id) ON DELETE RESTRICT,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                action VARCHAR(20) NOT NULL,
+                expires_at TIMESTAMPTZ NOT NULL,
+                consumed_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_attendance_challenge_action CHECK (action IN ('CHECK_IN', 'CHECK_OUT')),
+                CONSTRAINT ck_attendance_challenge_expiry CHECK (expires_at > created_at)
+            );
+            CREATE INDEX ix_attendance_challenge_kiosk_expiry
+                ON attendance_challenge (kiosk_id, expires_at);
+            CREATE INDEX ix_attendance_challenge_employee_created
+                ON attendance_challenge (employee_id, created_at DESC);
+
+            CREATE TABLE attendance_event (
+                id UUID PRIMARY KEY,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                kiosk_id UUID NOT NULL REFERENCES kiosk(id) ON DELETE RESTRICT,
+                action VARCHAR(20) NOT NULL,
+                occurred_at TIMESTAMPTZ NOT NULL,
+                challenge_id UUID NOT NULL UNIQUE REFERENCES attendance_challenge(id) ON DELETE RESTRICT,
+                idempotency_key UUID NOT NULL,
+                recognition_request_id UUID NOT NULL UNIQUE,
+                recognition_model_version VARCHAR(64) NOT NULL,
+                quality_outcome VARCHAR(20) NOT NULL,
+                match_outcome VARCHAR(20) NOT NULL,
+                liveness_outcome VARCHAR(20) NOT NULL,
+                recognition_assertion_hash CHAR(64) NOT NULL,
+                correlation_id VARCHAR(128) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_attendance_event_kiosk_idempotency UNIQUE (kiosk_id, idempotency_key),
+                CONSTRAINT ck_attendance_event_action CHECK (action IN ('CHECK_IN', 'CHECK_OUT')),
+                CONSTRAINT ck_attendance_event_quality CHECK (quality_outcome = 'PASS'),
+                CONSTRAINT ck_attendance_event_match CHECK (match_outcome = 'MATCH'),
+                CONSTRAINT ck_attendance_event_liveness CHECK (liveness_outcome = 'PASS'),
+                CONSTRAINT ck_attendance_event_assertion_hash CHECK (recognition_assertion_hash ~ '^[0-9a-f]{64}$'),
+                CONSTRAINT ck_attendance_event_model_version CHECK (length(trim(recognition_model_version)) BETWEEN 1 AND 64)
+            );
+            CREATE INDEX ix_attendance_event_employee_time
+                ON attendance_event (employee_id, occurred_at DESC, id);
+            CREATE INDEX ix_attendance_event_kiosk_time
+                ON attendance_event (kiosk_id, occurred_at DESC, id);
+
+            CREATE TABLE attendance_session (
+                id UUID PRIMARY KEY,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                check_in_event_id UUID NOT NULL UNIQUE REFERENCES attendance_event(id) ON DELETE RESTRICT,
+                check_out_event_id UUID UNIQUE REFERENCES attendance_event(id) ON DELETE RESTRICT,
+                started_at TIMESTAMPTZ NOT NULL,
+                ended_at TIMESTAMPTZ,
+                status VARCHAR(20) NOT NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_attendance_session_status CHECK (status IN ('OPEN', 'CLOSED')),
+                CONSTRAINT ck_attendance_session_state CHECK (
+                    (status = 'OPEN' AND check_out_event_id IS NULL AND ended_at IS NULL)
+                    OR (status = 'CLOSED' AND check_out_event_id IS NOT NULL AND ended_at IS NOT NULL AND ended_at >= started_at)
+                )
+            );
+            CREATE UNIQUE INDEX uq_attendance_session_open_employee
+                ON attendance_session (employee_id) WHERE status = 'OPEN';
+            CREATE INDEX ix_attendance_session_employee_started
+                ON attendance_session (employee_id, started_at DESC);
+
+        </sql>
+        <sql splitStatements="false">
+            CREATE OR REPLACE FUNCTION reject_attendance_event_mutation()
+            RETURNS trigger AS $attendance$
+            BEGIN
+                RAISE EXCEPTION 'attendance_event rows are immutable';
+                RETURN OLD;
+            END;
+            $attendance$ LANGUAGE plpgsql;
+        </sql>
+        <sql>
+            CREATE TRIGGER trg_attendance_event_immutable
+            BEFORE UPDATE OR DELETE ON attendance_event
+            FOR EACH ROW EXECUTE FUNCTION reject_attendance_event_mutation();
+        </sql>
+        <rollback>
+            <sql>
+                DROP TRIGGER IF EXISTS trg_attendance_event_immutable ON attendance_event;
+                DROP FUNCTION IF EXISTS reject_attendance_event_mutation();
+                DROP TABLE IF EXISTS attendance_session;
+                DROP TABLE IF EXISTS attendance_event;
+                DROP TABLE IF EXISTS attendance_challenge;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

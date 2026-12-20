@@ -1,6 +1,6 @@
-# Kiosk attendance event API contract (proposal)
+# Kiosk attendance event API
 
-**Status:** Proposed contract for issue #40; not an implemented or enabled API.
+**Status:** Implemented API foundation in backend PR for issue #40. Attendance remains fail-closed until signing keys and an approved recognition model are provisioned.
 
 ## Trust and authority
 
@@ -54,7 +54,7 @@ Allowed actions are `CHECK_IN` and `CHECK_OUT`. The employee reference is an opa
 }
 ```
 
-The signed token binds the challenge ID, authenticated kiosk, resolved employee, action, issue time, expiry and contract version. It is single-use. The challenge response is not itself proof of successful recognition.
+The signed token binds the challenge ID, authenticated kiosk, resolved employee, action, issue time, expiry and contract version. It expires 30 seconds after issue and is single-use. The challenge response is not itself proof of successful recognition.
 
 ### Recognition assertion (recognition service to kiosk runtime)
 
@@ -144,3 +144,15 @@ Errors must be stable, bounded and free of biometric or credential material. Cor
 ## Implementation gate
 
 This proposal does not create database tables, endpoints or recognition behavior. Before implementation, review the signed challenge/assertion format, key provisioning and rotation, challenge TTL, image transport and operational failure policy with the recognition service. Keep recognition disabled until the exact model, licence, privacy controls and test evidence are approved. The recognition service must never receive attendance database credentials or write attendance records.
+
+## Implemented signing profile
+
+The backend uses compact JWS with Ed25519 signatures (`alg=EdDSA`, `typ=JWT`). The protected header contains exactly `alg`, `typ` and `kid`.
+
+- Challenge JWS: signed by the backend with an Ed25519 PKCS#8 private key. Claims are `iss=faceattend-backend`, `aud=faceattend-recognition`, `sub` (employee UUID reference), `jti` (challenge UUID), `kiosk` (registered kiosk UUID), `action`, `iat`, `exp` and `ver=1`.
+- Recognition assertion JWS: signed by the recognition service with its Ed25519 private key. The payload contains exactly the ten fields in the Recognition Outcome Contract. The backend pins one configured `kid` and public key, rejects other algorithms and unknown payload fields, and requires `MATCH`, `PASS` quality, `PASS` liveness, a valid UTC window of at most 60 seconds and an explicitly allowlisted model version.
+- Key values are Base64-encoded DER. The backend challenge private key is configured only through `ATTENDANCE_CHALLENGE_PRIVATE_KEY`; the recognition verification public key is configured through `RECOGNITION_ASSERTION_PUBLIC_KEY`. Key IDs use `ATTENDANCE_CHALLENGE_KEY_ID` and `RECOGNITION_ASSERTION_KEY_ID`. Approved model versions are supplied as a comma-separated `RECOGNITION_ALLOWED_MODEL_VERSIONS` value.
+- No private key or model allowlist is committed. If any required setting is absent, the endpoint fails closed with `503 Service Unavailable`. Recognition remains disabled until the model, licence, privacy controls and operational key distribution/rotation have been approved.
+- The current implementation pins one active key ID per direction and does not support overlapping keys. Coordinate key rotation so the old key remains configured until all outstanding 30-second challenges and 60-second assertions have expired; then switch both services together.
+
+The employee reference is the backend-generated employee UUID, not an employee number, name or email. The kiosk identity is always derived from the authenticated `KioskPrincipal`. The database stores only the SHA-256 hash of the compact recognition assertion, bounded outcome metadata and the model version; it never stores the assertion token or biometric payload.

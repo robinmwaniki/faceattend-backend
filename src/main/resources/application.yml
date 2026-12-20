@@ -49,3 +49,14 @@ info:
   app:
     name: FaceAttend Backend
     description: Authoritative FaceAttend API
+
+# Attendance remains fail-closed until signing keys and an approved recognition model are provisioned.
+faceattend:
+  attendance:
+    challenge:
+      key-id: ${ATTENDANCE_CHALLENGE_KEY_ID:}
+      private-key: ${ATTENDANCE_CHALLENGE_PRIVATE_KEY:}
+    recognition:
+      key-id: ${RECOGNITION_ASSERTION_KEY_ID:}
+      public-key: ${RECOGNITION_ASSERTION_PUBLIC_KEY:}
+      allowed-model-versions: ${RECOGNITION_ALLOWED_MODEL_VERSIONS:}
