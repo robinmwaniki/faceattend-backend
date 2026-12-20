@@ -33,6 +33,9 @@ public class NotificationOutboxService {
       UUID kioskId,
       String action,
       Instant occurredAt) {
+    if (!"CHECK_IN".equals(action) && !"CHECK_OUT".equals(action)) {
+      throw new IllegalArgumentException("Unsupported attendance notification action");
+    }
     List<EmployeeRecipient> recipients =
         jdbc.query(
             """
@@ -93,16 +96,16 @@ public class NotificationOutboxService {
   }
 
   @Transactional
-  public void enqueueLateArrivalAlert(UUID attendanceEventId, String policyReason) {
-    enqueueHrAlert(attendanceEventId, "ATTENDANCE_LATE", policyReason);
+  public void enqueueLateArrivalAlert(UUID attendanceEventId, String policyReasonCode) {
+    enqueueHrAlert(attendanceEventId, "ATTENDANCE_LATE", policyReasonCode);
   }
 
   @Transactional
-  public void enqueueHrAttendanceAlert(UUID attendanceEventId, String alertReason) {
-    enqueueHrAlert(attendanceEventId, "HR_ATTENDANCE_ALERT", alertReason);
+  public void enqueueHrAttendanceAlert(UUID attendanceEventId, String alertReasonCode) {
+    enqueueHrAlert(attendanceEventId, "HR_ATTENDANCE_ALERT", alertReasonCode);
   }
 
-  private void enqueueHrAlert(UUID eventId, String type, String reason) {
+  private void enqueueHrAlert(UUID eventId, String type, String reasonCode) {
     if (!"ATTENDANCE_LATE".equals(type) && !"HR_ATTENDANCE_ALERT".equals(type)) {
       throw new IllegalArgumentException("Unsupported HR notification type");
     }
@@ -157,7 +160,7 @@ public class NotificationOutboxService {
             "action", event.action(),
             "occurredAt", event.occurredAt().toString(),
             "kioskLocation", displayValue(event.kioskLocation(), "registered kiosk"),
-            "alertReason", safeReason(reason));
+            "alertReason", safeReason(reasonCode));
     for (String recipient : recipients) {
       insertOutbox(
           eventId,
