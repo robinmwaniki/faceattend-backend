@@ -43,18 +43,21 @@ public class AttendanceSigningService {
   private final String challengeKeyId;
   private final String recognitionPublicKey;
   private final String recognitionKeyId;
+  private final String allowedModelVersions;
 
   public AttendanceSigningService(
       ObjectMapper objectMapper,
       @Value("${faceattend.attendance.challenge.private-key:}") String challengePrivateKey,
       @Value("${faceattend.attendance.challenge.key-id:}") String challengeKeyId,
       @Value("${faceattend.attendance.recognition.public-key:}") String recognitionPublicKey,
-      @Value("${faceattend.attendance.recognition.key-id:}") String recognitionKeyId) {
+      @Value("${faceattend.attendance.recognition.key-id:}") String recognitionKeyId,
+      @Value("${faceattend.attendance.recognition.allowed-model-versions:}") String allowedModelVersions) {
     this.objectMapper = objectMapper;
     this.challengePrivateKey = challengePrivateKey;
     this.challengeKeyId = challengeKeyId;
     this.recognitionPublicKey = recognitionPublicKey;
     this.recognitionKeyId = recognitionKeyId;
+    this.allowedModelVersions = allowedModelVersions;
   }
 
   public String signChallenge(
@@ -83,7 +86,7 @@ public class AttendanceSigningService {
   }
 
   public VerifiedRecognitionAssertion verifyRecognitionAssertion(String compactJws) {
-    if (isBlank(recognitionPublicKey) || isBlank(recognitionKeyId)) {
+    if (isBlank(recognitionPublicKey) || isBlank(recognitionKeyId) || isBlank(allowedModelVersions)) {
       throw new ResponseStatusException(
           HttpStatus.SERVICE_UNAVAILABLE, "Recognition assertion verification is not configured");
     }
@@ -127,7 +130,8 @@ public class AttendanceSigningService {
       UUID challengeId = UUID.fromString(payload.path("challengeId").asText());
       UUID employeeReference = UUID.fromString(payload.path("employeeReference").asText());
       String modelVersion = payload.path("modelVersion").asText();
-      if (modelVersion.isBlank() || modelVersion.length() > 64) {
+      if (modelVersion.isBlank() || modelVersion.length() > 64
+          || !Set.of(allowedModelVersions.split(",")).contains(modelVersion.trim())) {
         throw invalidAssertion();
       }
 
@@ -139,7 +143,7 @@ public class AttendanceSigningService {
       Instant issuedAt = Instant.parse(issuedAtValue);
       Instant expiresAt = Instant.parse(expiresAtValue);
       Instant now = Instant.now();
-      if (expiresAt.isBefore(issuedAt)
+      if (!expiresAt.isAfter(issuedAt)
           || expiresAt.isAfter(issuedAt.plus(MAX_ASSERTION_AGE))
           || issuedAt.isAfter(now.plus(ALLOWED_FUTURE_SKEW))
           || !expiresAt.isAfter(now)) {
