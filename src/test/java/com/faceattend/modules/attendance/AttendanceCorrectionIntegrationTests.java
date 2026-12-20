@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.faceattend.identity.AuthModels.Principal;
+import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.AttendanceCorrectionResponse;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionField;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionStatus;
@@ -60,6 +61,7 @@ class AttendanceCorrectionIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private AttendanceCorrectionService correctionService;
   @Autowired private AttendanceSessionQueryService sessionQueryService;
+  @Autowired private AuditEventService auditEvents;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -220,6 +222,7 @@ class AttendanceCorrectionIntegrationTests {
             Integer.class,
             pending.correctionId());
     assertThat(auditEntries).isEqualTo(2);
+    assertThat(auditEvents.verifyIntegrity().valid()).isTrue();
   }
 
   @Test
