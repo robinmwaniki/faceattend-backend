@@ -398,7 +398,7 @@ class AttendanceEventIntegrationTests {
             String.class,
             eventId);
     assertThat(payload)
-        .contains("employeeName", "LATE_ARRIVAL")
+        .contains("employeeName", "Employee arrived after the configured start time.")
         .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
   }
 
