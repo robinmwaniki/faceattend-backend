@@ -22,9 +22,9 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/api/v1/admin/company-holidays")
 public class CompanyHolidayController {
-  private final ShiftScheduleService service;
+  private final CompanyHolidayService service;
 
-  public CompanyHolidayController(ShiftScheduleService service) {
+  public CompanyHolidayController(CompanyHolidayService service) {
     this.service = service;
   }
 
