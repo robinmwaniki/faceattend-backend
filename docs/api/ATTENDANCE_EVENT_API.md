@@ -1,6 +1,6 @@
 # Kiosk attendance event API
 
-**Status:** Implemented API foundation in backend PR for issue #40. Attendance remains fail-closed until signing keys and an approved recognition model are provisioned.
+**Status:** Backend challenge/event APIs and immutable event persistence are implemented. Attendance remains fail-closed until signing keys and an approved recognition model are provisioned. Schedule-derived punctuality outcomes are persisted from the shift snapshot at check-in; approved exception/correction integration remains tracked separately in issue #47.
 
 ## Trust and authority
 
@@ -12,7 +12,7 @@
 - The recognition service verifies the backend-issued challenge, processes only bounded image input, and returns a signed, bounded recognition assertion to the trusted kiosk runtime. It does not authenticate as a kiosk, call attendance-write endpoints, choose timestamps or write attendance records.
 - The kiosk runtime forwards the recognition assertion to the backend. The backend verifies the recognition-service signature and challenge binding; it never trusts a kiosk-supplied boolean, score or unsigned recognition outcome.
 
-## Proposed flow
+## Flow
 
 1. The authenticated kiosk requests an attendance challenge for an opaque employee reference and an allowed action.
 2. The backend validates employee eligibility, generates an unpredictable challenge identifier and signed challenge envelope, and binds it to the authenticated kiosk, employee, action and short expiry.
@@ -21,7 +21,7 @@
 5. The kiosk submits the challenge ID, signed recognition assertion and client-generated idempotency key to the backend attendance-event endpoint.
 6. The backend verifies the recognition-service signature, assertion expiry, challenge binding, one-time consumption, employee eligibility and current attendance state in one transaction. It appends an immutable event and returns the original result for a safe retry using the same idempotency key.
 
-## Proposed endpoints
+## Endpoints
 
 All backend endpoints below require the existing registered-kiosk authentication headers.
 
@@ -98,11 +98,27 @@ The kiosk does not supply `kioskId`, employee name, event timestamp, recognition
   "occurredAt": "2026-12-20T13:55:00Z",
   "kioskReference": "opaque-kiosk-reference",
   "correlationId": "request-correlation-id",
-  "duplicate": false
+  "duplicate": false,
+  "workDate": "2026-12-20",
+  "scheduleStatus": "SCHEDULED",
+  "shiftScheduleCode": "DAY-08",
+  "holidayName": null,
+  "lateMinutes": 7,
+  "earlyDepartureMinutes": null
 }
 ```
 
 A retry with the same kiosk and idempotency key and the same canonical request returns the original event response with `duplicate: true`. Reusing the key with a different challenge or assertion returns `409 Conflict`.
+
+## Schedule-derived attendance outcomes
+
+- The backend resolves the employee's effective shift at the server event instant using `Africa/Nairobi` business dates. Overnight check-ins are attributed to the shift start date, including after midnight.
+- `scheduleStatus` is `SCHEDULED`, `HOLIDAY`, `NON_WORKING_DAY` or `UNASSIGNED`. Holidays and non-working days do not produce late/early metrics. Missing schedule history fails closed as `UNASSIGNED`; the backend does not infer a historical department from the employee's current department.
+- `lateMinutes` is the whole-minute duration after the scheduled grace deadline. The grace period applies to check-in only; partial minutes are truncated down. A check-in at or before the grace deadline is on time.
+- `earlyDepartureMinutes` is the whole-minute duration between check-out and scheduled end. There is no additional early-departure grace period; partial minutes are truncated down. A check-out at or after scheduled end is not early.
+- Check-out uses the immutable schedule snapshot captured by the check-in event. Later schedule assignment changes do not rewrite an open session's original policy context.
+- The append-only event stores its schedule snapshot and derived metric. `attendance_session_summary` exposes the paired check-in/check-out outcomes for reporting. Late arrivals and early departures enqueue HR alerts; no automatic disciplinary action is taken.
+- Approved exception/correction records are not yet part of this API. Until issue #47 is implemented, no exception is inferred or silently applied; the raw schedule-based metric remains visible.
 
 ## Event and integrity rules
 
@@ -113,7 +129,7 @@ A retry with the same kiosk and idempotency key and the same canonical request r
 - Reject a second check-in while the employee has an open attendance session. Reject check-out when no open session exists. Do not silently convert one action into another.
 - The backend verifies challenge and assertion expiry, kiosk/employee/action binding, one-time use, contract version and signature trust before accepting an event.
 - A recognition timeout, unavailable model, invalid signature, failed verification or unapproved model must fail closed. No attendance event is written.
-- Persist UTC instants. Convert to `Africa/Nairobi` only for business rules and presentation.
+- Persist UTC instants. Convert to `Africa/Nairobi` only for business rules and presentation. Persist the resolved local `workDate` and schedule snapshot on each immutable event.
 - Store no raw image, embedding, biometric template, recognition score or secret in attendance events or audit metadata.
 
 ## Error contract
@@ -133,6 +149,7 @@ Errors must be stable, bounded and free of biometric or credential material. Cor
 ## Required verification
 
 - PostgreSQL integration tests for migrations, append-only behavior, foreign keys, uniqueness and rollback.
+- Schedule policy tests for grace boundaries, overnight shifts, holidays, non-working days, no assignment, schedule changes between sessions, and check-out using the check-in snapshot.
 - Authentication tests for missing credentials, inactive/revoked kiosk, timestamp outside the allowed window and nonce replay.
 - Challenge tests for signature verification, kiosk/employee/action binding, expiry and one-time use.
 - Recognition assertion tests for trusted/untrusted signing keys, signature tampering, contract version, expiry, failure outcomes and key rotation.
@@ -141,9 +158,9 @@ Errors must be stable, bounded and free of biometric or credential material. Cor
 - Authorization tests proving that a kiosk cannot choose another kiosk identity or submit an unsigned recognition decision.
 - No real employee biometrics or live SMTP delivery in CI.
 
-## Implementation gate
+## Operational gate
 
-This proposal does not create database tables, endpoints or recognition behavior. Before implementation, review the signed challenge/assertion format, key provisioning and rotation, challenge TTL, image transport and operational failure policy with the recognition service. Keep recognition disabled until the exact model, licence, privacy controls and test evidence are approved. The recognition service must never receive attendance database credentials or write attendance records.
+The backend challenge and attendance-event endpoints are implemented, but they do not accept attendance until the backend challenge signing key, recognition verification key and explicit model-version allowlist are provisioned. Keep recognition disabled until the exact model, licence, privacy controls, liveness evidence and operational key distribution/rotation are approved. No secrets are committed. The recognition service must never receive attendance database credentials or write attendance records.
 
 ## Implemented signing profile
 
