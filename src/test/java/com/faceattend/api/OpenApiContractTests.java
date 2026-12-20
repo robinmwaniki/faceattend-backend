@@ -55,6 +55,22 @@ class OpenApiContractTests {
         assertThat(operation.get("operationId")).isInstanceOf(String.class);
         assertThat(operationIds.add(operation.get("operationId").toString())).isTrue();
         assertThat(operation.get("responses")).isInstanceOf(Map.class);
+        Map<?, ?> responses = (Map<?, ?>) operation.get("responses");
+        for (Map.Entry<?, ?> responseEntry : responses.entrySet()) {
+          if (!responseEntry.getKey().toString().matches("[0-9]{3}")) {
+            continue;
+          }
+          Object responseValue = responseEntry.getValue();
+          if (responseValue instanceof Map<?, ?> responseMap
+              && responseMap.get("$ref") instanceof String reference) {
+            responseValue = resolveReference(document, reference);
+          }
+          assertThat(responseValue).isInstanceOf(Map.class);
+          Map<?, ?> responseMap = (Map<?, ?>) responseValue;
+          assertThat(responseMap.get("headers")).isInstanceOf(Map.class);
+          assertThat((Map<?, ?>) responseMap.get("headers"))
+              .containsKey("X-Correlation-ID");
+        }
       }
     }
 
