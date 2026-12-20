@@ -61,6 +61,8 @@
                 ON attendance_correction (status, created_at DESC, id);
             CREATE INDEX ix_attendance_correction_employee_created
                 ON attendance_correction (employee_id, created_at DESC, id);
+            CREATE INDEX ix_attendance_correction_session_field_status
+                ON attendance_correction (session_id, field, status);
 
             CREATE OR REPLACE FUNCTION enforce_attendance_correction_transition()
             RETURNS trigger AS $correction$
@@ -161,6 +163,7 @@
             <sql>
                 DROP VIEW IF EXISTS attendance_session_summary;
                 DROP TRIGGER IF EXISTS trg_attendance_correction_transition ON attendance_correction;
+                DROP INDEX IF EXISTS ix_attendance_correction_session_field_status;
                 DROP FUNCTION IF EXISTS enforce_attendance_correction_transition();
                 DROP TABLE IF EXISTS attendance_correction;
                 ALTER TABLE attendance_session
