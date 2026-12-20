@@ -149,7 +149,7 @@ public class AttendanceCorrectionService {
   public AttendanceCorrectionResponse approve(
       UUID correctionId, ReviewAttendanceCorrectionRequest request, Principal reviewer) {
     CorrectionHeader header = loadCorrectionHeader(correctionId);
-    lockEmployee(header.employeeId());
+    EmployeeRecord employee = lockEmployee(header.employeeId());
     SessionRecord session = lockSession(header.sessionId());
     CorrectionRecord correction = lockCorrection(correctionId);
     ensureCorrectionMatchesHeader(correction, header);
@@ -167,7 +167,7 @@ public class AttendanceCorrectionService {
     validateRequestedAt(correction.requestedValue(), now);
     Instant originalEventAt = loadOriginalEventTime(sourceEventId(correction.field(), session));
     validateSameBusinessDate(originalEventAt, correction.requestedValue());
-    validateHireDate(lockEmployeeHireDate(header.employeeId()), correction.requestedValue());
+    validateHireDate(employee.hireDate(), correction.requestedValue());
 
     Instant effectiveStart =
         correction.field() == CorrectionField.CHECK_IN
@@ -292,10 +292,6 @@ public class AttendanceCorrectionService {
         .findFirst()
         .orElseThrow(
             () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
-  }
-
-  private LocalDate lockEmployeeHireDate(UUID employeeId) {
-    return lockEmployee(employeeId).hireDate();
   }
 
   private SessionRecord lockSession(UUID sessionId) {
