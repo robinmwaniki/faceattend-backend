@@ -1245,18 +1245,33 @@ components:
   responses:
     BadRequest:
       description: Request body or parameters are invalid
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
       content:
         application/problem+json:
           schema:
             $ref: "#/components/schemas/ProblemDetail"
     Unauthorized:
       description: Authentication is missing or invalid
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     Forbidden:
       description: The authenticated user is not authorized
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     NotFound:
       description: The requested resource does not exist
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
     Conflict:
       description: The request conflicts with the current resource state
+      headers:
+        X-Correlation-ID:
+          $ref: "#/components/headers/CorrelationId"
   schemas:
     EmployeeStatus:
       type: string
