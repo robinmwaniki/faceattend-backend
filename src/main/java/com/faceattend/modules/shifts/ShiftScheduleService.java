@@ -106,7 +106,8 @@ public class ShiftScheduleService {
     validatePage(page, size);
     String where = active == null ? "" : " WHERE active = ?";
     Object[] filter = active == null ? new Object[0] : new Object[] {active};
-    Long total = jdbc.queryForObject("SELECT COUNT(*) FROM shift_schedule" + where, Long.class, filter);
+    Long total =
+        jdbc.queryForObject("SELECT COUNT(*) FROM shift_schedule" + where, Long.class, filter);
     List<Object> parameters = new ArrayList<>();
     if (active != null) {
       parameters.add(active);
@@ -163,7 +164,8 @@ public class ShiftScheduleService {
     } catch (DuplicateKeyException exception) {
       throw conflict("A shift schedule with this code already exists");
     }
-    auditEvents.record(actor.userId(), "SHIFT_SCHEDULE_UPDATED", "SHIFT_SCHEDULE", scheduleId, "SUCCESS");
+    auditEvents.record(
+        actor.userId(), "SHIFT_SCHEDULE_UPDATED", "SHIFT_SCHEDULE", scheduleId, "SUCCESS");
     return findSchedule(scheduleId);
   }
 
@@ -269,7 +271,8 @@ public class ShiftScheduleService {
         || request.effectiveTo().isBefore(current.effectiveFrom())
         || (current.effectiveTo() != null
             && request.effectiveTo().isAfter(current.effectiveTo()))) {
-      throw badRequest("An assignment can only be closed on or after today and within its current range");
+      throw badRequest(
+          "An assignment can only be closed on or after today and within its current range");
     }
     if (current.effectiveTo() != null && current.effectiveTo().equals(request.effectiveTo())) {
       return findAssignment(assignmentId);
@@ -358,7 +361,8 @@ public class ShiftScheduleService {
     } catch (DuplicateKeyException exception) {
       throw conflict("An active holiday already exists for this date and scope");
     }
-    auditEvents.record(actor.userId(), "COMPANY_HOLIDAY_UPDATED", "COMPANY_HOLIDAY", holidayId, "SUCCESS");
+    auditEvents.record(
+        actor.userId(), "COMPANY_HOLIDAY_UPDATED", "COMPANY_HOLIDAY", holidayId, "SUCCESS");
     return findHoliday(holidayId);
   }
 
@@ -398,7 +402,8 @@ public class ShiftScheduleService {
   @Transactional(readOnly = true)
   public ResolvedShiftView resolve(UUID employeeId, LocalDate workDate) {
     EmployeeScheduleContext employee = findEmployeeContext(employeeId);
-    AssignmentSchedule assignment = findEffectiveAssignment(employeeId, employee.departmentId(), workDate);
+    AssignmentSchedule assignment =
+        findEffectiveAssignment(employeeId, employee.departmentId(), workDate);
     String holidayName = findHolidayName(workDate, employee.departmentId());
     boolean holiday = holidayName != null;
 
@@ -761,7 +766,8 @@ public class ShiftScheduleService {
   }
 
   private NormalizedHoliday normalizeHoliday(CompanyHolidayWriteRequest request) {
-    return new NormalizedHoliday(request.holidayDate(), request.name().trim(), request.departmentId());
+    return new NormalizedHoliday(
+        request.holidayDate(), request.name().trim(), request.departmentId());
   }
 
   private void validateDateRange(LocalDate fromDate, LocalDate toDate) {
