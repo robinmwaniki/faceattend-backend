@@ -49,6 +49,8 @@ public final class ShiftScheduleModels {
       @NotNull LocalDate effectiveFrom,
       LocalDate effectiveTo) {}
 
+  public record ShiftAssignmentCloseRequest(@NotNull LocalDate effectiveTo) {}
+
   public record ShiftAssignmentView(
       UUID id,
       UUID shiftScheduleId,
