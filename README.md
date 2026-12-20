@@ -101,3 +101,5 @@ commit credentials, production data, employee records, camera captures or biomet
 Do not bypass failed checks. A missing check is not a passing check.
 
 CI jobs, dependency vulnerability scanning, SBOM artifacts and recommended GitHub rulesets are documented in [branch protection and CI policy](docs/engineering/BRANCH_PROTECTION.md) and [dependency management](docs/engineering/DEPENDENCY_MANAGEMENT.md).
+
+Attendance challenge and immutable event ingestion are documented in [the attendance event API guide](docs/api/ATTENDANCE_EVENT_API.md).
