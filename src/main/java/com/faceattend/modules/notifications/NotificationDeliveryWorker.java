@@ -100,7 +100,8 @@ public class NotificationDeliveryWorker {
     } catch (RuntimeException exception) {
       // The SMTP server may already have accepted the message. Leave the lease to expire rather
       // than marking a possibly delivered message as a permanent content failure.
-      LOGGER.error("Notification {} was sent but its outbox status could not be updated", message.id());
+      LOGGER.error(
+          "Notification {} was sent but its outbox status could not be updated", message.id());
     }
   }
 
