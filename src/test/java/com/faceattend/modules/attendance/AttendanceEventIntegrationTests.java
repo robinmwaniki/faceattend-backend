@@ -19,7 +19,11 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.MessageDigest;
 import java.security.Signature;
+import java.sql.Time;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
@@ -48,6 +52,7 @@ class AttendanceEventIntegrationTests {
   private static final String CHALLENGE_KEY_ID = "backend-integration-test";
   private static final String RECOGNITION_KEY_ID = "recognition-integration-test";
   private static final String APPROVED_MODEL = "integration-test-model-v1";
+  private static final ZoneId BUSINESS_ZONE = ZoneId.of("Africa/Nairobi");
   private static final KeyPair CHALLENGE_KEYS = keyPair();
   private static final KeyPair RECOGNITION_KEYS = keyPair();
 
@@ -106,13 +111,24 @@ class AttendanceEventIntegrationTests {
         INSERT INTO employee (
           id, employee_number, employee_number_normalized, first_name, last_name,
           work_email, department_id, hire_date, active, employment_status
-        ) VALUES (?, ?, ?, 'Test', 'Employee', ?, ?, CURRENT_DATE, TRUE, 'ACTIVE')
+        ) VALUES (?, ?, ?, 'Test', 'Employee', ?, ?, ?, TRUE, 'ACTIVE')
         """,
         employeeId,
         "ATT-" + employeeId.toString().substring(0, 8),
         ("ATT-" + employeeId.toString().substring(0, 8)).toUpperCase(),
         "employee-" + employeeId + "@example.test",
-        departmentId);
+        departmentId,
+        java.sql.Date.valueOf(LocalDate.now(BUSINESS_ZONE).minusDays(1)));
+    jdbc.update(
+        """
+        INSERT INTO employee_department_history (
+          id, employee_id, department_id, effective_from, created_by_user_id
+        ) VALUES (?, ?, ?, ?, NULL)
+        """,
+        UUID.randomUUID(),
+        employeeId,
+        departmentId,
+        java.sql.Date.valueOf(LocalDate.now(BUSINESS_ZONE).minusDays(1)));
     jdbc.update(
         """
         INSERT INTO kiosk (id, device_id, name, location, status, activated_at)
@@ -181,6 +197,34 @@ class AttendanceEventIntegrationTests {
         .hasMessageContaining("attendance_event rows are immutable");
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
+
+    UUID overrideScheduleId = UUID.randomUUID();
+    String overrideScheduleCode =
+        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        """,
+        overrideScheduleId,
+        overrideScheduleCode,
+        Time.valueOf(shiftStart),
+        Time.valueOf(localNow.plusMinutes(2)),
+        scheduleActor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        overrideScheduleId,
+        employeeId,
+        java.sql.Date.valueOf(workDate),
+        scheduleActor);
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     UUID checkOutKey = UUID.randomUUID();
@@ -372,6 +416,188 @@ class AttendanceEventIntegrationTests {
   }
 
   @Test
+  void scheduledCheckInAndCheckOutPersistLateAndEarlyMinutesFromOneShiftSnapshot()
+      throws Exception {
+    UUID scheduleActor =
+        insertUserAccount("schedule-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    LocalDate today = LocalDate.now(BUSINESS_ZONE);
+    LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
+    LocalDate workDate = localNow.isBefore(LocalTime.of(0, 20)) ? today.minusDays(1) : today;
+    LocalTime shiftStart = localNow.minusMinutes(20);
+    LocalTime shiftEnd = localNow.plusHours(4);
+    UUID scheduleId = UUID.randomUUID();
+    String scheduleCode = "ATT-" + scheduleId.toString().substring(0, 8).toUpperCase();
+
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, 'Attendance policy test', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        """,
+        scheduleId,
+        scheduleCode,
+        Time.valueOf(shiftStart),
+        Time.valueOf(shiftEnd),
+        scheduleActor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, NULL, ?, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        scheduleId,
+        departmentId,
+        java.sql.Date.valueOf(workDate),
+        scheduleActor);
+
+    var checkInChallenge = createChallenge("CHECK_IN");
+    var checkInResult =
+        appendEvent(
+                checkInChallenge.challengeId(),
+                UUID.randomUUID(),
+                recognitionAssertion(checkInChallenge.challengeId(), employeeId))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode checkIn =
+        mapper.readTree(checkInResult.getResponse().getContentAsString());
+
+    assertThat(checkIn.path("scheduleStatus").asText()).isEqualTo("SCHEDULED");
+    assertThat(checkIn.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
+    assertThat(checkIn.path("workDate").asText()).isEqualTo(workDate.toString());
+    assertThat(checkIn.path("lateMinutes").asInt()).isGreaterThan(0);
+    assertThat(checkIn.path("earlyDepartureMinutes").asInt(-1)).isEqualTo(-1);
+
+    var checkOutChallenge = createChallenge("CHECK_OUT");
+    var checkOutResult =
+        appendEvent(
+                checkOutChallenge.challengeId(),
+                UUID.randomUUID(),
+                recognitionAssertion(checkOutChallenge.challengeId(), employeeId))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode checkOut =
+        mapper.readTree(checkOutResult.getResponse().getContentAsString());
+
+    assertThat(checkOut.path("scheduleStatus").asText()).isEqualTo("SCHEDULED");
+    assertThat(checkOut.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
+    assertThat(checkOut.path("workDate").asText()).isEqualTo(workDate.toString());
+    assertThat(checkOut.path("earlyDepartureMinutes").asInt()).isGreaterThan(0);
+    assertThat(checkOut.path("lateMinutes").asInt(-1)).isEqualTo(-1);
+    assertThat(checkOut.path("earlyDepartureMinutes").asInt()).isGreaterThan(100);
+
+    var summary =
+        jdbc.queryForMap(
+            "SELECT work_date, schedule_status, late_minutes, early_departure_minutes "
+                + "FROM attendance_session_summary WHERE employee_id = ?",
+            employeeId);
+    assertThat(((java.sql.Date) summary.get("work_date")).toLocalDate()).isEqualTo(workDate);
+    assertThat(summary.get("schedule_status")).isEqualTo("SCHEDULED");
+    assertThat(summary.get("late_minutes")).isEqualTo(checkIn.path("lateMinutes").asInt());
+    assertThat(summary.get("early_departure_minutes"))
+        .isEqualTo(checkOut.path("earlyDepartureMinutes").asInt());
+
+    Integer lateAlerts =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            Integer.class,
+            UUID.fromString(checkIn.path("eventId").asText()));
+    Integer earlyAlerts =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'HR_ATTENDANCE_ALERT'",
+            Integer.class,
+            UUID.fromString(checkOut.path("eventId").asText()));
+    assertThat(lateAlerts).isEqualTo(1);
+    assertThat(earlyAlerts).isEqualTo(1);
+    String earlyAlertPayload =
+        jdbc.queryForObject(
+            "SELECT payload::text FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'HR_ATTENDANCE_ALERT'",
+            String.class,
+            UUID.fromString(checkOut.path("eventId").asText()));
+    assertThat(earlyAlertPayload)
+        .contains("earlyDepartureMinutes", "Employee left before the configured shift end.");
+  }
+
+  @Test
+  void holidayCheckInDoesNotCreateLateMinutesOrLateAlert() throws Exception {
+    UUID actor = insertUserAccount("holiday-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    createEmployeeSchedule(
+        actor,
+        "HOL-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+        workDate,
+        localNow.minusMinutes(20),
+        localNow.plusHours(4),
+        127,
+        5);
+    jdbc.update(
+        """
+        INSERT INTO company_holiday (
+          id, holiday_date, name, department_id, active, created_by_user_id
+        ) VALUES (?, ?, 'Attendance test holiday', NULL, TRUE, ?)
+        """,
+        UUID.randomUUID(),
+        java.sql.Date.valueOf(workDate),
+        actor);
+
+    var challenge = createChallenge("CHECK_IN");
+    var result =
+        appendEvent(
+                challenge.challengeId(),
+                UUID.randomUUID(),
+                recognitionAssertion(challenge.challengeId(), employeeId))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode event = mapper.readTree(result.getResponse().getContentAsString());
+
+    assertThat(event.path("scheduleStatus").asText()).isEqualTo("HOLIDAY");
+    assertThat(event.path("holidayName").asText()).isEqualTo("Attendance test holiday");
+    assertThat(event.path("lateMinutes").asInt(-1)).isEqualTo(-1);
+    Integer lateAlerts =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            Integer.class,
+            UUID.fromString(event.path("eventId").asText()));
+    assertThat(lateAlerts).isZero();
+  }
+
+  @Test
+  void nonWorkingDayCheckInDoesNotCreatePunctualityMetrics() throws Exception {
+    UUID actor = insertUserAccount("nonwork-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    int workingDaysMask = 127 & ~(1 << (workDate.getDayOfWeek().getValue() - 1));
+    createEmployeeSchedule(
+        actor,
+        "OFF-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+        workDate,
+        localNow.minusMinutes(20),
+        localNow.plusHours(4),
+        workingDaysMask,
+        5);
+
+    var challenge = createChallenge("CHECK_IN");
+    var result =
+        appendEvent(
+                challenge.challengeId(),
+                UUID.randomUUID(),
+                recognitionAssertion(challenge.challengeId(), employeeId))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode event = mapper.readTree(result.getResponse().getContentAsString());
+
+    assertThat(event.path("scheduleStatus").asText()).isEqualTo("NON_WORKING_DAY");
+    assertThat(event.path("lateMinutes").asInt(-1)).isEqualTo(-1);
+  }
+
+  @Test
   void policyDrivenLateArrivalAlertsAreQueuedOnlyForActiveHrRecipients() throws Exception {
     UUID hrUserId =
         insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
@@ -422,12 +648,51 @@ class AttendanceEventIntegrationTests {
     assertThat(disabledHrNotifications).isZero();
     String payload =
         jdbc.queryForObject(
-            "SELECT payload::text FROM notification_outbox WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            "SELECT payload::text FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
             String.class,
             eventId);
     assertThat(payload)
-        .contains("employeeName", "Employee arrived after the configured start time.")
+        .contains("employeeName", "Employee checked in after the configured shift grace deadline.")
         .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
+  }
+
+  private UUID createEmployeeSchedule(
+      UUID actor,
+      String code,
+      LocalDate workDate,
+      LocalTime start,
+      LocalTime end,
+      int workingDaysMask,
+      int gracePeriodMinutes) {
+    UUID scheduleId = UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, 'Attendance policy fixture', 'Africa/Nairobi', ?, ?, ?, ?, TRUE, ?)
+        """,
+        scheduleId,
+        code,
+        Time.valueOf(start),
+        Time.valueOf(end),
+        workingDaysMask,
+        gracePeriodMinutes,
+        actor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        scheduleId,
+        employeeId,
+        java.sql.Date.valueOf(workDate),
+        actor);
+    return scheduleId;
   }
 
   private UUID insertUserAccount(String email, String roleCode) {

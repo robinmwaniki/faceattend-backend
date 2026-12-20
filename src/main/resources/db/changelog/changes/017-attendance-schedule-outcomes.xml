@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="017-attendance-schedule-outcomes" author="robin">
+        <sql>
+            ALTER TABLE attendance_event
+                ADD COLUMN work_date DATE,
+                ADD COLUMN schedule_status VARCHAR(24) NOT NULL DEFAULT 'UNASSIGNED',
+                ADD COLUMN shift_schedule_id UUID REFERENCES shift_schedule(id) ON DELETE RESTRICT,
+                ADD COLUMN shift_schedule_code VARCHAR(50),
+                ADD COLUMN scheduled_start_at TIMESTAMPTZ,
+                ADD COLUMN scheduled_end_at TIMESTAMPTZ,
+                ADD COLUMN grace_deadline_at TIMESTAMPTZ,
+                ADD COLUMN grace_period_minutes INTEGER,
+                ADD COLUMN holiday_name VARCHAR(120),
+                ADD COLUMN late_minutes INTEGER,
+                ADD COLUMN early_departure_minutes INTEGER;
+
+            UPDATE attendance_event
+            SET work_date = (occurred_at AT TIME ZONE 'Africa/Nairobi')::date
+            WHERE work_date IS NULL;
+
+            ALTER TABLE attendance_event
+                ALTER COLUMN work_date SET NOT NULL,
+                ALTER COLUMN schedule_status DROP DEFAULT,
+                ADD CONSTRAINT ck_attendance_event_schedule_status
+                    CHECK (schedule_status IN (
+                        'SCHEDULED', 'HOLIDAY', 'NON_WORKING_DAY', 'UNASSIGNED'
+                    )),
+                ADD CONSTRAINT ck_attendance_event_schedule_reference
+                    CHECK (
+                        (shift_schedule_id IS NULL AND shift_schedule_code IS NULL)
+                        OR (shift_schedule_id IS NOT NULL
+                            AND shift_schedule_code IS NOT NULL
+                            AND length(trim(shift_schedule_code)) BETWEEN 1 AND 50)
+                    ),
+                ADD CONSTRAINT ck_attendance_event_schedule_window
+                    CHECK (
+                        (scheduled_start_at IS NULL AND scheduled_end_at IS NULL
+                            AND grace_deadline_at IS NULL)
+                        OR (scheduled_start_at IS NOT NULL AND scheduled_end_at IS NOT NULL
+                            AND grace_deadline_at IS NOT NULL
+                            AND scheduled_end_at > scheduled_start_at
+                            AND grace_deadline_at >= scheduled_start_at
+                            AND grace_deadline_at <= scheduled_end_at)
+                    ),
+                ADD CONSTRAINT ck_attendance_event_grace_period
+                    CHECK (grace_period_minutes IS NULL
+                        OR grace_period_minutes BETWEEN 0 AND 1440),
+                ADD CONSTRAINT ck_attendance_event_schedule_required
+                    CHECK (
+                        schedule_status <> 'SCHEDULED'
+                        OR (shift_schedule_id IS NOT NULL
+                            AND scheduled_start_at IS NOT NULL
+                            AND scheduled_end_at IS NOT NULL
+                            AND grace_deadline_at IS NOT NULL
+                            AND grace_period_minutes IS NOT NULL)
+                    ),
+                ADD CONSTRAINT ck_attendance_event_holiday_name
+                    CHECK (holiday_name IS NULL OR schedule_status = 'HOLIDAY'),
+                ADD CONSTRAINT ck_attendance_event_late_minutes
+                    CHECK (late_minutes IS NULL OR late_minutes >= 0),
+                ADD CONSTRAINT ck_attendance_event_early_minutes
+                    CHECK (early_departure_minutes IS NULL OR early_departure_minutes >= 0),
+                ADD CONSTRAINT ck_attendance_event_action_metrics
+                    CHECK (
+                        (action = 'CHECK_IN' AND early_departure_minutes IS NULL)
+                        OR (action = 'CHECK_OUT' AND late_minutes IS NULL)
+                    ),
+                ADD CONSTRAINT ck_attendance_event_schedule_metrics
+                    CHECK (
+                        (schedule_status = 'SCHEDULED'
+                            AND (
+                                (action = 'CHECK_IN' AND late_minutes IS NOT NULL
+                                    AND early_departure_minutes IS NULL)
+                                OR (action = 'CHECK_OUT' AND early_departure_minutes IS NOT NULL
+                                    AND late_minutes IS NULL)
+                            ))
+                        OR (schedule_status <> 'SCHEDULED'
+                            AND late_minutes IS NULL AND early_departure_minutes IS NULL)
+                    );
+
+            CREATE TRIGGER trg_attendance_event_immutable
+            BEFORE UPDATE OR DELETE ON attendance_event
+            FOR EACH ROW EXECUTE FUNCTION reject_attendance_event_mutation();
+
+            CREATE INDEX ix_attendance_event_work_date
+                ON attendance_event (work_date, employee_id, occurred_at);
+            CREATE INDEX ix_attendance_event_schedule
+                ON attendance_event (shift_schedule_id, work_date)
+                WHERE shift_schedule_id IS NOT NULL;
+
+            CREATE VIEW attendance_session_summary AS
+            SELECT
+                s.id,
+                s.employee_id,
+                s.check_in_event_id,
+                s.check_out_event_id,
+                s.started_at,
+                s.ended_at,
+                s.status,
+                check_in.work_date,
+                check_in.schedule_status,
+                check_in.shift_schedule_id,
+                check_in.shift_schedule_code,
+                check_in.scheduled_start_at,
+                check_in.scheduled_end_at,
+                check_in.grace_deadline_at,
+                check_in.grace_period_minutes,
+                check_in.holiday_name,
+                check_in.late_minutes,
+                check_out.early_departure_minutes,
+                CASE
+                    WHEN s.status = 'CLOSED'
+                    THEN EXTRACT(EPOCH FROM (s.ended_at - s.started_at))::BIGINT
+                    ELSE NULL
+                END AS worked_seconds
+            FROM attendance_session s
+            JOIN attendance_event check_in ON check_in.id = s.check_in_event_id
+            LEFT JOIN attendance_event check_out ON check_out.id = s.check_out_event_id;
+        </sql>
+        <rollback>
+            <sql>
+                DROP VIEW IF EXISTS attendance_session_summary;
+                DROP INDEX IF EXISTS ix_attendance_event_schedule;
+                DROP INDEX IF EXISTS ix_attendance_event_work_date;
+                ALTER TABLE attendance_event
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_schedule_metrics,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_action_metrics,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_early_minutes,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_late_minutes,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_holiday_name,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_schedule_required,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_grace_period,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_schedule_window,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_schedule_reference,
+                    DROP CONSTRAINT IF EXISTS ck_attendance_event_schedule_status;
+                ALTER TABLE attendance_event
+                    DROP COLUMN IF EXISTS early_departure_minutes,
+                    DROP COLUMN IF EXISTS late_minutes,
+                    DROP COLUMN IF EXISTS holiday_name,
+                    DROP COLUMN IF EXISTS grace_period_minutes,
+                    DROP COLUMN IF EXISTS grace_deadline_at,
+                    DROP COLUMN IF EXISTS scheduled_end_at,
+                    DROP COLUMN IF EXISTS scheduled_start_at,
+                    DROP COLUMN IF EXISTS shift_schedule_code,
+                    DROP COLUMN IF EXISTS shift_schedule_id,
+                    DROP COLUMN IF EXISTS schedule_status,
+                    DROP COLUMN IF EXISTS work_date;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

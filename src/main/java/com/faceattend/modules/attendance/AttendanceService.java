@@ -5,14 +5,18 @@ import com.faceattend.modules.attendance.AttendanceModels.AttendanceChallengeReq
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceChallengeResponse;
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceEventRequest;
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceEventResponse;
+import com.faceattend.modules.attendance.AttendanceModels.AttendanceScheduleStatus;
 import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.kiosks.KioskModels.KioskPrincipal;
 import com.faceattend.modules.notifications.NotificationOutboxService;
+import com.faceattend.modules.shifts.ShiftAssignmentService;
+import com.faceattend.modules.shifts.ShiftScheduleModels.ResolvedShiftView;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.HexFormat;
 import java.util.List;
@@ -33,16 +37,19 @@ public class AttendanceService {
   private final AttendanceSigningService signingService;
   private final AuditEventService auditEvents;
   private final NotificationOutboxService notificationOutbox;
+  private final ShiftAssignmentService shiftAssignments;
 
   public AttendanceService(
       JdbcTemplate jdbc,
       AttendanceSigningService signingService,
       AuditEventService auditEvents,
-      NotificationOutboxService notificationOutbox) {
+      NotificationOutboxService notificationOutbox,
+      ShiftAssignmentService shiftAssignments) {
     this.jdbc = jdbc;
     this.signingService = signingService;
     this.auditEvents = auditEvents;
     this.notificationOutbox = notificationOutbox;
+    this.shiftAssignments = shiftAssignments;
   }
 
   @PreAuthorize("hasAuthority('ROLE_KIOSK')")
@@ -117,8 +124,39 @@ public class AttendanceService {
     }
 
     lockEligibleEmployee(challenge.employeeId());
-    boolean hasOpenSession = findOpenSession(challenge.employeeId()) != null;
+    OpenSessionSnapshot openSession =
+        challenge.action() == AttendanceAction.CHECK_OUT
+            ? findOpenSessionSnapshot(challenge.employeeId())
+            : null;
+    boolean hasOpenSession =
+        challenge.action() == AttendanceAction.CHECK_OUT
+            ? openSession != null
+            : findOpenSession(challenge.employeeId()) != null;
     validateActionState(challenge.action(), hasOpenSession);
+
+    // Re-check the short-lived trust window after acquiring the employee/session locks.
+    // Lock contention must not allow an expired challenge or assertion to be committed.
+    now = nextEventInstant(
+        challenge.employeeId(), Instant.now().truncatedTo(ChronoUnit.MICROS));
+    if (!challenge.expiresAt().isAfter(now) || !assertion.expiresAt().isAfter(now)) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Attendance challenge or recognition assertion expired");
+    }
+
+    ScheduleSnapshot schedule =
+        challenge.action() == AttendanceAction.CHECK_IN
+            ? snapshot(shiftAssignments.resolveForAttendance(challenge.employeeId(), now))
+            : openSession.schedule();
+    Integer lateMinutes =
+        challenge.action() == AttendanceAction.CHECK_IN
+                && schedule.status() == AttendanceScheduleStatus.SCHEDULED
+            ? AttendancePolicyCalculator.lateMinutes(schedule.graceDeadlineAt(), now)
+            : null;
+    Integer earlyDepartureMinutes =
+        challenge.action() == AttendanceAction.CHECK_OUT
+                && schedule.status() == AttendanceScheduleStatus.SCHEDULED
+            ? AttendancePolicyCalculator.earlyDepartureMinutes(schedule.scheduledEndAt(), now)
+            : null;
 
     UUID eventId = UUID.randomUUID();
     String correlationId = MDC.get("correlationId");
@@ -131,8 +169,11 @@ public class AttendanceService {
         INSERT INTO attendance_event (
           id, employee_id, kiosk_id, action, occurred_at, challenge_id, idempotency_key,
           recognition_request_id, recognition_model_version, quality_outcome, match_outcome,
-          liveness_outcome, recognition_assertion_hash, correlation_id
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PASS', 'MATCH', 'PASS', ?, ?)
+          liveness_outcome, recognition_assertion_hash, correlation_id, work_date,
+          schedule_status, shift_schedule_id, shift_schedule_code, scheduled_start_at,
+          scheduled_end_at, grace_deadline_at, grace_period_minutes, holiday_name,
+          late_minutes, early_departure_minutes
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'PASS', 'MATCH', 'PASS', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         eventId,
         challenge.employeeId(),
@@ -144,7 +185,18 @@ public class AttendanceService {
         assertion.requestId(),
         assertion.modelVersion(),
         assertionHash,
-        correlationId);
+        correlationId,
+        java.sql.Date.valueOf(schedule.workDate()),
+        schedule.status().name(),
+        schedule.shiftScheduleId(),
+        schedule.shiftScheduleCode(),
+        timestamp(schedule.scheduledStartAt()),
+        timestamp(schedule.scheduledEndAt()),
+        timestamp(schedule.graceDeadlineAt()),
+        schedule.gracePeriodMinutes(),
+        schedule.holidayName(),
+        lateMinutes,
+        earlyDepartureMinutes);
 
     if (challenge.action() == AttendanceAction.CHECK_IN) {
       jdbc.update(
@@ -211,6 +263,13 @@ public class AttendanceService {
     notificationOutbox.enqueueAttendanceEvent(
         eventId, challenge.employeeId(), kiosk.kioskId(), challenge.action().name(), now);
 
+    if (lateMinutes != null && lateMinutes > 0) {
+      notificationOutbox.enqueueLateArrivalAlert(eventId, "LATE_ARRIVAL");
+    }
+    if (earlyDepartureMinutes != null && earlyDepartureMinutes > 0) {
+      notificationOutbox.enqueueHrAttendanceAlert(eventId, "EARLY_DEPARTURE");
+    }
+
     return new AttendanceEventResponse(
         eventId,
         challenge.employeeId(),
@@ -218,7 +277,13 @@ public class AttendanceService {
         now,
         kiosk.kioskId(),
         correlationId,
-        false);
+        false,
+        schedule.workDate(),
+        schedule.status(),
+        schedule.shiftScheduleCode(),
+        schedule.holidayName(),
+        lateMinutes,
+        earlyDepartureMinutes);
   }
 
 
@@ -262,6 +327,49 @@ public class AttendanceService {
             FOR UPDATE
             """,
             (rs, row) -> rs.getObject("id", UUID.class),
+            employeeId)
+        .stream()
+        .findFirst()
+        .orElse(null);
+  }
+
+  private Instant nextEventInstant(UUID employeeId, Instant candidate) {
+    java.sql.Timestamp latest =
+        jdbc.queryForObject(
+            "SELECT MAX(occurred_at) FROM attendance_event WHERE employee_id = ?",
+            java.sql.Timestamp.class,
+            employeeId);
+    if (latest == null) {
+      return candidate;
+    }
+    Instant previous = latest.toInstant();
+    return candidate.isAfter(previous) ? candidate : previous.plus(1, ChronoUnit.MICROS);
+  }
+
+  private OpenSessionSnapshot findOpenSessionSnapshot(UUID employeeId) {
+    return jdbc
+        .query(
+            """
+            SELECT e.work_date, e.schedule_status, e.shift_schedule_id,
+                   e.shift_schedule_code, e.scheduled_start_at, e.scheduled_end_at,
+                   e.grace_deadline_at, e.grace_period_minutes, e.holiday_name
+            FROM attendance_session s
+            JOIN attendance_event e ON e.id = s.check_in_event_id
+            WHERE s.employee_id = ? AND s.status = 'OPEN'
+            FOR UPDATE OF s
+            """,
+            (rs, row) ->
+                new OpenSessionSnapshot(
+                    new ScheduleSnapshot(
+                        rs.getDate("work_date").toLocalDate(),
+                        AttendanceScheduleStatus.valueOf(rs.getString("schedule_status")),
+                        rs.getObject("shift_schedule_id", UUID.class),
+                        rs.getString("shift_schedule_code"),
+                        instant(rs.getTimestamp("scheduled_start_at")),
+                        instant(rs.getTimestamp("scheduled_end_at")),
+                        instant(rs.getTimestamp("grace_deadline_at")),
+                        rs.getObject("grace_period_minutes", Integer.class),
+                        rs.getString("holiday_name"))),
             employeeId)
         .stream()
         .findFirst()
@@ -313,7 +421,8 @@ public class AttendanceService {
         .query(
             """
             SELECT id, employee_id, kiosk_id, action, occurred_at, challenge_id,
-                   recognition_assertion_hash, correlation_id
+                   recognition_assertion_hash, correlation_id, work_date, schedule_status,
+                   shift_schedule_code, holiday_name, late_minutes, early_departure_minutes
             FROM attendance_event
             WHERE kiosk_id = ? AND idempotency_key = ?
             """,
@@ -326,7 +435,13 @@ public class AttendanceService {
                     rs.getTimestamp("occurred_at").toInstant(),
                     rs.getObject("challenge_id", UUID.class),
                     rs.getString("recognition_assertion_hash").trim(),
-                    rs.getString("correlation_id")),
+                    rs.getString("correlation_id"),
+                    rs.getDate("work_date").toLocalDate(),
+                    AttendanceScheduleStatus.valueOf(rs.getString("schedule_status")),
+                    rs.getString("shift_schedule_code"),
+                    rs.getString("holiday_name"),
+                    rs.getObject("late_minutes", Integer.class),
+                    rs.getObject("early_departure_minutes", Integer.class)),
             kioskId,
             idempotencyKey)
         .stream()
@@ -350,7 +465,13 @@ public class AttendanceService {
         existing.occurredAt(),
         existing.kioskId(),
         existing.correlationId(),
-        true);
+        true,
+        existing.workDate(),
+        existing.scheduleStatus(),
+        existing.shiftScheduleCode(),
+        existing.holidayName(),
+        existing.lateMinutes(),
+        existing.earlyDepartureMinutes());
   }
 
   private static ResponseStatusException invalidRecognitionResult() {
@@ -385,5 +506,57 @@ public class AttendanceService {
       Instant occurredAt,
       UUID challengeId,
       String assertionHash,
-      String correlationId) {}
+      String correlationId,
+      LocalDate workDate,
+      AttendanceScheduleStatus scheduleStatus,
+      String shiftScheduleCode,
+      String holidayName,
+      Integer lateMinutes,
+      Integer earlyDepartureMinutes) {}
+
+  private record OpenSessionSnapshot(ScheduleSnapshot schedule) {}
+
+  private record ScheduleSnapshot(
+      LocalDate workDate,
+      AttendanceScheduleStatus status,
+      UUID shiftScheduleId,
+      String shiftScheduleCode,
+      Instant scheduledStartAt,
+      Instant scheduledEndAt,
+      Instant graceDeadlineAt,
+      Integer gracePeriodMinutes,
+      String holidayName) {}
+
+  private static ScheduleSnapshot snapshot(ResolvedShiftView resolved) {
+    AttendanceScheduleStatus status;
+    if (resolved.holiday()) {
+      status = AttendanceScheduleStatus.HOLIDAY;
+    } else if (!resolved.hasAssignment()) {
+      status = AttendanceScheduleStatus.UNASSIGNED;
+    } else if (!resolved.workingDay()) {
+      status = AttendanceScheduleStatus.NON_WORKING_DAY;
+    } else if (resolved.scheduled()) {
+      status = AttendanceScheduleStatus.SCHEDULED;
+    } else {
+      status = AttendanceScheduleStatus.UNASSIGNED;
+    }
+    return new ScheduleSnapshot(
+        resolved.workDate(),
+        status,
+        resolved.shiftScheduleId(),
+        resolved.scheduleCode(),
+        resolved.startAt(),
+        resolved.endAt(),
+        resolved.graceDeadline(),
+        resolved.hasAssignment() ? resolved.gracePeriodMinutes() : null,
+        resolved.holidayName());
+  }
+
+  private static java.sql.Timestamp timestamp(Instant value) {
+    return value == null ? null : java.sql.Timestamp.from(value);
+  }
+
+  private static Instant instant(java.sql.Timestamp value) {
+    return value == null ? null : value.toInstant();
+  }
 }

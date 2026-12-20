@@ -202,6 +202,21 @@ public class ShiftAssignmentService {
   @PreAuthorize("@authorizationPolicy.canManageEmployees(authentication)")
   @Transactional(readOnly = true)
   public ResolvedShiftView resolveForInstant(UUID employeeId, Instant instant) {
+    return resolveForInstantInternal(employeeId, instant);
+  }
+
+  /**
+   * Internal domain-service entry point for trusted attendance processing.
+   * This method is deliberately not exposed by a controller; the kiosk-facing
+   * API continues to authorize through kiosk authentication and challenge binding.
+   */
+  @PreAuthorize("hasAuthority('ROLE_KIOSK')")
+  @Transactional(readOnly = true)
+  public ResolvedShiftView resolveForAttendance(UUID employeeId, Instant instant) {
+    return resolveForInstantInternal(employeeId, instant);
+  }
+
+  private ResolvedShiftView resolveForInstantInternal(UUID employeeId, Instant instant) {
     if (instant == null) {
       throw badRequest("An instant is required");
     }

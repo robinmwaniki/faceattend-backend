@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
@@ -113,7 +114,9 @@ public class NotificationOutboxService {
         jdbc.query(
             """
             SELECT e.first_name, e.last_name, e.employee_number,
-                   ae.action, ae.occurred_at, k.location
+                   ae.action, ae.occurred_at, k.location, ae.work_date,
+                   ae.schedule_status, ae.shift_schedule_code, ae.holiday_name,
+                   ae.late_minutes, ae.early_departure_minutes
             FROM attendance_event ae
             JOIN employee e ON e.id = ae.employee_id
             JOIN kiosk k ON k.id = ae.kiosk_id
@@ -126,7 +129,13 @@ public class NotificationOutboxService {
                     rs.getString("employee_number"),
                     rs.getString("action"),
                     rs.getTimestamp("occurred_at").toInstant(),
-                    rs.getString("location")),
+                    rs.getString("location"),
+                    rs.getDate("work_date").toLocalDate(),
+                    rs.getString("schedule_status"),
+                    rs.getString("shift_schedule_code"),
+                    rs.getString("holiday_name"),
+                    rs.getObject("late_minutes", Integer.class),
+                    rs.getObject("early_departure_minutes", Integer.class)),
             eventId);
     if (events.isEmpty()) {
       return;
@@ -152,14 +161,27 @@ public class NotificationOutboxService {
                            user_preference.email_enabled, TRUE) = TRUE
             """,
             (rs, row) -> rs.getString("email"));
-    Map<String, Object> payload =
-        Map.of(
-            "employeeName", displayName(event.firstName(), event.lastName()),
-            "employeeNumber", displayValue(event.employeeNumber(), "Not available"),
-            "action", event.action(),
-            "occurredAt", event.occurredAt().toString(),
-            "kioskLocation", displayValue(event.kioskLocation(), "registered kiosk"),
-            "alertReason", safeReason(reasonCode));
+    Map<String, Object> payload = new LinkedHashMap<>();
+    payload.put("employeeName", displayName(event.firstName(), event.lastName()));
+    payload.put("employeeNumber", displayValue(event.employeeNumber(), "Not available"));
+    payload.put("action", event.action());
+    payload.put("occurredAt", event.occurredAt().toString());
+    payload.put("kioskLocation", displayValue(event.kioskLocation(), "registered kiosk"));
+    payload.put("workDate", event.workDate().toString());
+    payload.put("scheduleStatus", event.scheduleStatus());
+    if (event.shiftScheduleCode() != null) {
+      payload.put("shiftScheduleCode", event.shiftScheduleCode());
+    }
+    if (event.holidayName() != null) {
+      payload.put("holidayName", event.holidayName());
+    }
+    if (event.lateMinutes() != null) {
+      payload.put("lateMinutes", event.lateMinutes());
+    }
+    if (event.earlyDepartureMinutes() != null) {
+      payload.put("earlyDepartureMinutes", event.earlyDepartureMinutes());
+    }
+    payload.put("alertReason", safeReason(reasonCode));
     for (String recipient : recipients) {
       insertOutbox(
           eventId,
@@ -202,7 +224,10 @@ public class NotificationOutboxService {
 
   private static String safeReason(String reasonCode) {
     if ("LATE_ARRIVAL".equals(reasonCode)) {
-      return "Employee arrived after the configured start time.";
+      return "Employee checked in after the configured shift grace deadline.";
+    }
+    if ("EARLY_DEPARTURE".equals(reasonCode)) {
+      return "Employee left before the configured shift end.";
     }
     if ("ATTENDANCE_EXCEPTION".equals(reasonCode)) {
       return "Attendance event requires HR review.";
@@ -223,5 +248,11 @@ public class NotificationOutboxService {
       String employeeNumber,
       String action,
       Instant occurredAt,
-      String kioskLocation) {}
+      String kioskLocation,
+      java.time.LocalDate workDate,
+      String scheduleStatus,
+      String shiftScheduleCode,
+      String holidayName,
+      Integer lateMinutes,
+      Integer earlyDepartureMinutes) {}
 }

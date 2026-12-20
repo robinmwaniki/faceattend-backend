@@ -20,4 +20,5 @@
     <include file="db/changelog/changes/014-attendance-events.xml"/>
     <include file="db/changelog/changes/015-notification-outbox.xml"/>
     <include file="db/changelog/changes/016-shift-schedules.xml"/>
+    <include file="db/changelog/changes/017-attendance-schedule-outcomes.xml"/>
 </databaseChangeLog>

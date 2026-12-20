@@ -4,6 +4,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.UUID;
 
 public final class AttendanceModels {
@@ -12,6 +13,13 @@ public final class AttendanceModels {
   public enum AttendanceAction {
     CHECK_IN,
     CHECK_OUT
+  }
+
+  public enum AttendanceScheduleStatus {
+    SCHEDULED,
+    HOLIDAY,
+    NON_WORKING_DAY,
+    UNASSIGNED
   }
 
   public record AttendanceChallengeRequest(
@@ -32,5 +40,11 @@ public final class AttendanceModels {
       Instant occurredAt,
       UUID kioskReference,
       String correlationId,
-      boolean duplicate) {}
+      boolean duplicate,
+      LocalDate workDate,
+      AttendanceScheduleStatus scheduleStatus,
+      String shiftScheduleCode,
+      String holidayName,
+      Integer lateMinutes,
+      Integer earlyDepartureMinutes) {}
 }
