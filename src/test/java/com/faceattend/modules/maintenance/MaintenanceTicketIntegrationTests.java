@@ -163,6 +163,41 @@ class MaintenanceTicketIntegrationTests {
   }
 
   @Test
+  void updateWithoutPriorityPreservesExistingPriority() throws Exception {
+    String token = authService.login(hrUsername, password).accessToken();
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/maintenance-tickets")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+{"title":"Camera issue","description":"Entrance camera is offline","priority":"CRITICAL"}
+"""))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String marker = "\"id\":\"";
+    int start = created.indexOf(marker) + marker.length();
+    UUID ticketId = UUID.fromString(created.substring(start, created.indexOf('"', start)));
+
+    mockMvc
+        .perform(
+            put("/api/v1/admin/maintenance-tickets/" + ticketId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"title":"Camera issue updated","description":"Camera needs inspection"}
+                    """))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.priority").value("CRITICAL"))
+        .andExpect(jsonPath("$.title").value("Camera issue updated"));
+  }
+
+  @Test
   void unauthenticatedTicketCreationIsRejected() throws Exception {
     mockMvc
         .perform(
