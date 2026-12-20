@@ -49,7 +49,8 @@
             INSERT INTO employee_department_history (
                 id, employee_id, department_id, effective_from
             )
-            SELECT gen_random_uuid(), id, department_id, hire_date
+            SELECT gen_random_uuid(), id, department_id,
+                   (CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date
             FROM employee
             WHERE department_id IS NOT NULL;
 
