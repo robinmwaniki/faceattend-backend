@@ -93,4 +93,4 @@ The `resolve-at` operation checks the previous local work date first, so a curre
 
 ## Data and migration
 
-Liquibase migration `016-shift-schedules.xml` creates `shift_schedule`, `shift_schedule_assignment` and `company_holiday`. Schedule assignment overlap is guarded by a target-row lock plus a transactional overlap check. Holiday uniqueness is also enforced by PostgreSQL partial unique indexes. No schedule is seeded automatically; HR must create and assign explicit policy.
+Liquibase migration `016-shift-schedules.xml` creates `employee_department_history`, `shift_schedule`, `shift_schedule_assignment` and `company_holiday`. Schedule assignment overlap is guarded by a target-row lock plus a transactional overlap check. Holiday uniqueness is also enforced by PostgreSQL partial unique indexes. No schedule is seeded automatically; HR must create and assign explicit policy.
