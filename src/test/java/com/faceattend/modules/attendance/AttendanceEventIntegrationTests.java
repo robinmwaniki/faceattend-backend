@@ -10,6 +10,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -26,7 +27,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
@@ -155,7 +155,7 @@ class AttendanceEventIntegrationTests {
     assertThat(eventCount).isEqualTo(1);
     assertThatThrownBy(
             () -> jdbc.update("UPDATE attendance_event SET action = 'CHECK_OUT' WHERE id = ?", eventId))
-        .isInstanceOf(DataIntegrityViolationException.class);
+        .hasMessageContaining("attendance_event rows are immutable");
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
 
@@ -185,8 +185,10 @@ class AttendanceEventIntegrationTests {
   void invalidSignatureDoesNotConsumeChallengeOrCreateEvent() throws Exception {
     var challenge = createChallenge("CHECK_IN");
     String valid = recognitionAssertion(challenge.challengeId(), employeeId);
-    String tampered =
-        valid.substring(0, valid.length() - 1) + (valid.endsWith("A") ? "B" : "A");
+    String[] tokenParts = valid.split("\\.");
+    tokenParts[2] =
+        (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
+    String tampered = String.join(".", tokenParts);
 
     appendEvent(challenge.challengeId(), UUID.randomUUID(), tampered)
         .andExpect(status().isUnprocessableEntity());
