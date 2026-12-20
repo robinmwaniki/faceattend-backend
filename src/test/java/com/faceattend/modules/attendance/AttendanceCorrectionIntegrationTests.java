@@ -26,7 +26,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
@@ -323,6 +322,33 @@ class AttendanceCorrectionIntegrationTests {
             error ->
                 assertThat(((ResponseStatusException) error).getStatusCode())
                     .isEqualTo(HttpStatus.BAD_REQUEST));
+  }
+
+  @Test
+  void checkOutCorrectionRequiresAClosedSession() {
+    jdbc.update(
+        """
+        UPDATE attendance_session
+        SET check_out_event_id = NULL, ended_at = NULL, status = 'OPEN'
+        WHERE id = ?
+        """,
+        sessionId);
+    authenticate(requesterId, "HR_MANAGER");
+
+    assertThatThrownBy(
+            () ->
+                correctionService.request(
+                    new CreateAttendanceCorrectionRequest(
+                        sessionId,
+                        CorrectionField.CHECK_OUT,
+                        originalCheckOut,
+                        "Attempt to correct an open session"),
+                    principal(requesterId)))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(
+            error ->
+                assertThat(((ResponseStatusException) error).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT));
   }
 
   @Test
