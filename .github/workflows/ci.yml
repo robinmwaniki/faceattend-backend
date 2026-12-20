@@ -37,7 +37,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: faceattend-backend-sbom
-          path: target/classes/META-INF/sbom/application.cdx.json
+          path: target/faceattend-backend-sbom.json
           if-no-files-found: error
           retention-days: 30
 
