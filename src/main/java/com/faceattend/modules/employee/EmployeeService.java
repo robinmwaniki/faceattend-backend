@@ -274,7 +274,10 @@ public class EmployeeService {
     Boolean eligible =
         jdbc
             .query(
-                "SELECT active AND employment_status = 'ACTIVE' AS eligible FROM employee WHERE id = ?",
+                """
+                SELECT active AND employment_status = 'ACTIVE' AS eligible
+                FROM employee WHERE id = ?
+                """,
                 (rs, row) -> rs.getBoolean("eligible"),
                 employeeId)
             .stream()
@@ -399,7 +402,10 @@ public class EmployeeService {
       recordInitialDepartmentHistory(employeeId, nextDepartmentId, effectiveDate, actorId);
     } else {
       jdbc.update(
-          "UPDATE employee_department_history SET department_id = ?, created_by_user_id = ? WHERE id = ?",
+          """
+          UPDATE employee_department_history
+          SET department_id = ?, created_by_user_id = ? WHERE id = ?
+          """,
           nextDepartmentId,
           actorId,
           history.id());
