@@ -9,6 +9,7 @@ import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionFi
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionStatus;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CreateAttendanceCorrectionRequest;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.ReviewAttendanceCorrectionRequest;
+import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionStatus;
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -57,6 +58,7 @@ class AttendanceCorrectionIntegrationTests {
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private AttendanceCorrectionService correctionService;
+  @Autowired private AttendanceSessionQueryService sessionQueryService;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -202,6 +204,14 @@ class AttendanceCorrectionIntegrationTests {
     assertThat(summary.get("raw_early_departure_minutes")).isEqualTo(60);
     assertThat(summary.get("check_in_corrected")).isEqualTo(true);
     assertThat(summary.get("check_out_corrected")).isEqualTo(false);
+
+    var sessions =
+        sessionQueryService.list(
+            workDate, workDate, employeeId, AttendanceSessionStatus.CLOSED, 0, 25);
+    assertThat(sessions.totalElements()).isEqualTo(1);
+    assertThat(sessions.content().getFirst().lateMinutes()).isZero();
+    assertThat(sessions.content().getFirst().rawLateMinutes()).isEqualTo(20);
+    assertThat(sessions.content().getFirst().checkInCorrected()).isTrue();
 
     Integer auditEntries =
         jdbc.queryForObject(
