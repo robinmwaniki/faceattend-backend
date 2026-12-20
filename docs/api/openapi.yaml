@@ -1571,6 +1571,169 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /api/v1/admin/attendance-corrections:
+    post:
+      tags: [Attendance]
+      operationId: requestAttendanceCorrection
+      summary: Submit an auditable attendance timestamp correction request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAttendanceCorrectionRequest"
+      responses:
+        "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Correction request created in PENDING state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceCorrectionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      tags: [Attendance]
+      operationId: listAttendanceCorrections
+      summary: List attendance correction requests
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AttendanceCorrectionStatus"
+        - $ref: "#/components/parameters/Page"
+        - $ref: "#/components/parameters/Size"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Paginated correction requests
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceCorrectionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/attendance-corrections/{correctionId}:
+    get:
+      tags: [Attendance]
+      operationId: getAttendanceCorrection
+      summary: Get an attendance correction and its review history
+      parameters:
+        - name: correctionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Attendance correction record
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceCorrectionResponse"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /api/v1/admin/attendance-corrections/{correctionId}/approve:
+    post:
+      tags: [Attendance]
+      operationId: approveAttendanceCorrection
+      summary: Approve a pending correction using a different HR reviewer
+      parameters:
+        - name: correctionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewAttendanceCorrectionRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Correction approved and effective session timestamp updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceCorrectionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/attendance-corrections/{correctionId}/reject:
+    post:
+      tags: [Attendance]
+      operationId: rejectAttendanceCorrection
+      summary: Reject a pending correction using a different HR reviewer
+      parameters:
+        - name: correctionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReviewAttendanceCorrectionRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Correction rejected without changing the attendance session
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceCorrectionResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /api/v1/kiosk/attendance-challenges:
     post:
       tags: [Attendance]
@@ -2505,6 +2668,108 @@ components:
         totalPages:
           type: integer
 
+    AttendanceCorrectionField:
+      type: string
+      enum: [CHECK_IN, CHECK_OUT]
+    AttendanceCorrectionStatus:
+      type: string
+      enum: [PENDING, APPROVED, REJECTED]
+    CreateAttendanceCorrectionRequest:
+      type: object
+      additionalProperties: false
+      required: [sessionId, field, requestedAt, reason]
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        field:
+          $ref: "#/components/schemas/AttendanceCorrectionField"
+        requestedAt:
+          type: string
+          format: date-time
+          description: Requested UTC instant; must remain on the original event's Africa/Nairobi calendar date.
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 1000
+    ReviewAttendanceCorrectionRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        note:
+          type: [string, "null"]
+          maxLength: 1000
+    AttendanceCorrectionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - correctionId
+        - sessionId
+        - employeeReference
+        - field
+        - beforeValue
+        - requestedValue
+        - reason
+        - status
+        - requestedByUserReference
+        - createdAt
+        - correlationId
+      properties:
+        correctionId:
+          type: string
+          format: uuid
+        sessionId:
+          type: string
+          format: uuid
+        employeeReference:
+          type: string
+          format: uuid
+        field:
+          $ref: "#/components/schemas/AttendanceCorrectionField"
+        beforeValue:
+          type: string
+          format: date-time
+        requestedValue:
+          type: string
+          format: date-time
+        reason:
+          type: string
+        status:
+          $ref: "#/components/schemas/AttendanceCorrectionStatus"
+        requestedByUserReference:
+          type: string
+          format: uuid
+        reviewedByUserReference:
+          type: [string, "null"]
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        reviewedAt:
+          type: [string, "null"]
+          format: date-time
+        reviewNote:
+          type: [string, "null"]
+        correlationId:
+          type: string
+    AttendanceCorrectionPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceCorrectionResponse"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
     AttendanceAction:
       type: string
       enum: [CHECK_IN, CHECK_OUT]
