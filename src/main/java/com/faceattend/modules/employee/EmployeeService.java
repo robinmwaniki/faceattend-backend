@@ -386,23 +386,8 @@ public class EmployeeService {
       LocalDate hireDate =
           jdbc.queryForObject(
               "SELECT hire_date FROM employee WHERE id = ?", LocalDate.class, employeeId);
-      if (hireDate.isBefore(effectiveDate)) {
-        jdbc.update(
-            """
-            INSERT INTO employee_department_history (
-              id, employee_id, department_id, effective_from, effective_to, created_by_user_id
-            ) VALUES (?, ?, ?, ?, ?, ?)
-            """,
-            UUID.randomUUID(),
-            employeeId,
-            previousDepartmentId,
-            Date.valueOf(hireDate),
-            Date.valueOf(effectiveDate.minusDays(1)),
-            actorId);
-        recordInitialDepartmentHistory(employeeId, nextDepartmentId, effectiveDate, actorId);
-      } else {
-        recordInitialDepartmentHistory(employeeId, nextDepartmentId, hireDate, actorId);
-      }
+      LocalDate historyStart = hireDate.isAfter(effectiveDate) ? hireDate : effectiveDate;
+      recordInitialDepartmentHistory(employeeId, nextDepartmentId, historyStart, actorId);
       return;
     }
 
