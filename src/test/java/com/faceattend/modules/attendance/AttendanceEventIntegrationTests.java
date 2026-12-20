@@ -144,7 +144,10 @@ class AttendanceEventIntegrationTests {
         appendEvent(checkInChallenge.challengeId(), checkInKey, checkInAssertion)
             .andExpect(status().isOk())
             .andReturn();
-    assertThat(mapper.readTree(duplicate.getResponse().getContentAsString()).path("duplicate").asBoolean())
+    assertThat(
+            mapper.readTree(duplicate.getResponse().getContentAsString())
+                .path("duplicate")
+                .asBoolean())
         .isTrue();
 
     Integer eventCount =
@@ -211,7 +214,10 @@ class AttendanceEventIntegrationTests {
   void idempotencyKeyCannotBeReusedForAnotherAssertion() throws Exception {
     var challenge = createChallenge("CHECK_IN");
     UUID key = UUID.randomUUID();
-    appendEvent(challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
+    appendEvent(
+            challenge.challengeId(),
+            key,
+            recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isOk());
 
     appendEvent(challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
@@ -221,7 +227,11 @@ class AttendanceEventIntegrationTests {
   @Test
   void inactiveEmployeesCannotObtainChallengesAndCheckoutRequiresAnOpenSession() throws Exception {
     jdbc.update(
-        "UPDATE employee SET active = FALSE, employment_status = 'INACTIVE', deactivated_at = CURRENT_TIMESTAMP WHERE id = ?",
+        """
+        UPDATE employee
+        SET active = FALSE, employment_status = 'INACTIVE', deactivated_at = CURRENT_TIMESTAMP
+        WHERE id = ?
+        """,
         employeeId);
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isNotFound());
 
@@ -373,7 +383,9 @@ class AttendanceEventIntegrationTests {
     return input + "." + encode(signer.sign());
   }
 
-  private record Challenge(UUID challengeId, String challengeToken, Instant expiresAt) {}\n\n  private static KeyPair keyPair() {
+  private record Challenge(UUID challengeId, String challengeToken, Instant expiresAt) {}
+
+  private static KeyPair keyPair() {
     try {
       return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
     } catch (Exception exception) {
@@ -388,7 +400,9 @@ class AttendanceEventIntegrationTests {
   private static String sha256(String value) {
     try {
       return HexFormat.of()
-          .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+          .formatHex(
+              MessageDigest.getInstance("SHA-256")
+                  .digest(value.getBytes(StandardCharsets.UTF_8)));
     } catch (Exception exception) {
       throw new IllegalStateException(exception);
     }
