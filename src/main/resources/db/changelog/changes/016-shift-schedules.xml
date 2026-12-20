@@ -34,6 +34,31 @@
                     CHECK (grace_period_minutes BETWEEN 0 AND 1440)
             );
 
+            CREATE TABLE employee_department_history (
+                id UUID PRIMARY KEY,
+                employee_id UUID NOT NULL REFERENCES employee(id) ON DELETE RESTRICT,
+                department_id UUID NOT NULL REFERENCES department(id) ON DELETE RESTRICT,
+                effective_from DATE NOT NULL,
+                effective_to DATE,
+                created_by_user_id UUID REFERENCES user_account(id) ON DELETE SET NULL,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_employee_department_history_dates
+                    CHECK (effective_to IS NULL OR effective_to >= effective_from)
+            );
+
+            INSERT INTO employee_department_history (
+                id, employee_id, department_id, effective_from
+            )
+            SELECT gen_random_uuid(), id, department_id, hire_date
+            FROM employee
+            WHERE department_id IS NOT NULL;
+
+            CREATE UNIQUE INDEX uq_employee_department_history_current
+                ON employee_department_history (employee_id)
+                WHERE effective_to IS NULL;
+            CREATE INDEX ix_employee_department_history_effective
+                ON employee_department_history (employee_id, effective_from, effective_to);
+
             CREATE TABLE shift_schedule_assignment (
                 id UUID PRIMARY KEY,
                 shift_schedule_id UUID NOT NULL REFERENCES shift_schedule(id) ON DELETE RESTRICT,
@@ -86,6 +111,7 @@
             <sql>
                 DROP TABLE IF EXISTS company_holiday;
                 DROP TABLE IF EXISTS shift_schedule_assignment;
+                DROP TABLE IF EXISTS employee_department_history;
                 DROP TABLE IF EXISTS shift_schedule;
             </sql>
         </rollback>
