@@ -31,7 +31,7 @@ Authenticated users can read and update their own email preference:
 - `GET /api/v1/me/notification-preferences/email`
 - `PUT /api/v1/me/notification-preferences/email` with `{"enabled": false}` or `{"enabled": true}`
 
-The default is enabled unless a preference row says otherwise. A linked employee's preference takes precedence over the account-level preference. Employees without a linked account cannot authenticate to change this setting.
+The default is enabled unless a preference row says otherwise. A linked employee's preference takes precedence over the account-level preference. Authenticated accounts without an employee link can still manage their account-level preference.
 
 ## SMTP configuration
 
