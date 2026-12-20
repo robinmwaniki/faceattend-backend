@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="013-maintenance-tickets" author="robin">
+        <sql>
+            CREATE TABLE maintenance_ticket (
+                id UUID PRIMARY KEY,
+                title VARCHAR(150) NOT NULL,
+                description VARCHAR(2000) NOT NULL,
+                kiosk_id UUID REFERENCES kiosk(id) ON DELETE RESTRICT,
+                assigned_to_user_id UUID REFERENCES user_account(id) ON DELETE RESTRICT,
+                priority VARCHAR(20) NOT NULL DEFAULT 'NORMAL',
+                status VARCHAR(20) NOT NULL DEFAULT 'OPEN',
+                created_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                resolved_by_user_id UUID REFERENCES user_account(id) ON DELETE RESTRICT,
+                resolved_at TIMESTAMPTZ,
+                closed_at TIMESTAMPTZ,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_maintenance_ticket_title CHECK (length(trim(title)) BETWEEN 1 AND 150),
+                CONSTRAINT ck_maintenance_ticket_description CHECK (length(trim(description)) BETWEEN 1 AND 2000),
+                CONSTRAINT ck_maintenance_ticket_priority
+                    CHECK (priority IN ('LOW', 'NORMAL', 'HIGH', 'CRITICAL')),
+                CONSTRAINT ck_maintenance_ticket_status
+                    CHECK (status IN ('OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED')),
+                CONSTRAINT ck_maintenance_ticket_resolution
+                    CHECK (
+                        (status = 'OPEN' AND resolved_at IS NULL AND resolved_by_user_id IS NULL AND closed_at IS NULL)
+                        OR (status = 'IN_PROGRESS' AND resolved_at IS NULL AND resolved_by_user_id IS NULL AND closed_at IS NULL)
+                        OR (status = 'RESOLVED' AND resolved_at IS NOT NULL AND resolved_by_user_id IS NOT NULL AND closed_at IS NULL)
+                        OR (status = 'CLOSED' AND resolved_at IS NOT NULL AND resolved_by_user_id IS NOT NULL AND closed_at IS NOT NULL)
+                    )
+            );
+            CREATE INDEX ix_maintenance_ticket_status_priority
+                ON maintenance_ticket (status, priority, created_at);
+            CREATE INDEX ix_maintenance_ticket_assignee
+                ON maintenance_ticket (assigned_to_user_id, status);
+        </sql>
+        <rollback>
+            <sql>DROP TABLE IF EXISTS maintenance_ticket;</sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>

@@ -17,6 +17,8 @@ tags:
     description: Health and runtime operations
   - name: Kiosks
     description: Registered kiosk identity and lifecycle
+  - name: Maintenance
+    description: Operational maintenance ticket management
 security:
   - bearerAuth: []
 paths:
@@ -487,6 +489,197 @@ paths:
                 $ref: "#/components/schemas/HeartbeatResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/maintenance-tickets:
+    post:
+      tags: [Maintenance]
+      operationId: createMaintenanceTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceTicketCreateRequest"
+      responses:
+        "201":
+          description: Ticket created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    get:
+      tags: [Maintenance]
+      operationId: listMaintenanceTickets
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 0
+        - name: size
+          in: query
+          schema:
+            type: integer
+            default: 50
+        - name: status
+          in: query
+          schema:
+            $ref: "#/components/schemas/MaintenanceTicketStatus"
+        - name: priority
+          in: query
+          schema:
+            $ref: "#/components/schemas/MaintenanceTicketPriority"
+        - name: kioskId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Paginated tickets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketPage"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+  /api/v1/admin/maintenance-tickets/{ticketId}:
+    parameters:
+      - name: ticketId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    get:
+      tags: [Maintenance]
+      operationId: getMaintenanceTicket
+      responses:
+        "200":
+          description: Ticket details
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+    put:
+      tags: [Maintenance]
+      operationId: updateMaintenanceTicket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MaintenanceTicketUpdateRequest"
+      responses:
+        "200":
+          description: Ticket updated
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/maintenance-tickets/{ticketId}/start:
+    post:
+      tags: [Maintenance]
+      operationId: startMaintenanceTicket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ticket started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/maintenance-tickets/{ticketId}/resolve:
+    post:
+      tags: [Maintenance]
+      operationId: resolveMaintenanceTicket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ticket resolved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/admin/maintenance-tickets/{ticketId}/close:
+    post:
+      tags: [Maintenance]
+      operationId: closeMaintenanceTicket
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Ticket closed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MaintenanceTicketView"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
 components:
   securitySchemes:
     bearerAuth:
@@ -650,6 +843,112 @@ components:
         softwareVersion:
           type: [string, "null"]
           maxLength: 100
+    MaintenanceTicketPriority:
+      type: string
+      enum: [LOW, NORMAL, HIGH, CRITICAL]
+    MaintenanceTicketStatus:
+      type: string
+      enum: [OPEN, IN_PROGRESS, RESOLVED, CLOSED]
+    MaintenanceTicketCreateRequest:
+      type: object
+      required: [title, description]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        kioskId:
+          type: [string, "null"]
+          format: uuid
+        assignedToUserId:
+          type: [string, "null"]
+          format: uuid
+        priority:
+          $ref: "#/components/schemas/MaintenanceTicketPriority"
+    MaintenanceTicketUpdateRequest:
+      type: object
+      required: [title, description]
+      additionalProperties: false
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 150
+        description:
+          type: string
+          minLength: 1
+          maxLength: 2000
+        kioskId:
+          type: [string, "null"]
+          format: uuid
+        assignedToUserId:
+          type: [string, "null"]
+          format: uuid
+        priority:
+          $ref: "#/components/schemas/MaintenanceTicketPriority"
+    MaintenanceTicketView:
+      type: object
+      required: [id, title, description, priority, status, createdByUserId, createdAt, updatedAt]
+      additionalProperties: false
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+        description:
+          type: string
+        kioskId:
+          type: [string, "null"]
+          format: uuid
+        assignedToUserId:
+          type: [string, "null"]
+          format: uuid
+        priority:
+          $ref: "#/components/schemas/MaintenanceTicketPriority"
+        status:
+          $ref: "#/components/schemas/MaintenanceTicketStatus"
+        createdByUserId:
+          type: string
+          format: uuid
+        resolvedByUserId:
+          type: [string, "null"]
+          format: uuid
+        resolvedAt:
+          type: [string, "null"]
+          format: date-time
+        closedAt:
+          type: [string, "null"]
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    MaintenanceTicketPage:
+      type: object
+      required: [content, totalElements, page, size, totalPages]
+      additionalProperties: false
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/MaintenanceTicketView"
+        totalElements:
+          type: integer
+          format: int64
+        page:
+          type: integer
+        size:
+          type: integer
+        totalPages:
+          type: integer
     HealthStatus:
       type: object
       additionalProperties: false
