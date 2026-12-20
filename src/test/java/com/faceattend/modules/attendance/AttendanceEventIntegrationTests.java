@@ -157,7 +157,7 @@ class AttendanceEventIntegrationTests {
             () -> jdbc.update("UPDATE attendance_event SET action = 'CHECK_OUT' WHERE id = ?", eventId))
         .isInstanceOf(DataIntegrityViolationException.class);
 
-    createChallenge("CHECK_IN").andExpect(status().isConflict());
+    challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     UUID checkOutKey = UUID.randomUUID();
@@ -221,7 +221,7 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         "UPDATE employee SET active = FALSE, employment_status = 'INACTIVE', deactivated_at = CURRENT_TIMESTAMP WHERE id = ?",
         employeeId);
-    createChallenge("CHECK_IN").andExpect(status().isNotFound());
+    challengeRequest(employeeId, "CHECK_IN").andExpect(status().isNotFound());
 
     UUID otherEmployee = insertActiveEmployee();
     MockHttpServletRequestBuilder request =
@@ -274,17 +274,25 @@ class AttendanceEventIntegrationTests {
         .andExpect(status().isForbidden());
   }
 
-  private org.springframework.test.web.servlet.MvcResult createChallenge(String action)
-      throws Exception {
+  private Challenge createChallenge(String action) throws Exception {
+    var result =
+        challengeRequest(employeeId, action).andExpect(status().isOk()).andReturn();
+    JsonNode response = mapper.readTree(result.getResponse().getContentAsString());
+    return new Challenge(
+        UUID.fromString(response.path("challengeId").asText()),
+        response.path("challengeToken").asText(),
+        Instant.parse(response.path("expiresAt").asText()));
+  }
+
+  private org.springframework.test.web.servlet.ResultActions challengeRequest(
+      UUID employeeReference, String action) throws Exception {
     MockHttpServletRequestBuilder request =
         post("/api/v1/kiosk/attendance-challenges")
             .contentType(MediaType.APPLICATION_JSON)
             .content(
                 mapper.writeValueAsString(
-                    Map.of("employeeReference", employeeId, "action", action)));
-    return mockMvc
-        .perform(withKioskHeaders(request))
-        .andReturn();
+                    Map.of("employeeReference", employeeReference, "action", action)));
+    return mockMvc.perform(withKioskHeaders(request));
   }
 
   private org.springframework.test.web.servlet.ResultActions appendEvent(
@@ -363,7 +371,7 @@ class AttendanceEventIntegrationTests {
     return input + "." + encode(signer.sign());
   }
 
-  private static KeyPair keyPair() {
+  private record Challenge(UUID challengeId, String challengeToken, Instant expiresAt) {}\n\n  private static KeyPair keyPair() {
     try {
       return KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
     } catch (Exception exception) {
