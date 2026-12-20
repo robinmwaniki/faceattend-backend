@@ -61,10 +61,12 @@ The signed token binds the challenge ID, authenticated kiosk, resolved employee,
 ```json
 {
   "assertion": "recognition-service-signed-assertion",
-  "challengeId": "backend-issued-uuid",
   "contractVersion": "1",
+  "requestId": "request-correlation-uuid",
+  "challengeId": "backend-issued-uuid",
+  "employeeReference": "opaque-employee-reference",
   "modelVersion": "approved-model-version",
-  "quality": "ACCEPTED",
+  "quality": "PASS",
   "match": "MATCH",
   "liveness": "PASS",
   "issuedAt": "2026-12-20T13:55:00Z",
@@ -72,7 +74,7 @@ The signed token binds the challenge ID, authenticated kiosk, resolved employee,
 }
 ```
 
-The signed assertion binds every field above. The values are illustrative schema values, not an enabled recognition decision. The backend must verify the signature against a pinned trusted key and must not rely on unsigned fields in the kiosk request. A missing, expired, malformed or untrusted assertion fails closed.
+The signed assertion binds every field above. The values are illustrative schema values, not an enabled recognition decision. Field names and values align with the recognition service's `RecognitionOutcome` contract in `faceattend-recognition/docs/ATTENDANCE_OUTCOME_CONTRACT.md`: version `1`, UTC `issuedAt`/`expiresAt` (maximum 60-second validity), and `PASS`/`FAIL`/`UNAVAILABLE` assessment outcomes. The `requestId`, `challengeId` and `employeeReference` must match the backend's challenge/request context; the recognition service may not substitute another employee reference. The backend must verify the signature against a pinned trusted key and must not rely on unsigned fields in the kiosk request. A missing, expired, malformed or untrusted assertion fails closed.
 
 ### Append event request
 
