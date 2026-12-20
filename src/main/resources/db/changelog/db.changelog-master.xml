@@ -19,4 +19,5 @@
     <include file="db/changelog/changes/013-maintenance-tickets.xml"/>
     <include file="db/changelog/changes/014-attendance-events.xml"/>
     <include file="db/changelog/changes/015-notification-outbox.xml"/>
+    <include file="db/changelog/changes/016-shift-schedules.xml"/>
 </databaseChangeLog>
