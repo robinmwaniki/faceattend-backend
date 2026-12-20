@@ -100,6 +100,17 @@ class ShiftScheduleIntegrationTests {
         "Employee",
         departmentId,
         java.sql.Date.valueOf(LocalDate.now(BUSINESS_ZONE)));
+    jdbc.update(
+        """
+        INSERT INTO employee_department_history (
+          id, employee_id, department_id, effective_from, created_by_user_id
+        ) VALUES (?, ?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        employeeId,
+        departmentId,
+        java.sql.Date.valueOf(LocalDate.now(BUSINESS_ZONE)),
+        hrId);
     token = authService.login(hrUsername, password).accessToken();
   }
 
