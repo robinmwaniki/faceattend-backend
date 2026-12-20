@@ -357,7 +357,7 @@ class AttendanceEventIntegrationTests {
             mapper.readTree(result.getResponse().getContentAsString()).path("eventId").asText());
 
     notificationOutbox.enqueueLateArrivalAlert(
-        eventId, "Late under the approved attendance policy");
+        eventId, "LATE_ARRIVAL");
 
     Integer hrNotifications =
         jdbc.queryForObject(
