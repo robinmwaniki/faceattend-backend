@@ -60,3 +60,18 @@ faceattend:
       key-id: ${RECOGNITION_ASSERTION_KEY_ID:}
       public-key: ${RECOGNITION_ASSERTION_PUBLIC_KEY:}
       allowed-model-versions: ${RECOGNITION_ALLOWED_MODEL_VERSIONS:}
+
+  notifications:
+    smtp:
+      enabled: ${SMTP_ENABLED:false}
+      host: ${SMTP_HOST:}
+      port: ${SMTP_PORT:587}
+      username: ${SMTP_USERNAME:}
+      password: ${SMTP_PASSWORD:}
+      from: ${SMTP_FROM:}
+    poll-interval-ms: ${NOTIFICATION_POLL_INTERVAL_MS:30000}
+    batch-size: ${NOTIFICATION_BATCH_SIZE:20}
+    max-attempts: ${NOTIFICATION_MAX_ATTEMPTS:5}
+    retry-base-seconds: ${NOTIFICATION_RETRY_BASE_SECONDS:30}
+    retry-max-seconds: ${NOTIFICATION_RETRY_MAX_SECONDS:3600}
+    processing-lease-seconds: ${NOTIFICATION_PROCESSING_LEASE_SECONDS:300}
