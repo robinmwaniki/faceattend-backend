@@ -94,6 +94,11 @@ class DepartmentIntegrationTests {
             + "(SELECT id FROM employee WHERE department_id IN (?, ?))",
         departmentA,
         departmentB);
+    jdbc.update(
+        "DELETE FROM employee_department_history WHERE employee_id IN "
+            + "(SELECT id FROM employee WHERE department_id IN (?, ?))",
+        departmentA,
+        departmentB);
     jdbc.update("DELETE FROM employee WHERE department_id IN (?, ?)", departmentA, departmentB);
     jdbc.update(
         "DELETE FROM manager_scope WHERE user_id IN (?, ?, ?, ?) OR granted_by_user_id IN (?, ?, ?, ?)",
