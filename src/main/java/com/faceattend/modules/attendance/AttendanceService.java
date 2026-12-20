@@ -208,7 +208,7 @@ public class AttendanceService {
     }
 
     notificationOutbox.enqueueAttendanceEvent(
-        eventId, challenge.employeeId(), kiosk.kioskId(), challenge.action(), now);
+        eventId, challenge.employeeId(), kiosk.kioskId(), challenge.action().name(), now);
 
     return new AttendanceEventResponse(
         eventId,
