@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -28,7 +29,7 @@ public class NotificationDeliveryWorker {
   private static final Logger LOGGER = LoggerFactory.getLogger(NotificationDeliveryWorker.class);
   private static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
   private static final DateTimeFormatter EMAIL_TIME =
-      DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm:ss").withZone(NAIROBI);
+      DateTimeFormatter.ofPattern("d MMM yyyy, HH:mm:ss", Locale.ENGLISH).withZone(NAIROBI);
 
   private final NotificationOutboxRepository outbox;
   private final JavaMailSender mailSender;
