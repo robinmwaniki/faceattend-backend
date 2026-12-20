@@ -50,7 +50,7 @@ class LiquibaseMigrationIntegrationTest {
         jdbcTemplate.queryForObject(
             "SELECT to_regclass('public.user_account')::text", String.class);
 
-    assertThat(executedChangesets).isEqualTo(14);
+    assertThat(executedChangesets).isEqualTo(15);
     assertThat(migratedTable).isEqualTo("platform_metadata");
     assertThat(accountTable).isEqualTo("user_account");
   }
@@ -97,6 +97,37 @@ class LiquibaseMigrationIntegrationTest {
     assertThat(tableCount).isEqualTo(3);
     assertThat(indexCount).isEqualTo(7);
     assertThat(triggerCount).isEqualTo(1);
+  }
+
+
+  @Test
+  void createsNotificationPreferenceAndDurableOutboxTables() {
+    Integer tableCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM information_schema.tables
+            WHERE table_schema = 'public'
+              AND table_name IN ('notification_preference', 'notification_outbox')
+            """,
+            Integer.class);
+    Integer indexCount =
+        jdbcTemplate.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM pg_indexes
+            WHERE schemaname = 'public'
+              AND indexname IN (
+                'uq_notification_event_type_recipient',
+                'ix_notification_outbox_due',
+                'ix_notification_outbox_stale_processing',
+                'ix_notification_outbox_event'
+              )
+            """,
+            Integer.class);
+
+    assertThat(tableCount).isEqualTo(2);
+    assertThat(indexCount).isEqualTo(4);
   }
 
   @Test
