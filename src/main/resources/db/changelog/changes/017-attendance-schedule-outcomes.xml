@@ -7,14 +7,14 @@
     <changeSet id="017-attendance-schedule-outcomes" author="robin">
         <sql>
             ALTER TABLE attendance_event
-                ADD COLUMN work_date DATE,
+                ADD COLUMN work_date DATE DEFAULT ((CURRENT_TIMESTAMP AT TIME ZONE 'Africa/Nairobi')::date),
                 ADD COLUMN schedule_status VARCHAR(24) NOT NULL DEFAULT 'UNASSIGNED',
                 ADD COLUMN shift_schedule_id UUID REFERENCES shift_schedule(id) ON DELETE RESTRICT,
                 ADD COLUMN shift_schedule_code VARCHAR(50),
                 ADD COLUMN scheduled_start_at TIMESTAMPTZ,
                 ADD COLUMN scheduled_end_at TIMESTAMPTZ,
                 ADD COLUMN grace_deadline_at TIMESTAMPTZ,
-                ADD COLUMN grace_period_minutes SMALLINT,
+                ADD COLUMN grace_period_minutes INTEGER,
                 ADD COLUMN holiday_name VARCHAR(120),
                 ADD COLUMN late_minutes INTEGER,
                 ADD COLUMN early_departure_minutes INTEGER;
@@ -82,6 +82,10 @@
                         OR (schedule_status <> 'SCHEDULED'
                             AND late_minutes IS NULL AND early_departure_minutes IS NULL)
                     );
+
+            CREATE TRIGGER trg_attendance_event_immutable
+            BEFORE UPDATE OR DELETE ON attendance_event
+            FOR EACH ROW EXECUTE FUNCTION reject_attendance_event_mutation();
 
             CREATE INDEX ix_attendance_event_work_date
                 ON attendance_event (work_date, employee_id, occurred_at);
