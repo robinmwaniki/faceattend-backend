@@ -13,6 +13,7 @@ import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessi
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -307,6 +308,45 @@ class AttendanceCorrectionIntegrationTests {
   }
 
   @Test
+  void rejectsCorrectionThatWouldOverlapAnotherAttendanceSession() {
+    UUID otherCheckInEventId = UUID.randomUUID();
+    UUID otherCheckOutEventId = UUID.randomUUID();
+    Instant otherStart = scheduledStart.plusSeconds(15 * 60L);
+    Instant otherEnd = scheduledStart.plusSeconds(25 * 60L);
+    insertEvent("CHECK_IN", otherStart, otherCheckInEventId);
+    insertEvent("CHECK_OUT", otherEnd, otherCheckOutEventId);
+    jdbc.update(
+        """
+        INSERT INTO attendance_session (
+          id, employee_id, check_in_event_id, check_out_event_id,
+          started_at, ended_at, status
+        ) VALUES (?, ?, ?, ?, ?, ?, 'CLOSED')
+        """,
+        UUID.randomUUID(),
+        employeeId,
+        otherCheckInEventId,
+        otherCheckOutEventId,
+        Timestamp.from(otherStart),
+        Timestamp.from(otherEnd));
+
+    authenticate(requesterId, "HR_MANAGER");
+    assertThatThrownBy(
+            () ->
+                correctionService.request(
+                    new CreateAttendanceCorrectionRequest(
+                        sessionId,
+                        CorrectionField.CHECK_IN,
+                        scheduledStart.plusSeconds(20 * 60L),
+                        "Move the check-in into another session"),
+                    principal(requesterId)))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(
+            error ->
+                assertThat(((ResponseStatusException) error).getStatusCode())
+                    .isEqualTo(HttpStatus.CONFLICT));
+  }
+
+  @Test
   void rejectsFutureAndCrossBusinessDateCorrections() {
     authenticate(requesterId, "HR_MANAGER");
     assertThatThrownBy(
@@ -472,8 +512,12 @@ class AttendanceCorrectionIntegrationTests {
         Timestamp.from(scheduledStart),
         Timestamp.from(scheduledEnd),
         Timestamp.from(graceDeadline),
-        "CHECK_IN".equals(action) ? 20 : null,
-        "CHECK_OUT".equals(action) ? 60 : null);
+        "CHECK_IN".equals(action)
+            ? Math.toIntExact(Math.max(0, Duration.between(graceDeadline, occurredAt).toMinutes()))
+            : null,
+        "CHECK_OUT".equals(action)
+            ? Math.toIntExact(Math.max(0, Duration.between(occurredAt, scheduledEnd).toMinutes()))
+            : null);
   }
 
   private UUID insertUserAccount(String email) {
