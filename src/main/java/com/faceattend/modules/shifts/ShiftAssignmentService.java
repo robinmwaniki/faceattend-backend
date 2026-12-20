@@ -210,6 +210,7 @@ public class ShiftAssignmentService {
    * This method is deliberately not exposed by a controller; the kiosk-facing
    * API continues to authorize through kiosk authentication and challenge binding.
    */
+  @PreAuthorize("hasAuthority('ROLE_KIOSK')")
   @Transactional(readOnly = true)
   public ResolvedShiftView resolveForAttendance(UUID employeeId, Instant instant) {
     return resolveForInstantInternal(employeeId, instant);
