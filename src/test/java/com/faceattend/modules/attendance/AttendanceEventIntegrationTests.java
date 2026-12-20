@@ -572,10 +572,7 @@ class AttendanceEventIntegrationTests {
   void nonWorkingDayCheckInDoesNotCreatePunctualityMetrics() throws Exception {
     UUID actor = insertUserAccount("nonwork-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
     LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
-    LocalDate workDate =
-        localNow.isBefore(LocalTime.of(0, 20))
-            ? LocalDate.now(BUSINESS_ZONE).minusDays(1)
-            : LocalDate.now(BUSINESS_ZONE);
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
     int workingDaysMask = 127 & ~(1 << (workDate.getDayOfWeek().getValue() - 1));
     createEmployeeSchedule(
         actor,
