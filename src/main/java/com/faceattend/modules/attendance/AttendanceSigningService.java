@@ -131,7 +131,7 @@ public class AttendanceSigningService {
       UUID employeeReference = UUID.fromString(payload.path("employeeReference").asText());
       String modelVersion = payload.path("modelVersion").asText();
       if (modelVersion.isBlank() || modelVersion.length() > 64
-          || !Set.of(allowedModelVersions.split(",")).contains(modelVersion.trim())) {
+          || java.util.Arrays.stream(allowedModelVersions.split(",")).map(String::trim).noneMatch(modelVersion::equals)) {
         throw invalidAssertion();
       }
 
