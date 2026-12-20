@@ -1571,6 +1571,60 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /api/v1/admin/attendance-sessions:
+    get:
+      tags: [Attendance]
+      operationId: listAttendanceSessions
+      summary: List attendance sessions and their effective correction-adjusted metrics
+      parameters:
+        - name: fromDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: employeeReference
+          in: query
+          required: false
+          schema:
+            type: string
+            format: uuid
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AttendanceSessionStatus"
+        - $ref: "#/components/parameters/Page"
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Paginated attendance sessions with original and effective timestamps
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceSessionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /api/v1/admin/attendance-corrections:
     post:
       tags: [Attendance]
@@ -2675,6 +2729,96 @@ components:
         totalPages:
           type: integer
 
+    AttendanceSessionStatus:
+      type: string
+      enum: [OPEN, CLOSED]
+    AttendanceSessionSummaryResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - sessionId
+        - employeeReference
+        - checkInEventId
+        - effectiveStartedAt
+        - workDate
+        - scheduleStatus
+        - checkInCorrected
+        - checkOutCorrected
+        - status
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        employeeReference:
+          type: string
+          format: uuid
+        checkInEventId:
+          type: string
+          format: uuid
+        checkOutEventId:
+          type: [string, "null"]
+          format: uuid
+        originalCheckInAt:
+          type: string
+          format: date-time
+        originalCheckOutAt:
+          type: [string, "null"]
+          format: date-time
+        effectiveStartedAt:
+          type: string
+          format: date-time
+        effectiveEndedAt:
+          type: [string, "null"]
+          format: date-time
+        workDate:
+          type: string
+          format: date
+        scheduleStatus:
+          type: string
+          enum: [SCHEDULED, HOLIDAY, NON_WORKING_DAY, UNASSIGNED]
+        shiftScheduleCode:
+          type: [string, "null"]
+        holidayName:
+          type: [string, "null"]
+        rawLateMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        lateMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        rawEarlyDepartureMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        earlyDepartureMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        checkInCorrected:
+          type: boolean
+        checkOutCorrected:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/AttendanceSessionStatus"
+        workedSeconds:
+          type: [integer, "null"]
+          format: int64
+    AttendanceSessionPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceSessionSummaryResponse"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
     AttendanceCorrectionField:
       type: string
       enum: [CHECK_IN, CHECK_OUT]
