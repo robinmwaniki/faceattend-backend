@@ -319,7 +319,9 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void optedOutEmployeesDoNotReceiveAttendanceEmail() throws Exception {
-    UUID userId = insertUserAccount("employee-user-" + UUID.randomUUID() + "@example.test", "EMPLOYEE");
+    UUID userId =
+        insertUserAccount(
+            "employee-user-" + UUID.randomUUID() + "@example.test", "EMPLOYEE");
     jdbc.update("UPDATE employee SET user_account_id = ? WHERE id = ?", userId, employeeId);
     assertThat(notificationPreferences.emailEnabled(userId)).isTrue();
     notificationPreferences.setEmailEnabled(userId, false);
