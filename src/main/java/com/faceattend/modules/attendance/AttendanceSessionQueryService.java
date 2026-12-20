@@ -68,7 +68,8 @@ public class AttendanceSessionQueryService {
     List<AttendanceSessionSummaryResponse> content =
         jdbc.query(
             """
-            SELECT id, employee_id, check_in_event_id, check_out_event_id,
+            SELECT s.id, s.employee_id, e.employee_number, e.first_name, e.last_name,
+                   s.check_in_event_id, s.check_out_event_id,
                    original_check_in_at, original_check_out_at,
                    effective_started_at, effective_ended_at, work_date,
                    schedule_status, shift_schedule_code, scheduled_start_at,
@@ -84,6 +85,9 @@ public class AttendanceSessionQueryService {
                 new AttendanceSessionSummaryResponse(
                     rs.getObject("id", UUID.class),
                     rs.getObject("employee_id", UUID.class),
+                    rs.getString("employee_number"),
+                    rs.getString("first_name"),
+                    rs.getString("last_name"),
                     rs.getObject("check_in_event_id", UUID.class),
                     rs.getObject("check_out_event_id", UUID.class),
                     instant(rs.getTimestamp("original_check_in_at")),
