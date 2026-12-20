@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -14,10 +15,15 @@ import org.springframework.stereotype.Service;
 public class NotificationOutboxService {
   private final JdbcTemplate jdbc;
   private final ObjectMapper objectMapper;
+  private final int maxAttempts;
 
-  public NotificationOutboxService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+  public NotificationOutboxService(
+      JdbcTemplate jdbc,
+      ObjectMapper objectMapper,
+      @Value("${faceattend.notifications.max-attempts:5}") int maxAttempts) {
     this.jdbc = jdbc;
     this.objectMapper = objectMapper;
+    this.maxAttempts = Math.max(1, Math.min(maxAttempts, 10));
   }
 
   public void enqueueAttendanceEvent(
@@ -134,8 +140,8 @@ public class NotificationOutboxService {
               AND ua.status = 'ACTIVE'
               AND ua.email IS NOT NULL
               AND length(trim(ua.email)) > 0
-              AND COALESCE(user_preference.email_enabled,
-                           employee_preference.email_enabled, TRUE) = TRUE
+              AND COALESCE(employee_preference.email_enabled,
+                           user_preference.email_enabled, TRUE) = TRUE
             """,
             (rs, row) -> rs.getString("email"));
     Map<String, Object> payload =
@@ -162,8 +168,8 @@ public class NotificationOutboxService {
       jdbc.update(
           """
           INSERT INTO notification_outbox (
-            id, attendance_event_id, notification_type, recipient_email, subject, payload
-          ) VALUES (?, ?, ?, ?, ?, ?::jsonb)
+            id, attendance_event_id, notification_type, recipient_email, subject, payload, max_attempts
+          ) VALUES (?, ?, ?, ?, ?, ?::jsonb, ?)
           ON CONFLICT (attendance_event_id, notification_type, recipient_email) DO NOTHING
           """,
           UUID.randomUUID(),
@@ -171,7 +177,8 @@ public class NotificationOutboxService {
           type,
           recipient,
           subject,
-          objectMapper.writeValueAsString(payload));
+          objectMapper.writeValueAsString(payload),
+          maxAttempts);
     } catch (JsonProcessingException exception) {
       throw new IllegalStateException("Unable to serialize notification payload", exception);
     }
