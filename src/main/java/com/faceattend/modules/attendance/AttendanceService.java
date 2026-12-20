@@ -117,7 +117,7 @@ public class AttendanceService {
 
     UUID eventId = UUID.randomUUID();
     String correlationId = MDC.get("correlationId");
-    if (correlationId == null || correlationId.isBlank()) {
+    if (correlationId == null || correlationId.isBlank() || correlationId.length() > 128) {
       correlationId = assertion.requestId().toString();
     }
 
