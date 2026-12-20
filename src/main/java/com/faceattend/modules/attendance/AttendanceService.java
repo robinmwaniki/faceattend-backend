@@ -7,6 +7,7 @@ import com.faceattend.modules.attendance.AttendanceModels.AttendanceEventRequest
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceEventResponse;
 import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.kiosks.KioskModels.KioskPrincipal;
+import com.faceattend.modules.notifications.NotificationOutboxService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -31,14 +32,17 @@ public class AttendanceService {
   private final JdbcTemplate jdbc;
   private final AttendanceSigningService signingService;
   private final AuditEventService auditEvents;
+  private final NotificationOutboxService notificationOutbox;
 
   public AttendanceService(
       JdbcTemplate jdbc,
       AttendanceSigningService signingService,
-      AuditEventService auditEvents) {
+      AuditEventService auditEvents,
+      NotificationOutboxService notificationOutbox) {
     this.jdbc = jdbc;
     this.signingService = signingService;
     this.auditEvents = auditEvents;
+    this.notificationOutbox = notificationOutbox;
   }
 
   @PreAuthorize("hasAuthority('ROLE_KIOSK')")
@@ -202,6 +206,9 @@ public class AttendanceService {
         MDC.put("correlationId", previousCorrelationId);
       }
     }
+
+    notificationOutbox.enqueueAttendanceEvent(
+        eventId, challenge.employeeId(), kiosk.kioskId(), challenge.action().name(), now);
 
     return new AttendanceEventResponse(
         eventId,

@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.faceattend.modules.notifications.NotificationOutboxService;
+import com.faceattend.modules.notifications.NotificationPreferenceService;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -75,6 +77,8 @@ class AttendanceEventIntegrationTests {
   @Autowired private MockMvc mockMvc;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper mapper;
+  @Autowired private NotificationOutboxService notificationOutbox;
+  @Autowired private NotificationPreferenceService notificationPreferences;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -101,12 +105,13 @@ class AttendanceEventIntegrationTests {
         """
         INSERT INTO employee (
           id, employee_number, employee_number_normalized, first_name, last_name,
-          department_id, hire_date, active, employment_status
-        ) VALUES (?, ?, ?, 'Test', 'Employee', ?, CURRENT_DATE, TRUE, 'ACTIVE')
+          work_email, department_id, hire_date, active, employment_status
+        ) VALUES (?, ?, ?, 'Test', 'Employee', ?, ?, CURRENT_DATE, TRUE, 'ACTIVE')
         """,
         employeeId,
         "ATT-" + employeeId.toString().substring(0, 8),
         ("ATT-" + employeeId.toString().substring(0, 8)).toUpperCase(),
+        "employee-" + employeeId + "@example.test",
         departmentId);
     jdbc.update(
         """
@@ -163,6 +168,12 @@ class AttendanceEventIntegrationTests {
             Integer.class,
             employeeId);
     assertThat(eventCount).isEqualTo(1);
+    Integer outboxCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox WHERE attendance_event_id = ?",
+            Integer.class,
+            eventId);
+    assertThat(outboxCount).isEqualTo(1);
     assertThatThrownBy(
             () ->
                 jdbc.update(
@@ -191,6 +202,13 @@ class AttendanceEventIntegrationTests {
             Integer.class,
             employeeId);
     assertThat(eventCount).isEqualTo(2);
+    outboxCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox WHERE attendance_event_id IN "
+                + "(SELECT id FROM attendance_event WHERE employee_id = ?)",
+            Integer.class,
+            employeeId);
+    assertThat(outboxCount).isEqualTo(2);
   }
 
   @Test
@@ -296,6 +314,112 @@ class AttendanceEventIntegrationTests {
     mockMvc
         .perform(withKioskHeaders(request, otherDevice, otherCredential, otherSecret))
         .andExpect(status().isForbidden());
+  }
+
+
+  @Test
+  void optedOutEmployeesDoNotReceiveAttendanceEmail() throws Exception {
+    UUID userId =
+        insertUserAccount(
+            "employee-user-" + UUID.randomUUID() + "@example.test", "EMPLOYEE");
+    jdbc.update("UPDATE employee SET user_account_id = ? WHERE id = ?", userId, employeeId);
+    assertThat(notificationPreferences.emailEnabled(userId)).isTrue();
+    notificationPreferences.setEmailEnabled(userId, false);
+    assertThat(notificationPreferences.emailEnabled(userId)).isFalse();
+
+    var challenge = createChallenge("CHECK_IN");
+    appendEvent(
+            challenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    Integer outboxCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox WHERE attendance_event_id IN "
+                + "(SELECT id FROM attendance_event WHERE employee_id = ?)",
+            Integer.class,
+            employeeId);
+    assertThat(outboxCount).isZero();
+  }
+
+  @Test
+  void policyDrivenLateArrivalAlertsAreQueuedOnlyForActiveHrRecipients() throws Exception {
+    UUID hrUserId =
+        insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID disabledHrUserId =
+        insertUserAccount("disabled-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    jdbc.update(
+        "UPDATE user_account SET status = 'DISABLED' WHERE id = ?", disabledHrUserId);
+    var challenge = createChallenge("CHECK_IN");
+    var result =
+        appendEvent(
+                challenge.challengeId(),
+                UUID.randomUUID(),
+                recognitionAssertion(challenge.challengeId(), employeeId))
+            .andExpect(status().isOk())
+            .andReturn();
+    UUID eventId =
+        UUID.fromString(
+            mapper.readTree(result.getResponse().getContentAsString()).path("eventId").asText());
+
+    notificationOutbox.enqueueLateArrivalAlert(
+        eventId, "LATE_ARRIVAL");
+
+    Integer hrNotifications =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM notification_outbox
+            WHERE attendance_event_id = ?
+              AND notification_type = 'ATTENDANCE_LATE'
+              AND recipient_email = (SELECT email FROM user_account WHERE id = ?)
+            """,
+            Integer.class,
+            eventId,
+            hrUserId);
+    assertThat(hrNotifications).isEqualTo(1);
+    Integer disabledHrNotifications =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM notification_outbox
+            WHERE attendance_event_id = ?
+              AND notification_type = 'ATTENDANCE_LATE'
+              AND recipient_email = (SELECT email FROM user_account WHERE id = ?)
+            """,
+            Integer.class,
+            eventId,
+            disabledHrUserId);
+    assertThat(disabledHrNotifications).isZero();
+    String payload =
+        jdbc.queryForObject(
+            "SELECT payload::text FROM notification_outbox WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            String.class,
+            eventId);
+    assertThat(payload)
+        .contains("employeeName", "Employee arrived after the configured start time.")
+        .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
+  }
+
+  private UUID insertUserAccount(String email, String roleCode) {
+    UUID userId = UUID.randomUUID();
+    String username = "test-" + userId.toString().substring(0, 12);
+    jdbc.update(
+        """
+        INSERT INTO user_account (
+          id, username, username_normalized, email, email_normalized, password_hash, status
+        ) VALUES (?, ?, ?, ?, ?, 'test-only-password-hash', 'ACTIVE')
+        """,
+        userId,
+        username,
+        username.toUpperCase(),
+        email,
+        email.toLowerCase());
+    UUID roleId =
+        jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
+    jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
+    return userId;
   }
 
   private Challenge createChallenge(String action) throws Exception {
