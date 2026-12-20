@@ -105,3 +105,5 @@ CI jobs, dependency vulnerability scanning, SBOM artifacts and recommended GitHu
 Attendance challenge and immutable event ingestion are documented in [the attendance event API guide](docs/api/ATTENDANCE_EVENT_API.md).
 
 Email notification delivery uses the transactional SMTP outbox documented in [NOTIFICATIONS.md](docs/NOTIFICATIONS.md).
+
+Kiosk heartbeat authentication, freshness and failure behavior are documented in [KIOSK_HEARTBEAT.md](docs/api/KIOSK_HEARTBEAT.md).

@@ -325,6 +325,71 @@ class KioskAuthenticationIntegrationTests {
         .andExpect(jsonPath("$.kioskId").value(kioskId.toString()));
   }
 
+
+  @Test
+  void heartbeatRejectsUnauthenticatedInactiveAndMalformedSoftwareVersions() throws Exception {
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    String issued =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                    .header("Authorization", "Bearer " + adminToken))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    UUID credentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
+    String secret = extractJsonString(issued, "secret");
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosk/heartbeat")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"softwareVersion\":\"1.2.3\"}"))
+        .andExpect(status().isUnauthorized());
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosk/heartbeat")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, credentialId.toString())
+                .header(SECRET_HEADER, secret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"softwareVersion\":\"1.2.3\\nInjected\"}"))
+        .andExpect(status().isBadRequest());
+
+    Integer lastSeenCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM kiosk WHERE id = ? AND last_seen_at IS NOT NULL",
+            Integer.class,
+            kioskId);
+    org.junit.jupiter.api.Assertions.assertEquals(0, lastSeenCount);
+
+    jdbc.update(
+        "UPDATE kiosk SET status = 'SUSPENDED', suspended_at = CURRENT_TIMESTAMP WHERE id = ?",
+        kioskId);
+    mockMvc
+        .perform(
+            post("/api/v1/kiosk/heartbeat")
+                .header(DEVICE_HEADER, deviceId())
+                .header(CREDENTIAL_HEADER, credentialId.toString())
+                .header(SECRET_HEADER, secret)
+                .header(TIMESTAMP_HEADER, Instant.now().toString())
+                .header(NONCE_HEADER, UUID.randomUUID().toString())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"softwareVersion\":\"1.2.4\"}"))
+        .andExpect(status().isUnauthorized());
+
+    lastSeenCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM kiosk WHERE id = ? AND last_seen_at IS NOT NULL",
+            Integer.class,
+            kioskId);
+    org.junit.jupiter.api.Assertions.assertEquals(0, lastSeenCount);
+  }
+
   private void insertAccount(UUID accountId, String username) {
     jdbc.update(
         """

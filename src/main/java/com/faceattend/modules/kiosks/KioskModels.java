@@ -1,6 +1,8 @@
 package com.faceattend.modules.kiosks;
 
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -13,7 +15,9 @@ public final class KioskModels {
   public record KioskCredentialResponse(UUID credentialId, String secret, Instant issuedAt) {}
 
   public record HeartbeatRequest(
-      @jakarta.validation.constraints.Size(max = 100) String softwareVersion) {}
+      @Size(max = 100)
+          @Pattern(regexp = "^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$")
+          String softwareVersion) {}
 
   public record HeartbeatResponse(UUID kioskId, Instant lastSeenAt, String softwareVersion) {}
 
