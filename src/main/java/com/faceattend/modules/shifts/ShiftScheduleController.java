@@ -33,9 +33,12 @@ import org.springframework.web.bind.annotation.RestController;
 @Validated
 public class ShiftScheduleController {
   private final ShiftScheduleService service;
+  private final ShiftAssignmentService assignments;
 
-  public ShiftScheduleController(ShiftScheduleService service) {
+  public ShiftScheduleController(
+      ShiftScheduleService service, ShiftAssignmentService assignments) {
     this.service = service;
+    this.assignments = assignments;
   }
 
   @PostMapping
@@ -86,14 +89,14 @@ public class ShiftScheduleController {
   public ShiftAssignmentView createAssignment(
       @Valid @RequestBody ShiftAssignmentWriteRequest request,
       @AuthenticationPrincipal Principal actor) {
-    return service.createAssignment(request, actor);
+    return assignments.createAssignment(request, actor);
   }
 
   @GetMapping("/assignments")
   public List<ShiftAssignmentView> listAssignments(
       @RequestParam(required = false) UUID employeeId,
       @RequestParam(required = false) UUID departmentId) {
-    return service.listAssignments(employeeId, departmentId);
+    return assignments.listAssignments(employeeId, departmentId);
   }
 
   @PostMapping("/assignments/{assignmentId}/close")
@@ -101,18 +104,18 @@ public class ShiftScheduleController {
       @PathVariable UUID assignmentId,
       @Valid @RequestBody ShiftAssignmentCloseRequest request,
       @AuthenticationPrincipal Principal actor) {
-    return service.closeAssignment(assignmentId, request, actor);
+    return assignments.closeAssignment(assignmentId, request, actor);
   }
 
   @GetMapping("/resolve")
   public ResolvedShiftView resolve(
       @RequestParam UUID employeeId, @RequestParam LocalDate workDate) {
-    return service.resolve(employeeId, workDate);
+    return assignments.resolve(employeeId, workDate);
   }
 
   @GetMapping("/resolve-at")
   public ResolvedShiftView resolveAt(
       @RequestParam UUID employeeId, @RequestParam Instant at) {
-    return service.resolveForInstant(employeeId, at);
+    return assignments.resolveForInstant(employeeId, at);
   }
 }
