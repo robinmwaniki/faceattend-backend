@@ -8,6 +8,7 @@ All endpoints require an authenticated HR Manager or Super Admin. Employee and k
 
 ## Endpoints
 
+- `GET /api/v1/admin/attendance-sessions?fromDate=2026-12-01&toDate=2026-12-20&employeeReference={uuid}&status=CLOSED&page=0&size=25` — find sessions eligible for review. The date range is inclusive and limited to 367 days.
 - `POST /api/v1/admin/attendance-corrections` — request a check-in or check-out timestamp correction.
 - `GET /api/v1/admin/attendance-corrections?status=PENDING&page=0&size=25` — list correction requests, optionally filtered by status.
 - `GET /api/v1/admin/attendance-corrections/{correctionId}` — retrieve the audit record.
@@ -44,7 +45,7 @@ Review request:
 - The request stores the before value, requested value, reason, requester and correlation ID. A reviewer must be a different HR user.
 - Approval updates only the effective `attendance_session` timestamp. Rejection leaves the session unchanged. Both decisions record reviewer, decision time and optional note.
 - The original `attendance_event` rows are never edited or deleted. Their original timestamps and raw schedule metrics remain available as evidence.
-- `attendance_session_summary` exposes original event timestamps, effective session timestamps, raw metrics, recalculated effective metrics and correction flags. HR reporting should use the effective metrics while retaining raw values for traceability.
+- `GET /api/v1/admin/attendance-sessions` reads `attendance_session_summary` and exposes original event timestamps, effective session timestamps, raw metrics, recalculated effective metrics and correction flags. HR reporting should use the effective metrics while retaining raw values for traceability.
 - Every request, approval and rejection is written to the audit chain. Correction records cannot be deleted or edited after their one permitted transition from PENDING to APPROVED/REJECTED.
 - Corrections do not automatically trigger disciplinary action. The workflow records the reviewed time adjustment; HR remains responsible for any separate employment decision.
 
