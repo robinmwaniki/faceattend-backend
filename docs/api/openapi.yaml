@@ -33,43 +33,7 @@ paths:
       description: |
         Returns safe aggregate health information. Process liveness and
         dependency readiness are available through dedicated probe endpoints.
-    
-  parameters:
-    KioskDeviceId:
-      name: X-Kiosk-Device-ID
-      in: header
-      required: true
-      schema:
-        type: string
-    KioskCredentialId:
-      name: X-Kiosk-Credential-ID
-      in: header
-      required: true
-      schema:
-        type: string
-        format: uuid
-    KioskSecret:
-      name: X-Kiosk-Secret
-      in: header
-      required: true
-      schema:
-        type: string
-        format: password
-    KioskTimestamp:
-      name: X-Kiosk-Timestamp
-      in: header
-      required: true
-      schema:
-        type: string
-        format: date-time
-    KioskNonce:
-      name: X-Kiosk-Nonce
-      in: header
-      required: true
-      schema:
-        type: string
-        format: uuid
-  responses:
+      responses:
         "200":
           description: The application reports UP
           headers:
@@ -801,6 +765,41 @@ components:
   headers:
     CorrelationId:
       description: Server-generated correlation identifier for logs and audit records.
+      required: true
+      schema:
+        type: string
+        format: uuid
+  parameters:
+    KioskDeviceId:
+      name: X-Kiosk-Device-ID
+      in: header
+      required: true
+      schema:
+        type: string
+    KioskCredentialId:
+      name: X-Kiosk-Credential-ID
+      in: header
+      required: true
+      schema:
+        type: string
+        format: uuid
+    KioskSecret:
+      name: X-Kiosk-Secret
+      in: header
+      required: true
+      schema:
+        type: string
+        format: password
+    KioskTimestamp:
+      name: X-Kiosk-Timestamp
+      in: header
+      required: true
+      schema:
+        type: string
+        format: date-time
+    KioskNonce:
+      name: X-Kiosk-Nonce
+      in: header
       required: true
       schema:
         type: string
