@@ -157,7 +157,9 @@ class AttendanceEventIntegrationTests {
             employeeId);
     assertThat(eventCount).isEqualTo(1);
     assertThatThrownBy(
-            () -> jdbc.update("UPDATE attendance_event SET action = 'CHECK_OUT' WHERE id = ?", eventId))
+            () ->
+                jdbc.update(
+                    "UPDATE attendance_event SET action = 'CHECK_OUT' WHERE id = ?", eventId))
         .hasMessageContaining("attendance_event rows are immutable");
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
@@ -220,7 +222,10 @@ class AttendanceEventIntegrationTests {
             recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isOk());
 
-    appendEvent(challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
+    appendEvent(
+            challenge.challengeId(),
+            key,
+            recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isConflict());
   }
 
