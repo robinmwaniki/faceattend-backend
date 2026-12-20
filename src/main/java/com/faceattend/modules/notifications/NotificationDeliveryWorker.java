@@ -56,27 +56,48 @@ public class NotificationDeliveryWorker {
   }
 
   private void deliver(NotificationOutboxRepository.OutboxMessage message) {
+    String body;
     try {
       validateRecipient(message.recipientEmail());
-      SimpleMailMessage email = new SimpleMailMessage();
-      email.setFrom(senderAddress);
-      email.setTo(message.recipientEmail());
-      email.setSubject(message.subject());
-      email.setText(renderBody(message));
-      mailSender.send(email);
-      outbox.markSent(message.id());
+      body = renderBody(message);
     } catch (InvalidRecipientException exception) {
       outbox.markFailure(message.id(), message.attemptCount(), "INVALID_RECIPIENT", true);
       LOGGER.warn("Notification {} failed recipient validation", message.id());
+      return;
+    } catch (RuntimeException exception) {
+      outbox.markFailure(
+          message.id(), message.attemptCount(), "INVALID_NOTIFICATION_PAYLOAD", true);
+      LOGGER.warn("Notification {} contains an invalid payload", message.id());
+      return;
+    }
+
+    SimpleMailMessage email = new SimpleMailMessage();
+    email.setFrom(senderAddress);
+    email.setTo(message.recipientEmail());
+    email.setSubject(message.subject());
+    email.setText(body);
+    try {
+      mailSender.send(email);
     } catch (MailAuthenticationException exception) {
       outbox.markFailure(message.id(), message.attemptCount(), "SMTP_AUTH_FAILED", true);
       LOGGER.error("Notification {} failed SMTP authentication", message.id());
+      return;
     } catch (MailException exception) {
       outbox.markFailure(message.id(), message.attemptCount(), "SMTP_DELIVERY_FAILED", false);
       LOGGER.warn("Notification {} encountered a transient SMTP delivery failure", message.id());
+      return;
     } catch (RuntimeException exception) {
-      outbox.markFailure(message.id(), message.attemptCount(), "INVALID_NOTIFICATION_PAYLOAD", true);
-      LOGGER.warn("Notification {} contains an invalid payload", message.id());
+      outbox.markFailure(message.id(), message.attemptCount(), "SMTP_DELIVERY_FAILED", false);
+      LOGGER.warn("Notification {} encountered an unexpected delivery failure", message.id());
+      return;
+    }
+
+    try {
+      outbox.markSent(message.id());
+    } catch (RuntimeException exception) {
+      // The SMTP server may already have accepted the message. Leave the lease to expire rather
+      // than marking a possibly delivered message as a permanent content failure.
+      LOGGER.error("Notification {} was sent but its outbox status could not be updated", message.id());
     }
   }
 
