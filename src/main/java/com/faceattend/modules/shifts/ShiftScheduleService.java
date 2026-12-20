@@ -15,7 +15,6 @@ import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Time;
-import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -36,7 +35,7 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class ShiftScheduleService {
   public static final String BUSINESS_TIME_ZONE = "Africa/Nairobi";
-  private static final ZoneId BUSINESS_ZONE = ZoneId.of(BUSINESS_TIME_ZONE);
+  private static final ZoneId BUSINESS_ZONE = ShiftScheduleCalculator.BUSINESS_ZONE;
   private static final LocalDate MAX_DATE = LocalDate.of(9999, 12, 31);
   private static final int MAX_PAGE_SIZE = 100;
 
@@ -413,7 +412,8 @@ public class ShiftScheduleService {
           false, false, null, null, null, null, null, null, null, 0, false);
     }
 
-    boolean workingDay = isWorkingDay(assignment.workingDaysMask(), workDate.getDayOfWeek());
+    boolean workingDay =
+        ShiftScheduleCalculator.isWorkingDay(assignment.workingDaysMask(), workDate.getDayOfWeek());
     boolean scheduled = workingDay && !holiday;
     if (!scheduled) {
       return new ResolvedShiftView(
@@ -436,11 +436,12 @@ public class ShiftScheduleService {
           assignment.endTime().isBefore(assignment.startTime()));
     }
 
-    boolean overnight = assignment.endTime().isBefore(assignment.startTime());
-    LocalDate endDate = overnight ? workDate.plusDays(1) : workDate;
-    Instant startAt = workDate.atTime(assignment.startTime()).atZone(BUSINESS_ZONE).toInstant();
-    Instant endAt = endDate.atTime(assignment.endTime()).atZone(BUSINESS_ZONE).toInstant();
-    Instant graceDeadline = startAt.plusSeconds(assignment.gracePeriodMinutes() * 60L);
+    ShiftScheduleCalculator.ShiftWindow window =
+        ShiftScheduleCalculator.calculate(
+            workDate,
+            assignment.startTime(),
+            assignment.endTime(),
+            assignment.gracePeriodMinutes());
     return new ResolvedShiftView(
         employeeId,
         workDate,
@@ -454,11 +455,11 @@ public class ShiftScheduleService {
         assignment.scheduleCode(),
         assignment.startTime(),
         assignment.endTime(),
-        startAt,
-        endAt,
-        graceDeadline,
+        window.startAt(),
+        window.endAt(),
+        window.graceDeadline(),
         assignment.gracePeriodMinutes(),
-        overnight);
+        window.overnight());
   }
 
   @PreAuthorize("@authorizationPolicy.canManageEmployees(authentication)")
@@ -730,6 +731,13 @@ public class ShiftScheduleService {
     if (request.startTime().equals(request.endTime())) {
       throw badRequest("Shift start and end times must differ; 24-hour shifts are not supported");
     }
+    long durationMinutes = ChronoUnit.MINUTES.between(request.startTime(), request.endTime());
+    if (durationMinutes <= 0) {
+      durationMinutes += 24 * 60;
+    }
+    if (request.gracePeriodMinutes() > durationMinutes) {
+      throw badRequest("Grace period cannot exceed the scheduled shift duration");
+    }
     List<Integer> days = request.workingDays().stream().distinct().sorted().toList();
     if (days.size() != request.workingDays().size()) {
       throw badRequest("Working days must not contain duplicates");
@@ -789,10 +797,6 @@ public class ShiftScheduleService {
     if (page < 0 || page > 100000 || size < 1 || size > MAX_PAGE_SIZE) {
       throw badRequest("Invalid pagination parameters");
     }
-  }
-
-  private static boolean isWorkingDay(int mask, DayOfWeek dayOfWeek) {
-    return (mask & (1 << (dayOfWeek.getValue() - 1))) != 0;
   }
 
   private static List<Integer> workingDaysFromMask(int mask) {
