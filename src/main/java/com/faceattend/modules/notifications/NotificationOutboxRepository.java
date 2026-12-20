@@ -18,7 +18,8 @@ public class NotificationOutboxRepository {
       JdbcTemplate jdbc,
       @Value("${faceattend.notifications.retry-base-seconds:30}") int retryBaseSeconds,
       @Value("${faceattend.notifications.retry-max-seconds:3600}") int retryMaxSeconds,
-      @Value("${faceattend.notifications.processing-lease-seconds:300}") int processingLeaseSeconds) {
+      @Value("${faceattend.notifications.processing-lease-seconds:300}")
+          int processingLeaseSeconds) {
     this.jdbc = jdbc;
     this.retryBaseSeconds = Math.max(1, retryBaseSeconds);
     this.retryMaxSeconds = Math.max(this.retryBaseSeconds, retryMaxSeconds);
