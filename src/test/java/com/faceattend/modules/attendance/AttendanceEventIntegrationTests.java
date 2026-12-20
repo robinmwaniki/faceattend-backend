@@ -238,6 +238,34 @@ class AttendanceEventIntegrationTests {
   }
 
   @Test
+  void recognitionAssertionCannotOutliveItsBackendChallenge() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    Instant issuedAt = Instant.now();
+    String assertion =
+        recognitionAssertion(
+            challenge.challengeId(),
+            employeeId,
+            issuedAt,
+            challenge.expiresAt().plusSeconds(1));
+
+    appendEvent(challenge.challengeId(), UUID.randomUUID(), assertion)
+        .andExpect(status().isUnprocessableEntity());
+
+    Integer consumed =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_challenge WHERE id = ? AND consumed_at IS NOT NULL",
+            Integer.class,
+            challenge.challengeId());
+    Integer events =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE challenge_id = ?",
+            Integer.class,
+            challenge.challengeId());
+    org.junit.jupiter.api.Assertions.assertEquals(0, consumed);
+    org.junit.jupiter.api.Assertions.assertEquals(0, events);
+  }
+
+  @Test
   void idempotencyKeyCannotBeReusedForAnotherAssertion() throws Exception {
     var challenge = createChallenge("CHECK_IN");
     UUID key = UUID.randomUUID();
@@ -495,6 +523,12 @@ class AttendanceEventIntegrationTests {
   private String recognitionAssertion(UUID challengeId, UUID employeeReference)
       throws Exception {
     Instant issuedAt = Instant.now();
+    return recognitionAssertion(challengeId, employeeReference, issuedAt, issuedAt.plusSeconds(20));
+  }
+
+  private String recognitionAssertion(
+      UUID challengeId, UUID employeeReference, Instant issuedAt, Instant expiresAt)
+      throws Exception {
     Map<String, Object> payload =
         Map.of(
             "contractVersion", "1",
@@ -506,7 +540,7 @@ class AttendanceEventIntegrationTests {
             "match", "MATCH",
             "liveness", "PASS",
             "issuedAt", issuedAt.toString(),
-            "expiresAt", issuedAt.plusSeconds(20).toString());
+            "expiresAt", expiresAt.toString());
     String header =
         mapper.writeValueAsString(
             Map.of("alg", "EdDSA", "typ", "JWT", "kid", RECOGNITION_KEY_ID));
