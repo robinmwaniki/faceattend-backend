@@ -345,7 +345,12 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void policyDrivenLateArrivalAlertsAreQueuedOnlyForActiveHrRecipients() throws Exception {
-    UUID hrUserId = insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID hrUserId =
+        insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID disabledHrUserId =
+        insertUserAccount("disabled-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    jdbc.update(
+        "UPDATE user_account SET status = 'DISABLED' WHERE id = ?", disabledHrUserId);
     var challenge = createChallenge("CHECK_IN");
     var result =
         appendEvent(
@@ -374,6 +379,27 @@ class AttendanceEventIntegrationTests {
             eventId,
             hrUserId);
     assertThat(hrNotifications).isEqualTo(1);
+    Integer disabledHrNotifications =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM notification_outbox
+            WHERE attendance_event_id = ?
+              AND notification_type = 'ATTENDANCE_LATE'
+              AND recipient_email = (SELECT email FROM user_account WHERE id = ?)
+            """,
+            Integer.class,
+            eventId,
+            disabledHrUserId);
+    assertThat(disabledHrNotifications).isZero();
+    String payload =
+        jdbc.queryForObject(
+            "SELECT payload::text FROM notification_outbox WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            String.class,
+            eventId);
+    assertThat(payload)
+        .contains("employeeName", "LATE_ARRIVAL")
+        .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
   }
 
   private UUID insertUserAccount(String email, String roleCode) {
