@@ -401,7 +401,7 @@ public class ShiftScheduleService {
   @PreAuthorize("@authorizationPolicy.canManageEmployees(authentication)")
   @Transactional(readOnly = true)
   public ResolvedShiftView resolve(UUID employeeId, LocalDate workDate) {
-    EmployeeScheduleContext employee = findEmployeeContext(employeeId);
+    EmployeeScheduleContext employee = findEmployeeContext(employeeId, workDate);
     AssignmentSchedule assignment =
         findEffectiveAssignment(employeeId, employee.departmentId(), workDate);
     String holidayName = findHolidayName(workDate, employee.departmentId());
@@ -649,7 +649,25 @@ public class ShiftScheduleService {
     }
   }
 
-  private EmployeeScheduleContext findEmployeeContext(UUID employeeId) {
+  private EmployeeScheduleContext findEmployeeContext(UUID employeeId, LocalDate workDate) {
+    List<EmployeeScheduleContext> historicalDepartment =
+        jdbc.query(
+            """
+            SELECT department_id
+            FROM employee_department_history
+            WHERE employee_id = ? AND effective_from <= ?
+              AND (effective_to IS NULL OR effective_to >= ?)
+            ORDER BY effective_from DESC
+            LIMIT 1
+            """,
+            (rs, row) ->
+                new EmployeeScheduleContext(rs.getObject("department_id", UUID.class)),
+            employeeId,
+            Date.valueOf(workDate),
+            Date.valueOf(workDate));
+    if (!historicalDepartment.isEmpty()) {
+      return historicalDepartment.getFirst();
+    }
     return jdbc.query(
             "SELECT department_id FROM employee WHERE id = ?",
             (rs, row) ->
