@@ -40,7 +40,7 @@ public class NotificationOutboxService {
         jdbc.query(
             """
             SELECT e.first_name, e.last_name,
-                   COALESCE(NULLIF(trim(e.work_email), ''), ua.email) AS recipient_email,
+                   COALESCE(NULLIF(trim(e.work_email), ''), NULLIF(trim(ua.email), '')) AS recipient_email,
                    k.location,
                    COALESCE(employee_preference.email_enabled,
                             user_preference.email_enabled, TRUE) AS email_enabled
