@@ -139,6 +139,13 @@ class AttendanceEventIntegrationTests {
     JsonNode checkInResponse = mapper.readTree(checkIn.getResponse().getContentAsString());
     UUID eventId = UUID.fromString(checkInResponse.path("eventId").asText());
     assertThat(checkInResponse.path("duplicate").asBoolean()).isFalse();
+    Integer auditEvents =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM audit_event WHERE target_id = ? AND correlation_id = ?",
+            Integer.class,
+            eventId,
+            checkInResponse.path("correlationId").asText());
+    assertThat(auditEvents).isEqualTo(1);
 
     var duplicate =
         appendEvent(checkInChallenge.challengeId(), checkInKey, checkInAssertion)
