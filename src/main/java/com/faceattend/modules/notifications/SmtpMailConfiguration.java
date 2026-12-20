@@ -35,6 +35,7 @@ public class SmtpMailConfiguration {
         || isBlank(from)
         || port < 1
         || port > 65535
+        || (!startTlsEnabled && !sslEnabled)
         || (startTlsRequired && !startTlsEnabled)
         || (sslEnabled && startTlsEnabled)) {
       throw new IllegalStateException(
