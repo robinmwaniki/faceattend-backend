@@ -498,6 +498,29 @@ class AttendanceEventIntegrationTests {
     assertThat(summary.get("late_minutes")).isEqualTo(checkIn.path("lateMinutes").asInt());
     assertThat(summary.get("early_departure_minutes"))
         .isEqualTo(checkOut.path("earlyDepartureMinutes").asInt());
+
+    Integer lateAlerts =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            Integer.class,
+            UUID.fromString(checkIn.path("eventId").asText()));
+    Integer earlyAlerts =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'HR_ATTENDANCE_ALERT'",
+            Integer.class,
+            UUID.fromString(checkOut.path("eventId").asText()));
+    assertThat(lateAlerts).isEqualTo(1);
+    assertThat(earlyAlerts).isEqualTo(1);
+    String earlyAlertPayload =
+        jdbc.queryForObject(
+            "SELECT payload::text FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'HR_ATTENDANCE_ALERT'",
+            String.class,
+            UUID.fromString(checkOut.path("eventId").asText()));
+    assertThat(earlyAlertPayload)
+        .contains("earlyDepartureMinutes", "Employee left before the configured shift end.");
   }
 
   @Test
