@@ -2,7 +2,6 @@ package com.faceattend.modules.notifications;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.faceattend.modules.attendance.AttendanceModels.AttendanceAction;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -32,7 +31,7 @@ public class NotificationOutboxService {
       UUID attendanceEventId,
       UUID employeeId,
       UUID kioskId,
-      AttendanceAction action,
+      String action,
       Instant occurredAt) {
     List<EmployeeRecipient> recipients =
         jdbc.query(
@@ -72,7 +71,7 @@ public class NotificationOutboxService {
     }
 
     String type =
-        action == AttendanceAction.CHECK_IN
+        "CHECK_IN".equals(action)
             ? "ATTENDANCE_CHECKED_IN"
             : "ATTENDANCE_CHECKED_OUT";
     Map<String, Object> payload =
@@ -80,7 +79,7 @@ public class NotificationOutboxService {
             "employeeName",
             displayName(recipient.firstName(), recipient.lastName()),
             "action",
-            action.name(),
+            action,
             "occurredAt",
             occurredAt.toString(),
             "kioskLocation",
