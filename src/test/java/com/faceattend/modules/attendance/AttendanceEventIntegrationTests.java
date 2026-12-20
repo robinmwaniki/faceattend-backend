@@ -198,6 +198,34 @@ class AttendanceEventIntegrationTests {
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
 
+    UUID overrideScheduleId = UUID.randomUUID();
+    String overrideScheduleCode =
+        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        """,
+        overrideScheduleId,
+        overrideScheduleCode,
+        Time.valueOf(shiftStart),
+        Time.valueOf(localNow.plusMinutes(2)),
+        scheduleActor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        overrideScheduleId,
+        employeeId,
+        java.sql.Date.valueOf(workDate),
+        scheduleActor);
+
     var checkOutChallenge = createChallenge("CHECK_OUT");
     UUID checkOutKey = UUID.randomUUID();
     appendEvent(
@@ -417,11 +445,11 @@ class AttendanceEventIntegrationTests {
         INSERT INTO shift_schedule_assignment (
           id, shift_schedule_id, employee_id, department_id,
           effective_from, effective_to, created_by_user_id
-        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        ) VALUES (?, ?, NULL, ?, ?, NULL, ?)
         """,
         UUID.randomUUID(),
         scheduleId,
-        employeeId,
+        departmentId,
         java.sql.Date.valueOf(workDate),
         scheduleActor);
 
@@ -440,7 +468,7 @@ class AttendanceEventIntegrationTests {
     assertThat(checkIn.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
     assertThat(checkIn.path("workDate").asText()).isEqualTo(workDate.toString());
     assertThat(checkIn.path("lateMinutes").asInt()).isGreaterThan(0);
-    assertThat(checkIn.path("earlyDepartureMinutes").isNull()).isTrue();
+    assertThat(checkIn.path("earlyDepartureMinutes").asInt(-1)).isEqualTo(-1);
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     var checkOutResult =
@@ -457,7 +485,8 @@ class AttendanceEventIntegrationTests {
     assertThat(checkOut.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
     assertThat(checkOut.path("workDate").asText()).isEqualTo(workDate.toString());
     assertThat(checkOut.path("earlyDepartureMinutes").asInt()).isGreaterThan(0);
-    assertThat(checkOut.path("lateMinutes").isNull()).isTrue();
+    assertThat(checkOut.path("lateMinutes").asInt(-1)).isEqualTo(-1);
+    assertThat(checkOut.path("earlyDepartureMinutes").asInt()).isGreaterThan(100);
 
     var summary =
         jdbc.queryForMap(
