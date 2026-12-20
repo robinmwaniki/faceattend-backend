@@ -1,9 +1,9 @@
 package com.faceattend.modules.notifications;
 
-import java.nio.charset.StandardCharsets;
-import java.util.Properties;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
+import java.nio.charset.StandardCharsets;
+import java.util.Properties;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
