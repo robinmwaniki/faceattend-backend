@@ -80,7 +80,7 @@ public class AttendanceSessionQueryService {
             FROM attendance_session_summary
             """
                 + where
-                + " ORDER BY work_date DESC, effective_started_at DESC, id DESC LIMIT ? OFFSET ?",
+                + " ORDER BY s.work_date DESC, s.effective_started_at DESC, s.id DESC LIMIT ? OFFSET ?",
             (rs, row) ->
                 new AttendanceSessionSummaryResponse(
                     rs.getObject("id", UUID.class),
