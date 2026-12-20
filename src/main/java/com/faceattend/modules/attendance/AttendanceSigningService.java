@@ -51,7 +51,8 @@ public class AttendanceSigningService {
       @Value("${faceattend.attendance.challenge.key-id:}") String challengeKeyId,
       @Value("${faceattend.attendance.recognition.public-key:}") String recognitionPublicKey,
       @Value("${faceattend.attendance.recognition.key-id:}") String recognitionKeyId,
-      @Value("${faceattend.attendance.recognition.allowed-model-versions:}") String allowedModelVersions) {
+      @Value("${faceattend.attendance.recognition.allowed-model-versions:}")
+          String allowedModelVersions) {
     this.objectMapper = objectMapper;
     this.challengePrivateKey = challengePrivateKey;
     this.challengeKeyId = challengeKeyId;
@@ -91,7 +92,9 @@ public class AttendanceSigningService {
   }
 
   public VerifiedRecognitionAssertion verifyRecognitionAssertion(String compactJws) {
-    if (isBlank(recognitionPublicKey) || isBlank(recognitionKeyId) || isBlank(allowedModelVersions)) {
+    if (isBlank(recognitionPublicKey)
+        || isBlank(recognitionKeyId)
+        || isBlank(allowedModelVersions)) {
       throw new ResponseStatusException(
           HttpStatus.SERVICE_UNAVAILABLE, "Recognition assertion verification is not configured");
     }
@@ -145,7 +148,9 @@ public class AttendanceSigningService {
       if (modelVersion.isBlank()
           || !modelVersion.equals(modelVersion.trim())
           || modelVersion.length() > 64
-          || java.util.Arrays.stream(allowedModelVersions.split(",")).map(String::trim).noneMatch(modelVersion::equals)) {
+          || java.util.Arrays.stream(allowedModelVersions.split(","))
+                  .map(String::trim)
+                  .noneMatch(modelVersion::equals)) {
         throw invalidAssertion();
       }
 
