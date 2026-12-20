@@ -78,6 +78,7 @@
             RETURNS trigger AS $attendance$
             BEGIN
                 RAISE EXCEPTION 'attendance_event rows are immutable';
+                RETURN OLD;
             END;
             $attendance$ LANGUAGE plpgsql;
         </sql>
