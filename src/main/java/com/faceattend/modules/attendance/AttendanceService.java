@@ -1,6 +1,5 @@
 package com.faceattend.modules.attendance;
 
-import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceAction;
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceChallengeRequest;
 import com.faceattend.modules.attendance.AttendanceModels.AttendanceChallengeResponse;
@@ -98,8 +97,7 @@ public class AttendanceService {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Challenge is not bound to this kiosk");
     }
     if (!challenge.employeeId().equals(assertion.employeeReference())
-        || !challenge.id().equals(assertion.challengeId())
-        || !challenge.action().equals(assertionAction(assertion, challenge.action()))) {
+        || !challenge.id().equals(assertion.challengeId())) {
       throw invalidRecognitionResult();
     }
     if (challenge.consumedAt() != null || !challenge.expiresAt().isAfter(now)) {
@@ -310,13 +308,6 @@ public class AttendanceService {
         existing.kioskId(),
         existing.correlationId(),
         true);
-  }
-
-  private static AttendanceAction assertionAction(
-      AttendanceSigningService.VerifiedRecognitionAssertion assertion, AttendanceAction challengeAction) {
-    // The assertion is cryptographically bound to the challenge ID. Action is taken only from
-    // the backend's stored challenge, never from the kiosk request or recognition payload.
-    return challengeAction;
   }
 
   private static ResponseStatusException invalidRecognitionResult() {
