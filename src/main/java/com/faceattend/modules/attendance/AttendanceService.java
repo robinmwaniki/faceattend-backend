@@ -60,14 +60,15 @@ public class AttendanceService {
 
     jdbc.update(
         """
-        INSERT INTO attendance_challenge (id, kiosk_id, employee_id, action, expires_at)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO attendance_challenge (id, kiosk_id, employee_id, action, expires_at, created_at)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
         challengeId,
         kiosk.kioskId(),
         employeeId,
         request.action().name(),
-        java.sql.Timestamp.from(expiresAt));
+        java.sql.Timestamp.from(expiresAt),
+        java.sql.Timestamp.from(issuedAt));
     return new AttendanceChallengeResponse(challengeId, token, expiresAt, request.action());
   }
 
@@ -99,7 +100,9 @@ public class AttendanceService {
       throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Challenge is not bound to this kiosk");
     }
     if (!challenge.employeeId().equals(assertion.employeeReference())
-        || !challenge.id().equals(assertion.challengeId())) {
+        || !challenge.id().equals(assertion.challengeId())
+        || assertion.issuedAt().isBefore(challenge.createdAt())
+        || assertion.issuedAt().isAfter(challenge.expiresAt())) {
       throw invalidRecognitionResult();
     }
     if (challenge.consumedAt() != null || !challenge.expiresAt().isAfter(now)) {
@@ -257,7 +260,7 @@ public class AttendanceService {
     return jdbc
         .query(
             """
-            SELECT id, kiosk_id, employee_id, action, expires_at, consumed_at
+            SELECT id, kiosk_id, employee_id, action, expires_at, consumed_at, created_at
             FROM attendance_challenge
             WHERE id = ?
             FOR UPDATE
@@ -271,7 +274,8 @@ public class AttendanceService {
                     rs.getTimestamp("expires_at").toInstant(),
                     rs.getTimestamp("consumed_at") == null
                         ? null
-                        : rs.getTimestamp("consumed_at").toInstant()),
+                        : rs.getTimestamp("consumed_at").toInstant(),
+                    rs.getTimestamp("created_at").toInstant()),
             challengeId)
         .stream()
         .findFirst()
@@ -344,7 +348,8 @@ public class AttendanceService {
       UUID employeeId,
       AttendanceAction action,
       Instant expiresAt,
-      Instant consumedAt) {}
+      Instant consumedAt,
+      Instant createdAt) {}
 
   private record ExistingEvent(
       UUID id,
