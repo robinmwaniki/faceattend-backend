@@ -1,0 +1,199 @@
+package com.faceattend.modules.notifications;
+
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.faceattend.modules.attendance.AttendanceModels.AttendanceAction;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+
+@Service
+public class NotificationOutboxService {
+  private final JdbcTemplate jdbc;
+  private final ObjectMapper objectMapper;
+
+  public NotificationOutboxService(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    this.jdbc = jdbc;
+    this.objectMapper = objectMapper;
+  }
+
+  public void enqueueAttendanceEvent(
+      UUID attendanceEventId,
+      UUID employeeId,
+      UUID kioskId,
+      AttendanceAction action,
+      Instant occurredAt) {
+    List<EmployeeRecipient> recipients =
+        jdbc.query(
+            """
+            SELECT e.first_name, e.last_name, e.work_email, k.location,
+                   COALESCE(employee_preference.email_enabled,
+                            user_preference.email_enabled, TRUE) AS email_enabled
+            FROM employee e
+            JOIN kiosk k ON k.id = ?
+            LEFT JOIN notification_preference employee_preference
+              ON employee_preference.employee_id = e.id
+            LEFT JOIN notification_preference user_preference
+              ON user_preference.user_id = e.user_account_id
+            WHERE e.id = ?
+            """,
+            (rs, row) ->
+                new EmployeeRecipient(
+                    rs.getString("first_name"),
+                    rs.getString("last_name"),
+                    rs.getString("work_email"),
+                    rs.getString("location"),
+                    rs.getBoolean("email_enabled")),
+            kioskId,
+            employeeId);
+    if (recipients.isEmpty()) {
+      return;
+    }
+
+    EmployeeRecipient recipient = recipients.getFirst();
+    if (!recipient.emailEnabled()
+        || recipient.email() == null
+        || recipient.email().isBlank()) {
+      return;
+    }
+
+    String type =
+        action == AttendanceAction.CHECK_IN
+            ? "ATTENDANCE_CHECKED_IN"
+            : "ATTENDANCE_CHECKED_OUT";
+    Map<String, Object> payload =
+        Map.of(
+            "employeeName",
+            (recipient.firstName() + " " + recipient.lastName()).trim(),
+            "action",
+            action.name(),
+            "occurredAt",
+            occurredAt.toString(),
+            "kioskLocation",
+            recipient.kioskLocation());
+    insertOutbox(
+        attendanceEventId,
+        type,
+        recipient.email().trim(),
+        "FaceAttend attendance recorded",
+        payload);
+  }
+
+  public void enqueueLateArrivalAlert(UUID attendanceEventId, String policyReason) {
+    enqueueHrAlert(attendanceEventId, "ATTENDANCE_LATE", policyReason);
+  }
+
+  public void enqueueHrAttendanceAlert(UUID attendanceEventId, String alertReason) {
+    enqueueHrAlert(attendanceEventId, "HR_ATTENDANCE_ALERT", alertReason);
+  }
+
+  private void enqueueHrAlert(UUID eventId, String type, String reason) {
+    if (!"ATTENDANCE_LATE".equals(type) && !"HR_ATTENDANCE_ALERT".equals(type)) {
+      throw new IllegalArgumentException("Unsupported HR notification type");
+    }
+    List<HrAlertDetails> events =
+        jdbc.query(
+            """
+            SELECT e.id AS employee_id, e.first_name, e.last_name, e.employee_number,
+                   ae.action, ae.occurred_at, k.location
+            FROM attendance_event ae
+            JOIN employee e ON e.id = ae.employee_id
+            JOIN kiosk k ON k.id = ae.kiosk_id
+            WHERE ae.id = ?
+            """,
+            (rs, row) ->
+                new HrAlertDetails(
+                    rs.getObject("employee_id", UUID.class),
+                    rs.getString("first_name"),
+                    rs.getString("last_name"),
+                    rs.getString("employee_number"),
+                    rs.getString("action"),
+                    rs.getTimestamp("occurred_at").toInstant(),
+                    rs.getString("location")),
+            eventId);
+    if (events.isEmpty()) {
+      return;
+    }
+    HrAlertDetails event = events.getFirst();
+    List<String> recipients =
+        jdbc.query(
+            """
+            SELECT DISTINCT ua.email
+            FROM user_account ua
+            JOIN user_role ur ON ur.user_id = ua.id
+            JOIN role r ON r.id = ur.role_id
+            LEFT JOIN employee e ON e.user_account_id = ua.id
+            LEFT JOIN notification_preference user_preference
+              ON user_preference.user_id = ua.id
+            LEFT JOIN notification_preference employee_preference
+              ON employee_preference.employee_id = e.id
+            WHERE r.code IN ('HR_MANAGER', 'SUPER_ADMIN')
+              AND ua.status = 'ACTIVE'
+              AND ua.email IS NOT NULL
+              AND length(trim(ua.email)) > 0
+              AND COALESCE(user_preference.email_enabled,
+                           employee_preference.email_enabled, TRUE) = TRUE
+            """,
+            (rs, row) -> rs.getString("email"));
+    Map<String, Object> payload =
+        Map.of(
+            "employeeName", (event.firstName() + " " + event.lastName()).trim(),
+            "employeeNumber", event.employeeNumber(),
+            "action", event.action(),
+            "occurredAt", event.occurredAt().toString(),
+            "kioskLocation", event.kioskLocation(),
+            "alertReason", safeReason(reason));
+    for (String recipient : recipients) {
+      insertOutbox(
+          eventId,
+          type,
+          recipient.trim(),
+          "FaceAttend attendance alert",
+          payload);
+    }
+  }
+
+  private void insertOutbox(
+      UUID eventId, String type, String recipient, String subject, Map<String, Object> payload) {
+    try {
+      jdbc.update(
+          """
+          INSERT INTO notification_outbox (
+            id, attendance_event_id, notification_type, recipient_email, subject, payload
+          ) VALUES (?, ?, ?, ?, ?, ?::jsonb)
+          ON CONFLICT (attendance_event_id, notification_type, recipient_email) DO NOTHING
+          """,
+          UUID.randomUUID(),
+          eventId,
+          type,
+          recipient,
+          subject,
+          objectMapper.writeValueAsString(payload));
+    } catch (JsonProcessingException exception) {
+      throw new IllegalStateException("Unable to serialize notification payload", exception);
+    }
+  }
+
+  private static String safeReason(String value) {
+    if (value == null || value.isBlank()) {
+      return "An attendance exception requires HR review.";
+    }
+    String normalized = value.replaceAll("[\\p{Cntrl}]", " ").trim();
+    return normalized.length() > 250 ? normalized.substring(0, 250) : normalized;
+  }
+
+  private record EmployeeRecipient(
+      String firstName, String lastName, String email, String kioskLocation, boolean emailEnabled) {}
+
+  private record HrAlertDetails(
+      UUID employeeId,
+      String firstName,
+      String lastName,
+      String employeeNumber,
+      String action,
+      Instant occurredAt,
+      String kioskLocation) {}
+}
