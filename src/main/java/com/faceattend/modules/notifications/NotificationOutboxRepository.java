@@ -10,19 +10,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Repository
 public class NotificationOutboxRepository {
   private final JdbcTemplate jdbc;
-  private final int maxAttempts;
   private final int retryBaseSeconds;
   private final int retryMaxSeconds;
   private final int processingLeaseSeconds;
 
   public NotificationOutboxRepository(
       JdbcTemplate jdbc,
-      @Value("${faceattend.notifications.max-attempts:5}") int maxAttempts,
       @Value("${faceattend.notifications.retry-base-seconds:30}") int retryBaseSeconds,
       @Value("${faceattend.notifications.retry-max-seconds:3600}") int retryMaxSeconds,
       @Value("${faceattend.notifications.processing-lease-seconds:300}") int processingLeaseSeconds) {
     this.jdbc = jdbc;
-    this.maxAttempts = Math.max(1, Math.min(maxAttempts, 10));
     this.retryBaseSeconds = Math.max(1, retryBaseSeconds);
     this.retryMaxSeconds = Math.max(this.retryBaseSeconds, retryMaxSeconds);
     this.processingLeaseSeconds = Math.max(30, processingLeaseSeconds);
@@ -100,17 +97,15 @@ public class NotificationOutboxRepository {
 
   @Transactional
   public void markFailure(UUID id, int attemptCount, String errorCode, boolean permanent) {
-    boolean exhausted = attemptCount >= maxAttempts;
-    boolean terminal = permanent || exhausted;
     long delaySeconds = retryDelaySeconds(attemptCount);
     String safeCode = safeErrorCode(errorCode);
 
     jdbc.update(
         """
         UPDATE notification_outbox
-        SET status = ?,
+        SET status = CASE WHEN ? OR attempt_count >= max_attempts THEN 'FAILED' ELSE 'PENDING' END,
             next_attempt_at = CASE
-              WHEN ? THEN next_attempt_at
+              WHEN ? OR attempt_count >= max_attempts THEN next_attempt_at
               ELSE CURRENT_TIMESTAMP + (? * INTERVAL '1 second')
             END,
             processing_started_at = NULL,
@@ -118,8 +113,8 @@ public class NotificationOutboxRepository {
             updated_at = CURRENT_TIMESTAMP
         WHERE id = ? AND status = 'PROCESSING'
         """,
-        terminal ? "FAILED" : "PENDING",
-        terminal,
+        permanent,
+        permanent,
         delaySeconds,
         safeCode,
         id);
