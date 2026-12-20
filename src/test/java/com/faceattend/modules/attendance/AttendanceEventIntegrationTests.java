@@ -648,7 +648,8 @@ class AttendanceEventIntegrationTests {
     assertThat(disabledHrNotifications).isZero();
     String payload =
         jdbc.queryForObject(
-            "SELECT payload::text FROM notification_outbox WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+            "SELECT payload::text FROM notification_outbox "
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
             String.class,
             eventId);
     assertThat(payload)
