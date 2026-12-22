@@ -184,7 +184,8 @@ class AuthorizationIntegrationTests {
             get("/api/v1/me/attendance-sessions")
                 .header("Authorization", "Bearer " + employeeToken)
                 .param("page", "0")
-                .param("size", "25"))
+                .param("size", "25")
+                .param("employeeReference", UUID.randomUUID().toString()))
         .andExpect(status().isOk())
         .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
             "$.content").isArray())
