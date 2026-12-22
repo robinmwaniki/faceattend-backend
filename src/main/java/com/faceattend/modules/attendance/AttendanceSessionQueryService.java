@@ -120,8 +120,12 @@ public class AttendanceSessionQueryService {
 
   @Transactional(readOnly = true)
   public EmployeeAttendanceSessionPage listOwn(
-      UUID userAccountId, LocalDate fromDate, LocalDate toDate,
-      AttendanceSessionStatus status, int page, int size) {
+      UUID userAccountId,
+      LocalDate fromDate,
+      LocalDate toDate,
+      AttendanceSessionStatus status,
+      int page,
+      int size) {
     validateFilters(fromDate, toDate);
     validatePage(page, size);
 
@@ -152,39 +156,44 @@ public class AttendanceSessionQueryService {
       where.append(" AND status = ?");
       arguments.add(status.name());
     }
-    Long total = jdbc.queryForObject(
-        "SELECT COUNT(*) FROM attendance_session_summary" + where,
-        Long.class, arguments.toArray());
+
+    Long total =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary" + where,
+            Long.class,
+            arguments.toArray());
     List<Object> pageArguments = new ArrayList<>(arguments);
     pageArguments.add(size);
     pageArguments.add(Math.multiplyExact((long) page, size));
-    List<EmployeeAttendanceSessionResponse> content = jdbc.query(
-        """
-        SELECT id, work_date, effective_started_at, effective_ended_at,
-               schedule_status, shift_schedule_code, late_minutes,
-               early_departure_minutes, check_in_corrected, check_out_corrected,
-               status, worked_seconds
-        FROM attendance_session_summary
-        """
-            + where
-            + " ORDER BY work_date DESC, effective_started_at DESC, id DESC LIMIT ? OFFSET ?",
-        (rs, row) -> new EmployeeAttendanceSessionResponse(
-            rs.getObject("id", UUID.class),
-            rs.getDate("work_date").toLocalDate(),
-            instant(rs.getTimestamp("effective_started_at")),
-            instant(rs.getTimestamp("effective_ended_at")),
-            rs.getString("schedule_status"),
-            rs.getString("shift_schedule_code"),
-            rs.getObject("late_minutes", Integer.class),
-            rs.getObject("early_departure_minutes", Integer.class),
-            rs.getBoolean("check_in_corrected"),
-            rs.getBoolean("check_out_corrected"),
-            AttendanceSessionStatus.valueOf(rs.getString("status")),
-            rs.getObject("worked_seconds", Long.class)),
-        pageArguments.toArray());
+    List<EmployeeAttendanceSessionResponse> content =
+        jdbc.query(
+            """
+            SELECT id, work_date, effective_started_at, effective_ended_at,
+                   schedule_status, shift_schedule_code, late_minutes,
+                   early_departure_minutes, check_in_corrected, check_out_corrected,
+                   status, worked_seconds
+            FROM attendance_session_summary
+            """
+                + where
+                + " ORDER BY work_date DESC, effective_started_at DESC, id DESC LIMIT ? OFFSET ?",
+            (rs, row) ->
+                new EmployeeAttendanceSessionResponse(
+                    rs.getObject("id", UUID.class),
+                    rs.getDate("work_date").toLocalDate(),
+                    instant(rs.getTimestamp("effective_started_at")),
+                    instant(rs.getTimestamp("effective_ended_at")),
+                    rs.getString("schedule_status"),
+                    rs.getString("shift_schedule_code"),
+                    rs.getObject("late_minutes", Integer.class),
+                    rs.getObject("early_departure_minutes", Integer.class),
+                    rs.getBoolean("check_in_corrected"),
+                    rs.getBoolean("check_out_corrected"),
+                    AttendanceSessionStatus.valueOf(rs.getString("status")),
+                    rs.getObject("worked_seconds", Long.class)),
+            pageArguments.toArray());
     long totalElements = total == null ? 0L : total;
-    int totalPages = totalElements == 0 ? 0
-        : Math.toIntExact((totalElements + size - 1) / size);
+    int totalPages =
+        totalElements == 0 ? 0 : Math.toIntExact((totalElements + size - 1) / size);
     return new EmployeeAttendanceSessionPage(content, page, size, totalElements, totalPages);
   }
 
