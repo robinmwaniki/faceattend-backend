@@ -48,4 +48,25 @@ public final class AttendanceSessionModels {
       int size,
       long totalElements,
       int totalPages) {}
+
+  public record EmployeeAttendanceSessionResponse(
+      UUID sessionId,
+      LocalDate workDate,
+      Instant checkInAt,
+      Instant checkOutAt,
+      String scheduleStatus,
+      String shiftScheduleCode,
+      Integer lateMinutes,
+      Integer earlyDepartureMinutes,
+      boolean checkInCorrected,
+      boolean checkOutCorrected,
+      AttendanceSessionStatus status,
+      Long workedSeconds) {}
+
+  public record EmployeeAttendanceSessionPage(
+      List<EmployeeAttendanceSessionResponse> content,
+      int page,
+      int size,
+      long totalElements,
+      int totalPages) {}
 }
