@@ -247,8 +247,7 @@ class AttendanceEventIntegrationTests {
             employeeId);
     assertThat(eventCount).isEqualTo(2);
     outboxCount =
-        jdbc.queryForObject(
-            "SELECT COUNT(*) FROM notification_outbox WHERE attendance_event_id IN "
+        jdbc.queryForObject(            "SELECT COUNT(*) FROM notification_outbox WHERE attendance_event_id IN "
                 + "(SELECT id FROM attendance_event WHERE employee_id = ?)",
             Integer.class,
             employeeId);
@@ -498,7 +497,6 @@ class AttendanceEventIntegrationTests {
     assertThat(summary.get("late_minutes")).isEqualTo(checkIn.path("lateMinutes").asInt());
     assertThat(summary.get("early_departure_minutes"))
         .isEqualTo(checkOut.path("earlyDepartureMinutes").asInt());
-
     Integer lateAlerts =
         jdbc.queryForObject(
             "SELECT COUNT(*) FROM notification_outbox "
@@ -649,7 +647,7 @@ class AttendanceEventIntegrationTests {
     String payload =
         jdbc.queryForObject(
             "SELECT payload::text FROM notification_outbox "
-                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
             String.class,
             eventId);
     assertThat(payload)
@@ -747,8 +745,7 @@ class AttendanceEventIntegrationTests {
                         "challengeId", challengeId,
                         "idempotencyKey", idempotencyKey,
                         "recognitionAssertion", assertion)));
-    return mockMvc.perform(withKioskHeaders(request));
-  }
+    return mockMvc.perform(withKioskHeaders(request));  }
 
   private MockHttpServletRequestBuilder withKioskHeaders(
       MockHttpServletRequestBuilder request) {
