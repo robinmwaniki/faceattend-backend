@@ -118,7 +118,7 @@ public class AttendanceSessionQueryService {
     return new AttendanceSessionPage(content, page, size, totalElements, totalPages);
   }
 
-  @PreAuthorize("hasAuthority(\"ROLE_EMPLOYEE\")")
+  @PreAuthorize("hasAuthority('ROLE_EMPLOYEE')")
   @Transactional(readOnly = true)
   public EmployeeAttendanceSessionPage listOwn(
       UUID userAccountId,
