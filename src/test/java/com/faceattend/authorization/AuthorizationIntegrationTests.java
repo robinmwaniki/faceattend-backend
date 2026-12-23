@@ -3,6 +3,7 @@ package com.faceattend.authorization;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -173,6 +174,30 @@ class AuthorizationIntegrationTests {
             Integer.class,
             adminId);
     org.junit.jupiter.api.Assertions.assertEquals(1, remaining);
+  }
+
+  @Test
+  void employeeCanReadOwnAttendanceHistoryButAdminCannotUseEmployeeEndpoint() throws Exception {
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/me/attendance-sessions")
+                .header("Authorization", "Bearer " + employeeToken)
+                .param("page", "0")
+                .param("size", "25")
+                .param("employeeReference", UUID.randomUUID().toString()))
+        .andExpect(status().isOk())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+            "$.content").isArray())
+        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+            "$.totalElements").value(0));
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/me/attendance-sessions")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isForbidden());
   }
 
   @Test

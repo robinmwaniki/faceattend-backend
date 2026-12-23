@@ -1,6 +1,8 @@
 package com.faceattend.modules.attendance;
 
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionPage;
+import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionPage;
+import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionResponse;
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionStatus;
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionSummaryResponse;
 import java.sql.Timestamp;
@@ -18,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 @Service
-@PreAuthorize("@authorizationPolicy.canReviewAttendance(authentication)")
 public class AttendanceSessionQueryService {
   private static final int MAX_PAGE_SIZE = 100;
   private final JdbcTemplate jdbc;
@@ -27,6 +28,7 @@ public class AttendanceSessionQueryService {
     this.jdbc = jdbc;
   }
 
+  @PreAuthorize("@authorizationPolicy.canReviewAttendance(authentication)")
   @Transactional(readOnly = true)
   public AttendanceSessionPage list(
       LocalDate fromDate,
@@ -114,6 +116,86 @@ public class AttendanceSessionQueryService {
     long totalElements = total == null ? 0L : total;
     int totalPages = totalElements == 0 ? 0 : Math.toIntExact((totalElements + size - 1) / size);
     return new AttendanceSessionPage(content, page, size, totalElements, totalPages);
+  }
+
+  @PreAuthorize("hasAuthority('ROLE_EMPLOYEE')")
+  @Transactional(readOnly = true)
+  public EmployeeAttendanceSessionPage listOwn(
+      UUID userAccountId,
+      LocalDate fromDate,
+      LocalDate toDate,
+      AttendanceSessionStatus status,
+      int page,
+      int size) {
+    validateFilters(fromDate, toDate);
+    validatePage(page, size);
+
+    List<UUID> employeeIds =
+        jdbc.queryForList(
+            "SELECT id FROM employee WHERE user_account_id = ?",
+            UUID.class,
+            userAccountId);
+    if (employeeIds.isEmpty()) {
+      return new EmployeeAttendanceSessionPage(List.of(), page, size, 0L, 0);
+    }
+    if (employeeIds.size() != 1) {
+      throw new IllegalStateException("User account is linked to multiple employee records");
+    }
+
+    StringBuilder where = new StringBuilder(" WHERE employee_id = ?");
+    List<Object> arguments = new ArrayList<>();
+    arguments.add(employeeIds.getFirst());
+    if (fromDate != null) {
+      where.append(" AND work_date >= ?");
+      arguments.add(java.sql.Date.valueOf(fromDate));
+    }
+    if (toDate != null) {
+      where.append(" AND work_date <= ?");
+      arguments.add(java.sql.Date.valueOf(toDate));
+    }
+    if (status != null) {
+      where.append(" AND status = ?");
+      arguments.add(status.name());
+    }
+
+    Long total =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary" + where,
+            Long.class,
+            arguments.toArray());
+    List<Object> pageArguments = new ArrayList<>(arguments);
+    pageArguments.add(size);
+    pageArguments.add(Math.multiplyExact((long) page, size));
+    List<EmployeeAttendanceSessionResponse> content =
+        jdbc.query(
+            """
+            SELECT id, work_date, effective_started_at, effective_ended_at,
+                   schedule_status, shift_schedule_code, late_minutes,
+                   early_departure_minutes, check_in_corrected, check_out_corrected,
+                   status, worked_seconds
+            FROM attendance_session_summary
+            """
+                + where
+                + " ORDER BY work_date DESC, effective_started_at DESC, id DESC LIMIT ? OFFSET ?",
+            (rs, row) ->
+                new EmployeeAttendanceSessionResponse(
+                    rs.getObject("id", UUID.class),
+                    rs.getDate("work_date").toLocalDate(),
+                    instant(rs.getTimestamp("effective_started_at")),
+                    instant(rs.getTimestamp("effective_ended_at")),
+                    rs.getString("schedule_status"),
+                    rs.getString("shift_schedule_code"),
+                    rs.getObject("late_minutes", Integer.class),
+                    rs.getObject("early_departure_minutes", Integer.class),
+                    rs.getBoolean("check_in_corrected"),
+                    rs.getBoolean("check_out_corrected"),
+                    AttendanceSessionStatus.valueOf(rs.getString("status")),
+                    rs.getObject("worked_seconds", Long.class)),
+            pageArguments.toArray());
+    long totalElements = total == null ? 0L : total;
+    int totalPages =
+        totalElements == 0 ? 0 : Math.toIntExact((totalElements + size - 1) / size);
+    return new EmployeeAttendanceSessionPage(content, page, size, totalElements, totalPages);
   }
 
   private static void validateFilters(LocalDate fromDate, LocalDate toDate) {
