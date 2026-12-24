@@ -19,10 +19,10 @@ class CorrelationIdFilterTest {
   }
 
   @Test
-  void preservesSafeCorrelationIdAndRestoresPreviousMdcValue() throws Exception {
+  void alwaysGeneratesServerCorrelationIdAndRestoresPreviousMdcValue() throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    request.addHeader(CorrelationIdFilter.HEADER_NAME, "b5d7b7a0-4b45-4e13-b8b2-17b7c73bb2f1");
+    request.addHeader(CorrelationIdFilter.HEADER_NAME, "trace-2026.12:attendance-1");
     MDC.put(CorrelationIdFilter.MDC_KEY, "parent-correlation");
     AtomicReference<String> observed = new AtomicReference<>();
 
@@ -32,9 +32,10 @@ class CorrelationIdFilterTest {
         (servletRequest, servletResponse) ->
             observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
 
-    assertThat(observed.get()).isEqualTo("trace-2026.12:attendance-1");
-    assertThat(response.getHeader(CorrelationIdFilter.HEADER_NAME))
-        .isEqualTo("trace-2026.12:attendance-1");
+    String responseId = response.getHeader(CorrelationIdFilter.HEADER_NAME);
+    assertThat(UUID.fromString(responseId)).isNotNull();
+    assertThat(observed.get()).isEqualTo(responseId);
+    assertThat(responseId).isNotEqualTo("trace-2026.12:attendance-1");
     assertThat(MDC.get(CorrelationIdFilter.MDC_KEY)).isEqualTo("parent-correlation");
   }
 

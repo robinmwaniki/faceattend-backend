@@ -107,7 +107,7 @@ class AttendanceCorrectionIntegrationTests {
     jdbc.update(
         """
         INSERT INTO employee (
-          id, employee_number, normalized_employee_number, first_name, last_name,
+          id, employee_number, employee_number_normalized, first_name, last_name,
           work_email, department_id, hire_date, active, employment_status
         ) VALUES (?, ?, ?, 'Correction', 'Employee', ?, ?, ?, TRUE, 'ACTIVE')
         """,
@@ -134,15 +134,17 @@ class AttendanceCorrectionIntegrationTests {
         """,
         kioskId,
         "CORR-KIOSK-" + kioskId.toString().substring(0, 8).toUpperCase());
+    String scheduleCode = "CORR-SHIFT-" + scheduleId.toString().substring(0, 8).toUpperCase();
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Correction test shift', 'Africa/Nairobi', ?, ?, 127, 10, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Correction test shift', 'Africa/Nairobi', ?, ?, 127, 10, TRUE, ?)
         """,
         scheduleId,
-        "CORR-SHIFT-" + scheduleId.toString().substring(0, 8).toUpperCase(),
+        scheduleCode,
+        scheduleCode,
         Time.valueOf(LocalTime.of(8, 0)),
         Time.valueOf(LocalTime.of(17, 0)),
         requesterId);
@@ -289,8 +291,15 @@ class AttendanceCorrectionIntegrationTests {
                 "First request"),
             principal(requesterId));
     var pendingPage = correctionService.list(CorrectionStatus.PENDING, 0, 25);
-    assertThat(pendingPage.totalElements()).isEqualTo(1);
-    assertThat(pendingPage.content().getFirst().correctionId()).isEqualTo(first.correctionId());
+    Long pendingForSessionField =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_correction "
+                + "WHERE session_id = ? AND field = 'CHECK_IN' AND status = 'PENDING'",
+            Long.class,
+            sessionId);
+    assertThat(pendingForSessionField).isEqualTo(1L);
+    assertThat(pendingPage.content().stream().map(AttendanceCorrectionResponse::correctionId))
+        .contains(first.correctionId());
     assertThat(correctionService.get(first.correctionId()).status())
         .isEqualTo(CorrectionStatus.PENDING);
 

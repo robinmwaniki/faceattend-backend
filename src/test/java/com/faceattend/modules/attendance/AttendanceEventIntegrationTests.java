@@ -10,8 +10,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
 import java.nio.charset.StandardCharsets;
@@ -26,6 +26,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -197,34 +198,6 @@ class AttendanceEventIntegrationTests {
         .hasMessageContaining("attendance_event rows are immutable");
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
-
-    UUID overrideScheduleId = UUID.randomUUID();
-    String overrideScheduleCode =
-        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
-    jdbc.update(
-        """
-        INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
-          working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
-        """,
-        overrideScheduleId,
-        overrideScheduleCode,
-        Time.valueOf(shiftStart),
-        Time.valueOf(localNow.plusMinutes(2)),
-        scheduleActor);
-    jdbc.update(
-        """
-        INSERT INTO shift_schedule_assignment (
-          id, shift_schedule_id, employee_id, department_id,
-          effective_from, effective_to, created_by_user_id
-        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
-        """,
-        UUID.randomUUID(),
-        overrideScheduleId,
-        employeeId,
-        java.sql.Date.valueOf(workDate),
-        scheduleActor);
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     UUID checkOutKey = UUID.randomUUID();
@@ -431,12 +404,13 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Attendance policy test', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Attendance policy test', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
         """,
         scheduleId,
         scheduleCode,
+        scheduleCode.toUpperCase(java.util.Locale.ROOT),
         Time.valueOf(shiftStart),
         Time.valueOf(shiftEnd),
         scheduleActor);
@@ -469,6 +443,35 @@ class AttendanceEventIntegrationTests {
     assertThat(checkIn.path("workDate").asText()).isEqualTo(workDate.toString());
     assertThat(checkIn.path("lateMinutes").asInt()).isGreaterThan(0);
     assertThat(checkIn.path("earlyDepartureMinutes").asInt(-1)).isEqualTo(-1);
+
+    UUID overrideScheduleId = UUID.randomUUID();
+    String overrideScheduleCode =
+        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, code_normalized, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        """,
+        overrideScheduleId,
+        overrideScheduleCode,
+        overrideScheduleCode.toUpperCase(java.util.Locale.ROOT),
+        Time.valueOf(shiftStart),
+        Time.valueOf(localNow.plusMinutes(2)),
+        scheduleActor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        overrideScheduleId,
+        employeeId,
+        java.sql.Date.valueOf(workDate),
+        scheduleActor);
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     var checkOutResult =
@@ -646,15 +649,22 @@ class AttendanceEventIntegrationTests {
             eventId,
             disabledHrUserId);
     assertThat(disabledHrNotifications).isZero();
-    String payload =
-        jdbc.queryForObject(
+    List<String> payloads =
+        jdbc.queryForList(
             "SELECT payload::text FROM notification_outbox "
-                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
             String.class,
             eventId);
-    assertThat(payload)
-        .contains("employeeName", "Employee checked in after the configured shift grace deadline.")
-        .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
+    assertThat(payloads).isNotEmpty();
+    assertThat(payloads)
+        .allSatisfy(
+            payload ->
+                assertThat(payload)
+                    .contains(
+                        "employeeName",
+                        "Employee checked in after the configured shift grace deadline.")
+                    .doesNotContain(
+                        "recognitionAssertion", "faceImage", "embedding", "matchScore"));
   }
 
   private UUID createEmployeeSchedule(
@@ -669,12 +679,13 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Attendance policy fixture', 'Africa/Nairobi', ?, ?, ?, ?, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Attendance policy fixture', 'Africa/Nairobi', ?, ?, ?, ?, TRUE, ?)
         """,
         scheduleId,
         code,
+        code.toUpperCase(java.util.Locale.ROOT),
         Time.valueOf(start),
         Time.valueOf(end),
         workingDaysMask,
