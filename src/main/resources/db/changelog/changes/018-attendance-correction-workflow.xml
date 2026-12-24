@@ -67,7 +67,7 @@
         </sql>
         <sql splitStatements="false">
             CREATE OR REPLACE FUNCTION enforce_attendance_correction_transition()
-            RETURNS trigger AS $correction$
+            RETURNS trigger AS $
             BEGIN
                 IF TG_OP = 'DELETE' THEN
                     RAISE EXCEPTION 'attendance correction records cannot be deleted';
@@ -93,7 +93,7 @@
 
                 RETURN NEW;
             END;
-            $correction$ LANGUAGE plpgsql;
+            $ LANGUAGE plpgsql;
         </sql>
         <sql>
             CREATE TRIGGER trg_attendance_correction_transition
