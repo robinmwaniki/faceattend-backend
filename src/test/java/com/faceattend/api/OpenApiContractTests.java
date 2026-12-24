@@ -33,16 +33,15 @@ class OpenApiContractTests {
     Map<?, ?> paths = (Map<?, ?>) document.get("paths");
     assertThat(paths).isNotEmpty();
     assertThat(
-            paths.keySet()
-                .containsAll(
-                    Set.of(
-                        "/api/v1/employees",
-                        "/api/v1/departments",
-                        "/api/v1/kiosk/attendance-challenges",
-                        "/api/v1/kiosk/attendance-events",
-                        "/api/v1/me/notification-preferences/email",
-                        "/api/v1/admin/shift-schedules",
-                        "/api/v1/admin/company-holidays")))
+            paths.keySet().containsAll(
+                Set.of(
+                    "/api/v1/employees",
+                    "/api/v1/departments",
+                    "/api/v1/kiosk/attendance-challenges",
+                    "/api/v1/kiosk/attendance-events",
+                    "/api/v1/me/notification-preferences/email",
+                    "/api/v1/admin/shift-schedules",
+                    "/api/v1/admin/company-holidays")))
         .isTrue();
 
     Set<String> operationIds = new HashSet<>();
