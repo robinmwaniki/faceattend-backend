@@ -32,8 +32,8 @@ class OpenApiContractTests {
     assertThat(document.get("openapi").toString()).startsWith("3.1.");
     Map<?, ?> paths = (Map<?, ?>) document.get("paths");
     assertThat(paths).isNotEmpty();
-    assertThat(paths)
-        .containsKeys(
+    assertThat(paths.keySet())
+        .contains(
             "/api/v1/employees",
             "/api/v1/departments",
             "/api/v1/kiosk/attendance-challenges",
@@ -70,8 +70,9 @@ class OpenApiContractTests {
           assertThat(responseValue).isInstanceOf(Map.class);
           Map<?, ?> responseMap = (Map<?, ?>) responseValue;
           assertThat(responseMap.get("headers")).isInstanceOf(Map.class);
-          assertThat((Map<?, ?>) responseMap.get("headers"))
-              .containsKey("X-Correlation-ID");
+          assertThat(((Map<?, ?>) responseMap.get("headers"))
+                  .containsKey("X-Correlation-ID"))
+              .isTrue();
         }
       }
     }
