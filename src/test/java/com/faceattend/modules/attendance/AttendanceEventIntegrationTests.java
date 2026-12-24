@@ -198,39 +198,6 @@ class AttendanceEventIntegrationTests {
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
 
-    UUID scheduleActor =
-        insertUserAccount("snapshot-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
-    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
-    LocalTime shiftStart = LocalTime.of(8, 0);
-
-    UUID overrideScheduleId = UUID.randomUUID();
-    String overrideScheduleCode =
-        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
-    jdbc.update(
-        """
-        INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
-          working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
-        """,
-        overrideScheduleId,
-        overrideScheduleCode,
-        Time.valueOf(shiftStart),
-        Time.valueOf(LocalTime.of(17, 0)),
-        scheduleActor);
-    jdbc.update(
-        """
-        INSERT INTO shift_schedule_assignment (
-          id, shift_schedule_id, employee_id, department_id,
-          effective_from, effective_to, created_by_user_id
-        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
-        """,
-        UUID.randomUUID(),
-        overrideScheduleId,
-        employeeId,
-        java.sql.Date.valueOf(workDate),
-        scheduleActor);
-
     var checkOutChallenge = createChallenge("CHECK_OUT");
     UUID checkOutKey = UUID.randomUUID();
     appendEvent(
@@ -474,6 +441,34 @@ class AttendanceEventIntegrationTests {
     assertThat(checkIn.path("workDate").asText()).isEqualTo(workDate.toString());
     assertThat(checkIn.path("lateMinutes").asInt()).isGreaterThan(0);
     assertThat(checkIn.path("earlyDepartureMinutes").asInt(-1)).isEqualTo(-1);
+
+    UUID overrideScheduleId = UUID.randomUUID();
+    String overrideScheduleCode =
+        "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, active, created_by_user_id
+        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        """,
+        overrideScheduleId,
+        overrideScheduleCode,
+        Time.valueOf(shiftStart),
+        Time.valueOf(localNow.plusMinutes(2)),
+        scheduleActor);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        overrideScheduleId,
+        employeeId,
+        java.sql.Date.valueOf(workDate),
+        scheduleActor);
 
     var checkOutChallenge = createChallenge("CHECK_OUT");
     var checkOutResult =
