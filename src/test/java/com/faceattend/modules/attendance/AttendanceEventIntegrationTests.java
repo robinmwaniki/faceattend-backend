@@ -10,8 +10,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
 import java.nio.charset.StandardCharsets;
@@ -149,6 +149,20 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void checkInAndCheckOutAreImmutableAndIdempotent() throws Exception {
+    UUID scheduleActor = UUID.randomUUID();
+    String scheduleActorName = "attendance-schedule-" + scheduleActor;
+    jdbc.update(
+        """
+        INSERT INTO user_account (
+          id, username, username_normalized, password_hash, status, failed_login_attempts
+        ) VALUES (?, ?, ?, 'unused-test-hash', 'ACTIVE', 0)
+        """,
+        scheduleActor,
+        scheduleActorName,
+        scheduleActorName);
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    LocalTime localNow = LocalTime.of(12, 0);
+    LocalTime shiftStart = LocalTime.of(10, 0);
     var checkInChallenge = createChallenge("CHECK_IN");
     UUID checkInKey = UUID.randomUUID();
     String checkInAssertion =
@@ -388,6 +402,58 @@ class AttendanceEventIntegrationTests {
         .andExpect(status().isForbidden());
   }
 
+
+  @Test
+  void suspendedKioskCannotSubmitAnOutstandingAttendanceChallenge() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    UUID idempotencyKey = UUID.randomUUID();
+    String assertion = recognitionAssertion(challenge.challengeId(), employeeId);
+
+    jdbc.update("UPDATE kiosk SET status = 'SUSPENDED' WHERE id = ?", kioskId);
+
+    appendEvent(challenge.challengeId(), idempotencyKey, assertion)
+        .andExpect(status().isUnauthorized());
+
+    Integer eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    Integer consumedChallengeCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_challenge WHERE id = ? AND consumed_at IS NOT NULL",
+            Integer.class,
+            challenge.challengeId());
+
+    assertThat(eventCount).isZero();
+    assertThat(consumedChallengeCount).isZero();
+  }
+
+  @Test
+  void revokedKioskCannotSubmitAnOutstandingAttendanceChallenge() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    UUID idempotencyKey = UUID.randomUUID();
+    String assertion = recognitionAssertion(challenge.challengeId(), employeeId);
+
+    jdbc.update("UPDATE kiosk SET status = 'REVOKED' WHERE id = ?", kioskId);
+
+    appendEvent(challenge.challengeId(), idempotencyKey, assertion)
+        .andExpect(status().isUnauthorized());
+
+    Integer eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    Integer consumedChallengeCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_challenge WHERE id = ? AND consumed_at IS NOT NULL",
+            Integer.class,
+            challenge.challengeId());
+
+    assertThat(eventCount).isZero();
+    assertThat(consumedChallengeCount).isZero();
+  }
 
   @Test
   void optedOutEmployeesDoNotReceiveAttendanceEmail() throws Exception {
@@ -649,7 +715,7 @@ class AttendanceEventIntegrationTests {
     String payload =
         jdbc.queryForObject(
             "SELECT payload::text FROM notification_outbox "
-                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
             String.class,
             eventId);
     assertThat(payload)
