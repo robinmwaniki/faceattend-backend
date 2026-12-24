@@ -13,7 +13,7 @@
                 email_enabled BOOLEAN NOT NULL DEFAULT TRUE,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT ck_notification_preference_owner
-                    CHECK ((employee_id IS NULL) <> (user_id IS NULL))
+                    CHECK ((employee_id IS NULL) &lt;&gt; (user_id IS NULL))
             );
 
             CREATE TABLE notification_outbox (
