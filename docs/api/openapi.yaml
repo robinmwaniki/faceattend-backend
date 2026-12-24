@@ -2608,7 +2608,8 @@ components:
         softwareVersion:
           type: [string, "null"]
           maxLength: 100
-          pattern: '^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?
+          pattern: '^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$'
+    HeartbeatResponse:
       type: object
       required: [kioskId, lastSeenAt]
       additionalProperties: false
@@ -2622,7 +2623,8 @@ components:
         softwareVersion:
           type: [string, "null"]
           maxLength: 100
-          pattern: '^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?
+          pattern: '^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$'
+    MaintenanceTicketPriority:
       type: string
       enum: [LOW, NORMAL, HIGH, CRITICAL]
     MaintenanceTicketStatus:
