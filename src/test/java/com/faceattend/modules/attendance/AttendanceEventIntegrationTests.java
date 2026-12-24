@@ -409,6 +409,7 @@ class AttendanceEventIntegrationTests {
         """,
         scheduleId,
         scheduleCode,
+        scheduleCode.toUpperCase(java.util.Locale.ROOT),
         Time.valueOf(shiftStart),
         Time.valueOf(shiftEnd),
         scheduleActor);
@@ -448,12 +449,13 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Post-check-in override', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
         """,
         overrideScheduleId,
         overrideScheduleCode,
+        overrideScheduleCode.toUpperCase(java.util.Locale.ROOT),
         Time.valueOf(shiftStart),
         Time.valueOf(localNow.plusMinutes(2)),
         scheduleActor);
