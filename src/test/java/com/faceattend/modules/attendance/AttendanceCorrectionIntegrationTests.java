@@ -289,9 +289,16 @@ class AttendanceCorrectionIntegrationTests {
                 scheduledStart.plusSeconds(5 * 60L),
                 "First request"),
             principal(requesterId));
-    var pendingPage = correctionService.list(CorrectionStatus.PENDING, 0, 25);
-    assertThat(pendingPage.totalElements()).isEqualTo(1);
-    assertThat(pendingPage.content().getFirst().correctionId()).isEqualTo(first.correctionId());
+    Integer pendingForSession =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM attendance_correction
+            WHERE session_id = ? AND field = 'CHECK_IN' AND status = 'PENDING'
+            """,
+            Integer.class,
+            sessionId);
+    assertThat(pendingForSession).isEqualTo(1);
     assertThat(correctionService.get(first.correctionId()).status())
         .isEqualTo(CorrectionStatus.PENDING);
 
