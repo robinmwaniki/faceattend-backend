@@ -117,7 +117,7 @@ public class AttendanceSigningService {
         throw invalidAssertion();
       }
       Set<String> headerFields = new HashSet<>();
-      header.fieldNames().forEachRemaining(headerFields::add);
+      header.properties().forEach(entry -> headerFields.add(entry.getKey()));
       if (!headerFields.equals(Set.of("alg", "typ", "kid"))) {
         throw invalidAssertion();
       }
@@ -137,7 +137,7 @@ public class AttendanceSigningService {
         }
       }
       Set<String> payloadFields = new HashSet<>();
-      payload.fieldNames().forEachRemaining(payloadFields::add);
+      payload.properties().forEach(entry -> payloadFields.add(entry.getKey()));
       if (!payloadFields.equals(ASSERTION_FIELDS)
           || !"1".equals(payload.path("contractVersion").asText())
           || !"MATCH".equals(payload.path("match").asText())
