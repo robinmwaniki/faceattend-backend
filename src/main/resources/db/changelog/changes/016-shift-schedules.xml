@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
     <changeSet id="016-shift-schedules" author="robin">
-        <sql>
+        <sql><![CDATA[
             CREATE TABLE shift_schedule (
                 id UUID PRIMARY KEY,
                 code VARCHAR(50) NOT NULL,
@@ -27,7 +27,7 @@
                 CONSTRAINT ck_shift_schedule_timezone
                     CHECK (time_zone = 'Africa/Nairobi'),
                 CONSTRAINT ck_shift_schedule_time_range
-                    CHECK (start_time &lt;&gt; end_time),
+                    CHECK (start_time <> end_time),
                 CONSTRAINT ck_shift_schedule_working_days
                     CHECK (working_days_mask BETWEEN 1 AND 127),
                 CONSTRAINT ck_shift_schedule_grace
@@ -71,7 +71,7 @@
                 created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 CONSTRAINT ck_shift_assignment_target
-                    CHECK ((employee_id IS NULL) &lt;&gt; (department_id IS NULL)),
+                    CHECK ((employee_id IS NULL) <> (department_id IS NULL)),
                 CONSTRAINT ck_shift_assignment_dates
                     CHECK (effective_to IS NULL OR effective_to >= effective_from)
             );
@@ -107,7 +107,7 @@
             CREATE INDEX ix_company_holiday_department_date
                 ON company_holiday (department_id, holiday_date)
                 WHERE active = TRUE;
-        </sql>
+        ]]></sql>
         <rollback>
             <sql>
                 DROP TABLE IF EXISTS company_holiday;
