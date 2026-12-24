@@ -64,6 +64,8 @@
             CREATE INDEX ix_attendance_correction_session_field_status
                 ON attendance_correction (session_id, field, status);
 
+        </sql>
+        <sql splitStatements="false">
             CREATE OR REPLACE FUNCTION enforce_attendance_correction_transition()
             RETURNS trigger AS $correction$
             BEGIN
@@ -92,7 +94,8 @@
                 RETURN NEW;
             END;
             $correction$ LANGUAGE plpgsql;
-
+        </sql>
+        <sql>
             CREATE TRIGGER trg_attendance_correction_transition
             BEFORE UPDATE OR DELETE ON attendance_correction
             FOR EACH ROW EXECUTE FUNCTION enforce_attendance_correction_transition();
