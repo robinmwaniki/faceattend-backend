@@ -33,16 +33,16 @@
                 CONSTRAINT ck_attendance_correction_status
                     CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
                 CONSTRAINT ck_attendance_correction_values
-                    CHECK (before_value <> requested_value),
+                    CHECK (before_value &lt;&gt; requested_value),
                 CONSTRAINT ck_attendance_correction_reason
                     CHECK (length(trim(reason)) BETWEEN 1 AND 1000),
                 CONSTRAINT ck_attendance_correction_review_note
-                    CHECK (review_note IS NULL OR length(review_note) <= 1000),
+                    CHECK (review_note IS NULL OR length(review_note) &lt;= 1000),
                 CONSTRAINT ck_attendance_correction_correlation
                     CHECK (length(trim(correlation_id)) BETWEEN 1 AND 128),
                 CONSTRAINT ck_attendance_correction_separation
                     CHECK (reviewed_by_user_id IS NULL
-                        OR reviewed_by_user_id <> requested_by_user_id),
+                        OR reviewed_by_user_id &lt;&gt; requested_by_user_id),
                 CONSTRAINT ck_attendance_correction_review_state
                     CHECK (
                         (status = 'PENDING'
@@ -71,7 +71,7 @@
                     RAISE EXCEPTION 'attendance correction records cannot be deleted';
                 END IF;
 
-                IF OLD.status <> 'PENDING'
+                IF OLD.status &lt;&gt; 'PENDING'
                     OR NEW.status NOT IN ('APPROVED', 'REJECTED') THEN
                     RAISE EXCEPTION 'attendance correction must transition once from PENDING';
                 END IF;
