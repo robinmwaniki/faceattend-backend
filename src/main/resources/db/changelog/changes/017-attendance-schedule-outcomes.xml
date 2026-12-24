@@ -48,14 +48,14 @@
                             AND grace_deadline_at IS NOT NULL
                             AND scheduled_end_at > scheduled_start_at
                             AND grace_deadline_at >= scheduled_start_at
-                            AND grace_deadline_at <= scheduled_end_at)
+                            AND grace_deadline_at &lt;= scheduled_end_at)
                     ),
                 ADD CONSTRAINT ck_attendance_event_grace_period
                     CHECK (grace_period_minutes IS NULL
                         OR grace_period_minutes BETWEEN 0 AND 1440),
                 ADD CONSTRAINT ck_attendance_event_schedule_required
                     CHECK (
-                        schedule_status <> 'SCHEDULED'
+                        schedule_status &lt;&gt; 'SCHEDULED'
                         OR (shift_schedule_id IS NOT NULL
                             AND scheduled_start_at IS NOT NULL
                             AND scheduled_end_at IS NOT NULL
@@ -82,7 +82,7 @@
                                 OR (action = 'CHECK_OUT' AND early_departure_minutes IS NOT NULL
                                     AND late_minutes IS NULL)
                             ))
-                        OR (schedule_status <> 'SCHEDULED'
+                        OR (schedule_status &lt;&gt; 'SCHEDULED'
                             AND late_minutes IS NULL AND early_departure_minutes IS NULL)
                     );
 

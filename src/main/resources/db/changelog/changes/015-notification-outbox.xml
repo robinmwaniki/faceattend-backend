@@ -5,7 +5,7 @@
         xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
         https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
     <changeSet id="015-notification-outbox" author="robin">
-        <sql>
+        <sql><![CDATA[
             CREATE TABLE notification_preference (
                 id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                 employee_id UUID UNIQUE REFERENCES employee(id) ON DELETE RESTRICT,
@@ -65,6 +65,7 @@
                 WHERE status = 'PROCESSING';
             CREATE INDEX ix_notification_outbox_event
                 ON notification_outbox (attendance_event_id, notification_type);
+            ]]>
         </sql>
         <rollback>
             <sql>
