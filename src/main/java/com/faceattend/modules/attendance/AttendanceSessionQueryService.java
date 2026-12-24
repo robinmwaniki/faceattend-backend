@@ -78,6 +78,7 @@ public class AttendanceSessionQueryService {
                    early_departure_minutes, check_in_corrected, check_out_corrected,
                    status, worked_seconds
             FROM attendance_session_summary s
+            JOIN employee e ON e.id = s.employee_id
             """
                 + where
                 + " ORDER BY s.work_date DESC, s.effective_started_at DESC, s.id DESC LIMIT ? OFFSET ?",
