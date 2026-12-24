@@ -1,7 +1,7 @@
 package com.faceattend.modules.notifications;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import java.util.List;
 import java.util.LinkedHashMap;
@@ -209,7 +209,7 @@ public class NotificationOutboxService {
           subject,
           objectMapper.writeValueAsString(payload),
           maxAttempts);
-    } catch (JsonProcessingException exception) {
+    } catch (JacksonException exception) {
       throw new IllegalStateException("Unable to serialize notification payload", exception);
     }
   }
