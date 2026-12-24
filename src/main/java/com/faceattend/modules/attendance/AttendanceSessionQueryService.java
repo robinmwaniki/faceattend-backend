@@ -77,7 +77,7 @@ public class AttendanceSessionQueryService {
                    raw_late_minutes, late_minutes, raw_early_departure_minutes,
                    early_departure_minutes, check_in_corrected, check_out_corrected,
                    status, worked_seconds
-            FROM attendance_session_summary
+            FROM attendance_session_summary s
             """
                 + where
                 + " ORDER BY s.work_date DESC, s.effective_started_at DESC, s.id DESC LIMIT ? OFFSET ?",
