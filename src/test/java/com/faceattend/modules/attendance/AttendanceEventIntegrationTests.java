@@ -416,6 +416,32 @@ class AttendanceEventIntegrationTests {
   }
 
   @Test
+  void revokedKioskCannotSubmitAnOutstandingAttendanceChallenge() throws Exception {
+    var challenge = createChallenge("CHECK_IN");
+    UUID idempotencyKey = UUID.randomUUID();
+    String assertion = recognitionAssertion(challenge.challengeId(), employeeId);
+
+    jdbc.update("UPDATE kiosk SET status = 'REVOKED' WHERE id = ?", kioskId);
+
+    appendEvent(challenge.challengeId(), idempotencyKey, assertion)
+        .andExpect(status().isUnauthorized());
+
+    Integer eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    Integer consumedChallengeCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_challenge WHERE id = ? AND consumed_at IS NOT NULL",
+            Integer.class,
+            challenge.challengeId());
+
+    assertThat(eventCount).isZero();
+    assertThat(consumedChallengeCount).isZero();
+  }
+
+  @Test
   void optedOutEmployeesDoNotReceiveAttendanceEmail() throws Exception {
     UUID userId =
         insertUserAccount(
