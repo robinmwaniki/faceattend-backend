@@ -198,6 +198,11 @@ class AttendanceEventIntegrationTests {
 
     challengeRequest(employeeId, "CHECK_IN").andExpect(status().isConflict());
 
+    UUID scheduleActor =
+        insertUserAccount("snapshot-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    LocalTime shiftStart = LocalTime.of(8, 0);
+
     UUID overrideScheduleId = UUID.randomUUID();
     String overrideScheduleCode =
         "OVR-" + overrideScheduleId.toString().substring(0, 8).toUpperCase();
@@ -211,7 +216,7 @@ class AttendanceEventIntegrationTests {
         overrideScheduleId,
         overrideScheduleCode,
         Time.valueOf(shiftStart),
-        Time.valueOf(localNow.plusMinutes(2)),
+        Time.valueOf(LocalTime.of(17, 0)),
         scheduleActor);
     jdbc.update(
         """
