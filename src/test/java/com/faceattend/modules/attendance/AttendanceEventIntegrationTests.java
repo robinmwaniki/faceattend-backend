@@ -26,6 +26,7 @@ import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -648,15 +649,22 @@ class AttendanceEventIntegrationTests {
             eventId,
             disabledHrUserId);
     assertThat(disabledHrNotifications).isZero();
-    String payload =
-        jdbc.queryForObject(
+    List<String> payloads =
+        jdbc.queryForList(
             "SELECT payload::text FROM notification_outbox "
                 + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
             String.class,
             eventId);
-    assertThat(payload)
-        .contains("employeeName", "Employee checked in after the configured shift grace deadline.")
-        .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
+    assertThat(payloads).isNotEmpty();
+    assertThat(payloads)
+        .allSatisfy(
+            payload ->
+                assertThat(payload)
+                    .contains(
+                        "employeeName",
+                        "Employee checked in after the configured shift grace deadline.")
+                    .doesNotContain(
+                        "recognitionAssertion", "faceImage", "embedding", "matchScore"));
   }
 
   private UUID createEmployeeSchedule(
@@ -671,12 +679,13 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Attendance policy fixture', 'Africa/Nairobi', ?, ?, ?, ?, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Attendance policy fixture', 'Africa/Nairobi', ?, ?, ?, ?, TRUE, ?)
         """,
         scheduleId,
         code,
+        code.toUpperCase(java.util.Locale.ROOT),
         Time.valueOf(start),
         Time.valueOf(end),
         workingDaysMask,
