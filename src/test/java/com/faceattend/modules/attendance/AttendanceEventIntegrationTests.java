@@ -649,7 +649,7 @@ class AttendanceEventIntegrationTests {
     String payload =
         jdbc.queryForObject(
             "SELECT payload::text FROM notification_outbox "
-                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE',
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
             String.class,
             eventId);
     assertThat(payload)
