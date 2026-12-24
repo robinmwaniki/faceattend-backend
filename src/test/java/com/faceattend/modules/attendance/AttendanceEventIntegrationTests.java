@@ -403,9 +403,9 @@ class AttendanceEventIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Attendance policy test', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Attendance policy test', 'Africa/Nairobi', ?, ?, 127, 5, TRUE, ?)
         """,
         scheduleId,
         scheduleCode,
