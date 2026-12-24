@@ -651,9 +651,11 @@ class AttendanceEventIntegrationTests {
     String payload =
         jdbc.queryForObject(
             "SELECT payload::text FROM notification_outbox "
-                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE'",
+                + "WHERE attendance_event_id = ? AND notification_type = 'ATTENDANCE_LATE' "
+                + "AND recipient_email = (SELECT email FROM user_account WHERE id = ?)",
             String.class,
-            eventId);
+            eventId,
+            hrUserId);
     assertThat(payload)
         .contains("employeeName", "Employee checked in after the configured shift grace deadline.")
         .doesNotContain("recognitionAssertion", "faceImage", "embedding", "matchScore");
