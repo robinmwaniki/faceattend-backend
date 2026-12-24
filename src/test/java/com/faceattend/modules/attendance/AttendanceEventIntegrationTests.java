@@ -161,8 +161,8 @@ class AttendanceEventIntegrationTests {
         scheduleActorName,
         scheduleActorName);
     LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
-    LocalTime localNow = LocalTime.now(BUSINESS_ZONE).withSecond(0).withNano(0);
-    LocalTime shiftStart = localNow.minusHours(2);
+    LocalTime localNow = LocalTime.of(12, 0);
+    LocalTime shiftStart = LocalTime.of(10, 0);
     var checkInChallenge = createChallenge("CHECK_IN");
     UUID checkInKey = UUID.randomUUID();
     String checkInAssertion =
