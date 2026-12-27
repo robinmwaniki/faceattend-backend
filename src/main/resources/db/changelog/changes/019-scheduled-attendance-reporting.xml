@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+        https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.31.xsd">
+    <changeSet id="019-scheduled-attendance-reporting" author="robin">
+        <sql>
+            CREATE TABLE attendance_report_schedule (
+                id UUID PRIMARY KEY,
+                name VARCHAR(120) NOT NULL,
+                cadence VARCHAR(10) NOT NULL,
+                report_format VARCHAR(10) NOT NULL,
+                local_time TIME NOT NULL,
+                time_zone VARCHAR(64) NOT NULL DEFAULT 'Africa/Nairobi',
+                weekly_day SMALLINT,
+                monthly_day SMALLINT,
+                recipient_emails JSONB NOT NULL,
+                employee_id UUID REFERENCES employee(id) ON DELETE RESTRICT,
+                active BOOLEAN NOT NULL DEFAULT TRUE,
+                next_run_at TIMESTAMPTZ NOT NULL,
+                created_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                updated_by_user_id UUID NOT NULL REFERENCES user_account(id) ON DELETE RESTRICT,
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT ck_attendance_report_schedule_name
+                    CHECK (length(trim(name)) BETWEEN 1 AND 120),
+                CONSTRAINT ck_attendance_report_schedule_cadence
+                    CHECK (cadence IN ('DAILY', 'WEEKLY', 'MONTHLY')),
+                CONSTRAINT ck_attendance_report_schedule_format
+                    CHECK (report_format IN ('PDF', 'XLSX')),
+                CONSTRAINT ck_attendance_report_schedule_timezone
+                    CHECK (time_zone = 'Africa/Nairobi'),
+                CONSTRAINT ck_attendance_report_schedule_weekly_day
+                    CHECK ((cadence = 'WEEKLY' AND weekly_day BETWEEN 1 AND 7)
+                        OR (cadence &lt;&gt; 'WEEKLY' AND weekly_day IS NULL)),
+                CONSTRAINT ck_attendance_report_schedule_monthly_day
+                    CHECK ((cadence = 'MONTHLY' AND monthly_day BETWEEN 1 AND 28)
+                        OR (cadence &lt;&gt; 'MONTHLY' AND monthly_day IS NULL)),
+                CONSTRAINT ck_attendance_report_schedule_recipients
+                    CHECK (jsonb_typeof(recipient_emails) = 'array'
+                        AND jsonb_array_length(recipient_emails) BETWEEN 1 AND 20)
+            );
+
+            CREATE INDEX ix_attendance_report_schedule_due
+                ON attendance_report_schedule (next_run_at, id)
+                WHERE active = TRUE;
+
+            CREATE TABLE attendance_report_run (
+                id UUID PRIMARY KEY,
+                schedule_id UUID NOT NULL REFERENCES attendance_report_schedule(id) ON DELETE RESTRICT,
+                period_start DATE NOT NULL,
+                period_end DATE NOT NULL,
+                status VARCHAR(16) NOT NULL DEFAULT 'PENDING',
+                attempt_count SMALLINT NOT NULL DEFAULT 0,
+                next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                started_at TIMESTAMPTZ,
+                lease_until TIMESTAMPTZ,
+                completed_at TIMESTAMPTZ,
+                failure_code VARCHAR(64),
+                failure_detail VARCHAR(240),
+                created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                CONSTRAINT uq_attendance_report_run_period
+                    UNIQUE (schedule_id, period_start, period_end),
+                CONSTRAINT ck_attendance_report_run_period
+                    CHECK (period_start &lt;= period_end),
+                CONSTRAINT ck_attendance_report_run_status
+                    CHECK (status IN ('PENDING', 'PROCESSING', 'SENT', 'RETRY', 'FAILED')),
+                CONSTRAINT ck_attendance_report_run_attempts
+                    CHECK (attempt_count BETWEEN 0 AND 5),
+                CONSTRAINT ck_attendance_report_run_lease
+                    CHECK ((status = 'PROCESSING' AND lease_until IS NOT NULL)
+                        OR (status &lt;&gt; 'PROCESSING' AND lease_until IS NULL)),
+                CONSTRAINT ck_attendance_report_run_failure_code
+                    CHECK (failure_code IS NULL OR length(failure_code) &lt;= 64),
+                CONSTRAINT ck_attendance_report_run_failure_detail
+                    CHECK (failure_detail IS NULL OR length(failure_detail) &lt;= 240)
+            );
+
+            CREATE INDEX ix_attendance_report_run_due
+                ON attendance_report_run (next_attempt_at, created_at, id)
+                WHERE status IN ('PENDING', 'RETRY');
+            CREATE INDEX ix_attendance_report_run_schedule
+                ON attendance_report_run (schedule_id, created_at DESC, id);
+        </sql>
+        <rollback>
+            <sql>
+                DROP TABLE IF EXISTS attendance_report_run;
+                DROP TABLE IF EXISTS attendance_report_schedule;
+            </sql>
+        </rollback>
+    </changeSet>
+</databaseChangeLog>
