@@ -7,7 +7,6 @@ import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.SECRET_HEA
 import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.TIMESTAMP_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -1009,8 +1008,7 @@ class AttendanceEventIntegrationTests {
     LocalDate workDate = LocalDate.now(BUSINESS_ZONE).plusDays(1);
     createEmployeeShiftAssignment(workDate);
 
-    var result =
-        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+    var result = attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
 
     assertThat(result.periods()).hasSize(1);
     assertThat(result.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
@@ -1025,8 +1023,7 @@ class AttendanceEventIntegrationTests {
   }
 
   @Test
-  void analyticsAggregatesRecordedSessionsByBusinessDateAndHistoricalDepartment()
-      throws Exception {
+  void analyticsAggregatesRecordedSessionsByBusinessDateAndHistoricalDepartment() throws Exception {
     Challenge challenge = createChallenge("CHECK_IN");
     appendEvent(
             challenge.challengeId(),
