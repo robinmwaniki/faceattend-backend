@@ -10,7 +10,10 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -45,6 +48,7 @@ public class ScheduledReportManagementService {
   @Transactional
   public ScheduleView create(CreateScheduleRequest request, Principal actor) {
     validateRequest(request);
+    validateRecipients(request.recipients());
     if (request.employeeReference() != null
         && !Boolean.TRUE.equals(
             jdbc.queryForObject(
@@ -198,6 +202,32 @@ public class ScheduledReportManagementService {
       candidate = LocalDateTime.of(candidateDate, request.localTime());
     }
     return candidate.atZone(BUSINESS_ZONE).toInstant();
+  }
+
+  private void validateRecipients(List<String> recipients) {
+    Set<String> approvedRecipients =
+        new HashSet<>(
+            jdbc.query(
+                """
+                SELECT DISTINCT lower(trim(ua.email))
+                FROM user_account ua
+                JOIN user_role ur ON ur.user_id = ua.id
+                JOIN role r ON r.id = ur.role_id
+                WHERE r.code IN ('HR_MANAGER', 'SUPER_ADMIN')
+                  AND ua.status = 'ACTIVE'
+                  AND ua.email IS NOT NULL
+                  AND length(trim(ua.email)) > 0
+                """,
+                (rs, row) -> rs.getString(1)));
+    boolean allApproved =
+        recipients.stream()
+            .map(value -> value.trim().toLowerCase(Locale.ROOT))
+            .allMatch(approvedRecipients::contains);
+    if (!allApproved) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          "Recipients must be active HR Manager or Super Admin account email addresses");
+    }
   }
 
   private String serializeRecipients(List<String> recipients) {
