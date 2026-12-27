@@ -1653,6 +1653,49 @@ paths:
         "403":
           $ref: "#/components/responses/Forbidden"
 
+  /api/v1/admin/attendance-analytics:
+    get:
+      tags: [Attendance]
+      operationId: getAttendanceAnalytics
+      summary: Get aggregate attendance metrics
+      description: Returns aggregate counts only, grouped by daily, weekly or monthly period and by historical department assignment.
+      parameters:
+        - name: fromDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: period
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [DAILY, WEEKLY, MONTHLY]
+            default: DAILY
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Aggregate attendance metrics without employee-level identifiers
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AttendanceAnalyticsResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/admin/attendance-sessions:
     get:
       tags: [Attendance]
@@ -2988,6 +3031,88 @@ components:
           format: int64
         totalPages:
           type: integer
+
+    AttendanceAnalyticsResponse:
+      type: object
+      additionalProperties: false
+      required: [period, fromDate, toDate, periods, departments]
+      properties:
+        period:
+          type: string
+          enum: [DAILY, WEEKLY, MONTHLY]
+        fromDate:
+          type: string
+          format: date
+        toDate:
+          type: string
+          format: date
+        periods:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendancePeriodAggregate"
+        departments:
+          type: array
+          items:
+            $ref: "#/components/schemas/AttendanceDepartmentAggregate"
+    AttendancePeriodAggregate:
+      type: object
+      additionalProperties: false
+      required: [periodStart, totalSessions, closedSessions, openSessions, lateSessions, earlyDepartureSessions, workedSeconds]
+      properties:
+        periodStart:
+          type: string
+          format: date
+        totalSessions:
+          type: integer
+          format: int64
+        closedSessions:
+          type: integer
+          format: int64
+        openSessions:
+          type: integer
+          format: int64
+        lateSessions:
+          type: integer
+          format: int64
+        earlyDepartureSessions:
+          type: integer
+          format: int64
+        workedSeconds:
+          type: integer
+          format: int64
+    AttendanceDepartmentAggregate:
+      type: object
+      additionalProperties: false
+      required: [periodStart, departmentName, totalSessions, closedSessions, openSessions, lateSessions, earlyDepartureSessions, workedSeconds]
+      properties:
+        periodStart:
+          type: string
+          format: date
+        departmentReference:
+          type: [string, "null"]
+          format: uuid
+        departmentCode:
+          type: [string, "null"]
+        departmentName:
+          type: string
+        totalSessions:
+          type: integer
+          format: int64
+        closedSessions:
+          type: integer
+          format: int64
+        openSessions:
+          type: integer
+          format: int64
+        lateSessions:
+          type: integer
+          format: int64
+        earlyDepartureSessions:
+          type: integer
+          format: int64
+        workedSeconds:
+          type: integer
+          format: int64
 
     AttendanceSessionPage:
       type: object
