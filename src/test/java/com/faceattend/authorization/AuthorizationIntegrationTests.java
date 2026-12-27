@@ -366,6 +366,29 @@ class AuthorizationIntegrationTests {
         .andExpect(status().isOk());
   }
 
+
+  @Test
+  void prometheusScrapeEndpointRequiresSuperAdminAuthorization() throws Exception {
+    mockMvc.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/actuator/prometheus")
+                .header("Authorization", "Bearer " + employeeToken))
+        .andExpect(status().isForbidden());
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/actuator/prometheus")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .string(org.hamcrest.Matchers.containsString("jvm_memory_used_bytes")));
+  }
+
   private void insertAccount(UUID id, String username, String roleCode) {
     jdbc.update(
         "INSERT INTO user_account (id, username, username_normalized, password_hash, status) VALUES (?, ?, ?, ?, 'ACTIVE')",
