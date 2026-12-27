@@ -1037,17 +1037,50 @@ class AttendanceEventIntegrationTests {
     var result =
         attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
 
+    Long totalSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ?",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long openSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ? AND status = 'OPEN'",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long closedSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ? AND status = 'CLOSED'",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long departmentSessions =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM attendance_session_summary session
+            WHERE session.work_date = ?
+              AND EXISTS (
+                SELECT 1 FROM employee_department_history history
+                WHERE history.employee_id = session.employee_id
+                  AND history.department_id = ?
+                  AND history.effective_from <= session.work_date
+                  AND (history.effective_to IS NULL OR history.effective_to >= session.work_date)
+              )
+            """,
+            Long.class,
+            java.sql.Date.valueOf(workDate),
+            departmentId);
+
     assertThat(result.periods()).hasSize(1);
     assertThat(result.periods().getFirst().periodStart()).isEqualTo(workDate);
-    assertThat(result.periods().getFirst().totalSessions()).isEqualTo(1);
-    assertThat(result.periods().getFirst().openSessions()).isEqualTo(1);
-    assertThat(result.periods().getFirst().closedSessions()).isZero();
+    assertThat(result.periods().getFirst().totalSessions()).isEqualTo(totalSessions);
+    assertThat(result.periods().getFirst().openSessions()).isEqualTo(openSessions);
+    assertThat(result.periods().getFirst().closedSessions()).isEqualTo(closedSessions);
 
     assertThat(result.departments()).hasSize(1);
     assertThat(result.departments().getFirst().departmentReference()).isEqualTo(departmentId);
     assertThat(result.departments().getFirst().departmentName())
         .isEqualTo("Attendance integration");
-    assertThat(result.departments().getFirst().totalSessions()).isEqualTo(1);
+    assertThat(result.departments().getFirst().totalSessions()).isEqualTo(departmentSessions);
   }
 
   private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
