@@ -178,12 +178,12 @@ class AttendanceEventIntegrationTests {
     assertThat(daily.periods().getFirst().totalSessions()).isGreaterThanOrEqualTo(1);
     assertThat(daily.periods().getFirst().closedSessions()).isGreaterThanOrEqualTo(1);
     assertThat(daily.departments())
-        .anySatisfy(
+        .filteredOn(aggregate -> departmentId.equals(aggregate.departmentReference()))
+        .singleElement()
+        .satisfies(
             aggregate -> {
-              if (departmentId.equals(aggregate.departmentReference())) {
-                assertThat(aggregate.departmentName()).isEqualTo("Attendance integration");
-                assertThat(aggregate.totalSessions()).isGreaterThanOrEqualTo(1);
-              }
+              assertThat(aggregate.departmentName()).isEqualTo("Attendance integration");
+              assertThat(aggregate.totalSessions()).isGreaterThanOrEqualTo(1);
             });
 
     var weekly =
