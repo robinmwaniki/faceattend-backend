@@ -362,6 +362,44 @@ INSERT INTO kiosk (
         .andExpect(jsonPath("$[1].active").value(false))
         .andExpect(jsonPath("$[1].revokedAt").isNotEmpty());
 
+    mockMvc
+        .perform(
+            post(
+                    "/api/v1/admin/kiosks/"
+                        + kioskId
+                        + "/credentials/"
+                        + newCredentialId
+                        + "/revoke")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isNoContent());
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].active").value(false))
+        .andExpect(jsonPath("$[1].active").value(false));
+
+    Integer auditEvents =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM audit_event
+            WHERE actor_user_id = ?
+              AND target_type = 'KIOSK'
+              AND target_id = ?
+              AND event_type IN (
+                'KIOSK_CREDENTIAL_ISSUED',
+                'KIOSK_CREDENTIAL_ROTATED',
+                'KIOSK_CREDENTIAL_REVOKED'
+              )
+            """,
+            Integer.class,
+            adminId,
+            UUID.fromString(kioskId));
+    org.assertj.core.api.Assertions.assertThat(auditEvents).isEqualTo(3);
+
     String hrToken = authService.login(hrUsername, password).accessToken();
     mockMvc
         .perform(
