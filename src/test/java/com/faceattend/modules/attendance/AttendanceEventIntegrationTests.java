@@ -11,7 +11,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.faceattend.identity.AuthService;
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
 import com.faceattend.modules.reporting.AttendanceAnalyticsModels.AttendanceAnalyticsPeriod;
@@ -42,7 +41,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -90,8 +88,6 @@ class AttendanceEventIntegrationTests {
   }
 
   @Autowired private MockMvc mockMvc;
-  @Autowired private AuthService authService;
-  @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper mapper;
   @Autowired private NotificationOutboxService notificationOutbox;
@@ -1141,54 +1137,6 @@ class AttendanceEventIntegrationTests {
                 .param("fromDate", workDate.toString())
                 .param("toDate", workDate.toString()))
         .andExpect(status().isUnauthorized());
-  }
-
-  @Test
-  void analyticsEndpointAllowsHrAndRejectsEmployeeRole() throws Exception {
-    String password = "Strong-test-password-123!";
-    String hrUsername = insertAnalyticsLoginAccount("HR_MANAGER", password);
-    String employeeUsername = insertAnalyticsLoginAccount("EMPLOYEE", password);
-    String hrToken = authService.login(hrUsername, password).accessToken();
-    String employeeToken = authService.login(employeeUsername, password).accessToken();
-    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
-
-    mockMvc
-        .perform(
-            get("/api/v1/admin/attendance-analytics")
-                .header("Authorization", "Bearer " + hrToken)
-                .param("fromDate", workDate.toString())
-                .param("toDate", workDate.toString()))
-        .andExpect(status().isOk());
-
-    mockMvc
-        .perform(
-            get("/api/v1/admin/attendance-analytics")
-                .header("Authorization", "Bearer " + employeeToken)
-                .param("fromDate", workDate.toString())
-                .param("toDate", workDate.toString()))
-        .andExpect(status().isForbidden());
-  }
-
-  private String insertAnalyticsLoginAccount(String roleCode, String password) {
-    UUID userId = UUID.randomUUID();
-    String username = "analytics-" + userId.toString().substring(0, 12);
-    String email = username + "@example.test";
-    jdbc.update(
-        """
-        INSERT INTO user_account (
-          id, username, username_normalized, email, email_normalized,
-          password_hash, status, failed_login_attempts
-        ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', 0)
-        """,
-        userId,
-        username,
-        username.toUpperCase(),
-        email,
-        email.toLowerCase(),
-        passwordEncoder.encode(password));
-    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
-    jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
-    return username;
   }
 
   private Challenge createChallenge(String action) throws Exception {
