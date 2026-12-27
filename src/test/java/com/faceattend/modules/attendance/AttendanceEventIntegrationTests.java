@@ -881,6 +881,125 @@ class AttendanceEventIntegrationTests {
     assertThat(consumedChallengeCount).isZero();
   }
 
+  @Test
+  void concurrentCheckOutsFromDifferentKiosksCloseOnlyOneOpenSession() throws Exception {
+    Challenge checkInChallenge = createChallenge("CHECK_IN");
+    String checkInAssertion = recognitionAssertion(checkInChallenge.challengeId(), employeeId);
+    appendEvent(checkInChallenge.challengeId(), UUID.randomUUID(), checkInAssertion)
+        .andExpect(status().isOk());
+
+    UUID secondKioskId = UUID.randomUUID();
+    UUID secondCredentialId = UUID.randomUUID();
+    String secondDeviceId = "ATTEND-" + secondKioskId.toString().toUpperCase();
+    String secondSecret = "test-kiosk-secret-" + UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO kiosk (id, device_id, name, location, status, activated_at)
+        VALUES (?, ?, 'Second checkout kiosk', 'Test lobby two', 'ACTIVE', CURRENT_TIMESTAMP)
+        """,
+        secondKioskId,
+        secondDeviceId);
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        secondKioskId,
+        secondCredentialId,
+        sha256(secondSecret));
+
+    Challenge firstChallenge = createChallenge("CHECK_OUT");
+    MockHttpServletRequestBuilder secondChallengeRequest =
+        post("/api/v1/kiosk/attendance-challenges")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                mapper.writeValueAsString(
+                    Map.of("employeeReference", employeeId, "action", "CHECK_OUT")));
+    var secondChallengeResult =
+        mockMvc
+            .perform(
+                withKioskHeaders(
+                    secondChallengeRequest, secondDeviceId, secondCredentialId, secondSecret))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode secondChallengeJson =
+        mapper.readTree(secondChallengeResult.getResponse().getContentAsString());
+    Challenge secondChallenge =
+        new Challenge(
+            UUID.fromString(secondChallengeJson.path("challengeId").asText()),
+            secondChallengeJson.path("challengeToken").asText(),
+            Instant.parse(secondChallengeJson.path("expiresAt").asText()));
+
+    String firstAssertion = recognitionAssertion(firstChallenge.challengeId(), employeeId);
+    String secondAssertion = recognitionAssertion(secondChallenge.challengeId(), employeeId);
+    CountDownLatch ready = new CountDownLatch(2);
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<Integer> first =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                  throw new IllegalStateException(
+                      "Timed out waiting to start first checkout request");
+                }
+                return appendEvent(firstChallenge.challengeId(), UUID.randomUUID(), firstAssertion)
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+      Future<Integer> second =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                  throw new IllegalStateException(
+                      "Timed out waiting to start second checkout request");
+                }
+                MockHttpServletRequestBuilder request =
+                    post("/api/v1/kiosk/attendance-events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            mapper.writeValueAsString(
+                                Map.of(
+                                    "challengeId", secondChallenge.challengeId(),
+                                    "idempotencyKey", UUID.randomUUID(),
+                                    "recognitionAssertion", secondAssertion)));
+                return mockMvc
+                    .perform(
+                        withKioskHeaders(request, secondDeviceId, secondCredentialId, secondSecret))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+
+      assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+      start.countDown();
+      int firstStatus = first.get(20, TimeUnit.SECONDS);
+      int secondStatus = second.get(20, TimeUnit.SECONDS);
+      assertThat(firstStatus).isIn(200, 409);
+      assertThat(secondStatus).isIn(200, 409);
+      assertThat(firstStatus).isNotEqualTo(secondStatus);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    Integer checkOutEvents =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ? AND action = 'CHECK_OUT'",
+            Integer.class,
+            employeeId);
+    Integer closedSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session WHERE employee_id = ? AND status = 'CLOSED' AND check_out_event_id IS NOT NULL",
+            Integer.class,
+            employeeId);
+    assertThat(checkOutEvents).isEqualTo(1);
+    assertThat(closedSessions).isEqualTo(1);
+  }
+
   private Challenge createChallenge(String action) throws Exception {
     var result = challengeRequest(employeeId, action).andExpect(status().isOk()).andReturn();
     JsonNode response = mapper.readTree(result.getResponse().getContentAsString());
