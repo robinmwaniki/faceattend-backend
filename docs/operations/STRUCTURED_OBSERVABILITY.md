@@ -2,7 +2,7 @@
 
 ## Backend log format
 
-The backend emits Logstash-compatible structured JSON to standard output. Each record carries the standard timestamp, severity, logger, thread, message and exception fields provided by Spring Boot's structured logging encoder. The request filter adds the validated `correlationId` MDC field and returns the same value in `X-Correlation-ID`.
+The production profile emits Elastic Common Schema (ECS) structured JSON to standard output. The local profile uses a human-readable console pattern that includes the correlation identifier. Other deployment profiles must explicitly select a supported structured encoder before centralized ingestion. Production records carry the standard timestamp, severity, logger, thread, message and exception fields provided by Spring Boot's structured logging encoder. The request filter adds the validated `correlationId` MDC field and returns the same value in `X-Correlation-ID`.
 
 The correlation identifier is not an authentication credential. Client-supplied values are accepted only when they match the bounded safe-character expression; missing or invalid values are replaced with a server-generated UUID. The filter restores the previous MDC value in a `finally` block, including when downstream processing fails.
 
