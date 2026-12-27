@@ -1,11 +1,11 @@
 package com.faceattend.modules.maintenance;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
-import static org.junit.jupiter.api.Assertions.assertEquals;
 
 import com.faceattend.identity.AuthService;
 import java.util.UUID;
@@ -228,7 +228,6 @@ class MaintenanceTicketIntegrationTests {
 """))
         .andExpect(status().isUnauthorized());
   }
-
 
   @Test
   void employeeRoleCannotListOrCreateMaintenanceTickets() throws Exception {
