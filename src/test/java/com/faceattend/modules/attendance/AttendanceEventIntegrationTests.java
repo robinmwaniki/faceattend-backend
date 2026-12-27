@@ -1004,18 +1004,28 @@ class AttendanceEventIntegrationTests {
   }
 
   @Test
-  void staffingAnalyticsCountsOnlyScheduledEmployeeDaysAndReconcilesCheckIn() throws Exception {
-    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+  void staffingAnalyticsCountsScheduledAbsenceOnFutureBusinessDate() {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE).plusDays(1);
     createEmployeeShiftAssignment(workDate);
 
-    var beforeCheckIn =
+    var result =
         attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
-    assertThat(beforeCheckIn.periods()).hasSize(1);
-    assertThat(beforeCheckIn.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
-    assertThat(beforeCheckIn.periods().getFirst().presentEmployeeDays()).isZero();
-    assertThat(beforeCheckIn.periods().getFirst().absentEmployeeDays()).isEqualTo(1);
-    assertThat(beforeCheckIn.periods().getFirst().totalSessions()).isZero();
 
+    assertThat(result.periods()).hasSize(1);
+    assertThat(result.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(result.periods().getFirst().presentEmployeeDays()).isZero();
+    assertThat(result.periods().getFirst().absentEmployeeDays()).isEqualTo(1);
+    assertThat(result.periods().getFirst().totalSessions()).isZero();
+
+    assertThat(result.departments()).hasSize(1);
+    assertThat(result.departments().getFirst().departmentReference()).isEqualTo(departmentId);
+    assertThat(result.departments().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(result.departments().getFirst().absentEmployeeDays()).isEqualTo(1);
+  }
+
+  @Test
+  void analyticsAggregatesRecordedSessionsByBusinessDateAndHistoricalDepartment()
+      throws Exception {
     Challenge challenge = createChallenge("CHECK_IN");
     appendEvent(
             challenge.challengeId(),
@@ -1023,20 +1033,21 @@ class AttendanceEventIntegrationTests {
             recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isOk());
 
-    var afterCheckIn =
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    var result =
         attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
-    assertThat(afterCheckIn.periods()).hasSize(1);
-    assertThat(afterCheckIn.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
-    assertThat(afterCheckIn.periods().getFirst().presentEmployeeDays()).isEqualTo(1);
-    assertThat(afterCheckIn.periods().getFirst().absentEmployeeDays()).isZero();
-    assertThat(afterCheckIn.periods().getFirst().totalSessions()).isEqualTo(1);
 
-    assertThat(afterCheckIn.departments()).hasSize(1);
-    assertThat(afterCheckIn.departments().getFirst().departmentReference()).isEqualTo(departmentId);
-    assertThat(afterCheckIn.departments().getFirst().expectedEmployeeDays()).isEqualTo(1);
-    assertThat(afterCheckIn.departments().getFirst().presentEmployeeDays()).isEqualTo(1);
-    assertThat(afterCheckIn.departments().getFirst().absentEmployeeDays()).isZero();
-    assertThat(afterCheckIn.departments().getFirst().totalSessions()).isEqualTo(1);
+    assertThat(result.periods()).hasSize(1);
+    assertThat(result.periods().getFirst().periodStart()).isEqualTo(workDate);
+    assertThat(result.periods().getFirst().totalSessions()).isEqualTo(1);
+    assertThat(result.periods().getFirst().openSessions()).isEqualTo(1);
+    assertThat(result.periods().getFirst().closedSessions()).isZero();
+
+    assertThat(result.departments()).hasSize(1);
+    assertThat(result.departments().getFirst().departmentReference()).isEqualTo(departmentId);
+    assertThat(result.departments().getFirst().departmentName())
+        .isEqualTo("Attendance integration");
+    assertThat(result.departments().getFirst().totalSessions()).isEqualTo(1);
   }
 
   private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
