@@ -173,7 +173,8 @@ class MaintenanceTicketIntegrationTests {
 
     mockMvc
         .perform(
-            get("/api/v1/admin/maintenance-tickets").header("Authorization", "Bearer " + token)
+            get("/api/v1/admin/maintenance-tickets")
+                .header("Authorization", "Bearer " + token)
                 .param("status", "OPEN")
                 .param("priority", "NORMAL"))
         .andExpect(status().isOk())
@@ -237,8 +238,7 @@ class MaintenanceTicketIntegrationTests {
 
     mockMvc
         .perform(
-            get("/api/v1/admin/maintenance-tickets")
-                .header("Authorization", "Bearer " + token))
+            get("/api/v1/admin/maintenance-tickets").header("Authorization", "Bearer " + token))
         .andExpect(status().isForbidden());
 
     mockMvc
