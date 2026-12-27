@@ -29,4 +29,12 @@ Corrected effective timestamps are displayed; original event values and correcti
 - The report reads from the backend attendance-session summary and uses a repeatable-read transaction while paging, so concurrent writes do not shift rows between pages.
 - Empty result sets produce a valid PDF with an explicit no-records message.
 
+## Errors and retry behavior
+
+- HTTP 400 indicates missing, reversed or overlong date filters; correct the filters before retrying.
+- HTTP 401/403 indicates an unauthenticated or unauthorized caller; do not retry without valid HR Manager or Super Admin access.
+- HTTP 413 indicates the 5,000-session export cap; narrow the date range or add employee/status filters.
+- An empty result returns a valid PDF with a no-records message.
+- Transient network or server failures may be retried with the same filters; the endpoint is read-only and safe to repeat.
+
 The export endpoint is read-only. It does not change attendance records or their audit history.
