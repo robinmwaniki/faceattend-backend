@@ -90,8 +90,7 @@ public class AttendanceAnalyticsService {
 
   private static void validateRange(LocalDate fromDate, LocalDate toDate) {
     if (fromDate == null || toDate == null) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "fromDate and toDate are required");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate and toDate are required");
     }
     if (fromDate.isAfter(toDate)) {
       throw new ResponseStatusException(
