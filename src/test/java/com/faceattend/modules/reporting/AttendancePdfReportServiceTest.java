@@ -48,6 +48,7 @@ class AttendancePdfReportServiceTest {
               "Africa/Nairobi",
               "EMP-1001",
               "Jane Mwaniki",
+              "Sessions: 1",
               "CLOSED",
               "8.0 h");
     }
