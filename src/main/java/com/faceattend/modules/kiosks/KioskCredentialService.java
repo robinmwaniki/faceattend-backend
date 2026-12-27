@@ -3,6 +3,8 @@ package com.faceattend.modules.kiosks;
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.kiosks.KioskModels.KioskCredentialResponse;
+import com.faceattend.modules.kiosks.KioskModels.KioskCredentialView;
+import java.util.List;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
@@ -27,6 +29,33 @@ public class KioskCredentialService {
   public KioskCredentialService(JdbcTemplate jdbc, AuditEventService auditEvents) {
     this.jdbc = jdbc;
     this.auditEvents = auditEvents;
+  }
+
+  @PreAuthorize("@authorizationPolicy.canManageKiosks(authentication)")
+  @Transactional(readOnly = true)
+  public List<KioskCredentialView> list(UUID kioskId) {
+    Boolean exists =
+        jdbc.queryForObject(
+            "SELECT EXISTS (SELECT 1 FROM kiosk WHERE id = ?)", Boolean.class, kioskId);
+    if (!Boolean.TRUE.equals(exists)) {
+      throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Kiosk not found");
+    }
+    return jdbc.query(
+        """
+        SELECT credential_id, issued_at, revoked_at, active
+        FROM kiosk_credential
+        WHERE kiosk_id = ?
+        ORDER BY issued_at DESC, credential_id
+        """,
+        (rs, row) ->
+            new KioskCredentialView(
+                rs.getObject("credential_id", UUID.class),
+                rs.getTimestamp("issued_at").toInstant(),
+                rs.getTimestamp("revoked_at") == null
+                    ? null
+                    : rs.getTimestamp("revoked_at").toInstant(),
+                rs.getBoolean("active")),
+        kioskId);
   }
 
   @PreAuthorize("@authorizationPolicy.canManageKiosks(authentication)")
