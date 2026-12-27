@@ -58,14 +58,17 @@ class AttendanceAnalyticsServiceTest {
   @SuppressWarnings({"unchecked", "rawtypes"})
   void returnsPeriodAndDepartmentAggregatesWithoutEmployeePersonalDetails() {
     LocalDate start = LocalDate.of(2026, 12, 1);
-    PeriodAggregate period = new PeriodAggregate(start, 4, 3, 1, 1, 0, 28_800L);
+    PeriodAggregate period = new PeriodAggregate(start, 4, 3, 1, 1, 0, 28_800L, 0, 0, 0);
     DepartmentAggregate department =
         new DepartmentAggregate(
-            start, UUID.randomUUID(), "ENG", "Engineering", 4, 3, 1, 1, 0, 28_800L);
+            start, UUID.randomUUID(), "ENG", "Engineering", 4, 3, 1, 1, 0, 28_800L, 0, 0, 0);
 
     doAnswer(
             invocation -> {
               String sql = invocation.getArgument(0);
+              if (sql.contains("expected_employee_days")) {
+                return List.of();
+              }
               return sql.contains("LEFT JOIN LATERAL") ? List.of(department) : List.of(period);
             })
         .when(jdbc)
@@ -76,7 +79,7 @@ class AttendanceAnalyticsServiceTest {
     assertThat(result.period()).isEqualTo(WEEKLY);
     assertThat(result.periods()).containsExactly(period);
     assertThat(result.departments()).containsExactly(department);
-    verify(jdbc, org.mockito.Mockito.times(2))
+    verify(jdbc, org.mockito.Mockito.times(4))
         .query(anyString(), any(RowMapper.class), any(Object[].class));
   }
 }

@@ -249,6 +249,35 @@ class AuthorizationIntegrationTests {
         .andExpect(status().isOk());
   }
 
+  @Test
+  void attendanceReviewPermissionIsLimitedToHrAndSuperAdmin() {
+    var hrAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(employeeId, employeeUsername, List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_HR_MANAGER")));
+    var adminAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(adminId, adminUsername, List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_SUPER_ADMIN")));
+    var employeeAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(employeeId, employeeUsername, List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_EMPLOYEE")));
+    var managerAuthentication =
+        new UsernamePasswordAuthenticationToken(
+            new Principal(managerId, "department-manager", List.of()),
+            null,
+            List.of(new SimpleGrantedAuthority("ROLE_DEPARTMENT_MANAGER")));
+
+    assertTrue(authorizationPolicy.canReviewAttendance(hrAuthentication));
+    assertTrue(authorizationPolicy.canReviewAttendance(adminAuthentication));
+    assertFalse(authorizationPolicy.canReviewAttendance(employeeAuthentication));
+    assertFalse(authorizationPolicy.canReviewAttendance(managerAuthentication));
+  }
+
   private void insertAccount(UUID id, String username, String roleCode) {
     jdbc.update(
         "INSERT INTO user_account (id, username, username_normalized, password_hash, status) VALUES (?, ?, ?, ?, 'ACTIVE')",
