@@ -18,8 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 @PreAuthorize("@authorizationPolicy.canReviewAttendance(authentication)")
 public class AttendanceExcelReportController {
   private static final MediaType XLSX_MEDIA_TYPE =
-      MediaType.parseMediaType(
-          "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+      MediaType.parseMediaType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
 
   private final AttendanceExcelReportService excelReportService;
 
@@ -27,15 +26,16 @@ public class AttendanceExcelReportController {
     this.excelReportService = excelReportService;
   }
 
-  @GetMapping(value = "/attendance.xlsx", produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+  @GetMapping(
+      value = "/attendance.xlsx",
+      produces = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
   public ResponseEntity<byte[]> attendanceExcel(
       @RequestParam LocalDate fromDate,
       @RequestParam LocalDate toDate,
       @RequestParam(required = false) UUID employeeReference,
       @RequestParam(required = false) AttendanceSessionStatus status) {
     byte[] workbook = excelReportService.generate(fromDate, toDate, employeeReference, status);
-    String filename =
-        "faceattend-attendance-" + fromDate + "-to-" + toDate + ".xlsx";
+    String filename = "faceattend-attendance-" + fromDate + "-to-" + toDate + ".xlsx";
     return ResponseEntity.ok()
         .contentType(XLSX_MEDIA_TYPE)
         .header(

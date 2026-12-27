@@ -103,7 +103,8 @@ public class AttendanceExcelReportService {
       List<AttendanceSessionSummaryResponse> rows) {
     SXSSFWorkbook workbook = new SXSSFWorkbook(100);
     workbook.setCompressTempFiles(true);
-    try (workbook; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
+    try (workbook;
+        ByteArrayOutputStream output = new ByteArrayOutputStream()) {
       CellStyle headerStyle = createHeaderStyle(workbook);
       CellStyle numberStyle = workbook.createCellStyle();
       numberStyle.setDataFormat(workbook.createDataFormat().getFormat("0"));
@@ -143,13 +144,19 @@ public class AttendanceExcelReportService {
     sheet.setColumnWidth(0, 32 * 256);
     sheet.setColumnWidth(1, 42 * 256);
     writeSummaryRow(sheet, 0, "FaceAttend attendance report", "Value", headerStyle);
-    writeSummaryRow(sheet, 1, "Generated at (Africa/Nairobi)", DATE_TIME_FORMAT.format(Instant.now()), null);
+    writeSummaryRow(
+        sheet, 1, "Generated at (Africa/Nairobi)", DATE_TIME_FORMAT.format(Instant.now()), null);
     writeSummaryRow(sheet, 2, "From date (inclusive)", fromDate.toString(), null);
     writeSummaryRow(sheet, 3, "To date (inclusive)", toDate.toString(), null);
     writeSummaryRow(sheet, 4, "Time zone", "Africa/Nairobi", null);
     writeSummaryRow(
-        sheet, 5, "Employee filter", employeeReference == null ? "All employees" : employeeReference.toString(), null);
-    writeSummaryRow(sheet, 6, "Status filter", status == null ? "All statuses" : status.name(), null);
+        sheet,
+        5,
+        "Employee filter",
+        employeeReference == null ? "All employees" : employeeReference.toString(),
+        null);
+    writeSummaryRow(
+        sheet, 6, "Status filter", status == null ? "All statuses" : status.name(), null);
     writeSummaryRow(sheet, 7, "Total sessions", rows.size(), null);
     writeSummaryRow(
         sheet,
