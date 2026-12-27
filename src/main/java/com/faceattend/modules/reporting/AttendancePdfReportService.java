@@ -265,7 +265,7 @@ public class AttendancePdfReportService {
       try {
         FONT.encode(character);
         safe.append(character);
-      } catch (IllegalArgumentException exception) {
+      } catch (IOException | IllegalArgumentException exception) {
         safe.append('?');
       }
       offset += Character.charCount(codePoint);
