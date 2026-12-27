@@ -364,12 +364,7 @@ INSERT INTO kiosk (
 
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/credentials/"
-                        + newCredentialId
-                        + "/revoke")
+            post("/api/v1/admin/kiosks/" + kioskId + "/credentials/" + newCredentialId + "/revoke")
                 .header("Authorization", "Bearer " + token))
         .andExpect(status().isNoContent());
 
