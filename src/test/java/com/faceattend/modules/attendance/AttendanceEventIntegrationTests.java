@@ -1032,8 +1032,7 @@ class AttendanceEventIntegrationTests {
         .andExpect(status().isOk());
 
     LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
-    var result =
-        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+    var result = attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
 
     Long totalSessions =
         jdbc.queryForObject(
