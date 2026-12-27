@@ -112,6 +112,23 @@ class ScheduledAttendanceReportingSchemaIntegrationTest {
         .hasMessageContaining("ck_attendance_report_schedule_timezone");
   }
 
+
+  @Test
+  void rejectsProcessingRunWithoutLease() {
+    UUID scheduleId = createSchedule("DAILY", null, null);
+    assertThatThrownBy(
+            () ->
+                jdbc.update(
+                    """
+                    INSERT INTO attendance_report_run (
+                      id, schedule_id, period_start, period_end, status
+                    ) VALUES (?, ?, DATE '2026-12-27', DATE '2026-12-27', 'PROCESSING')
+                    """,
+                    UUID.randomUUID(),
+                    scheduleId))
+        .hasMessageContaining("ck_attendance_report_run_lease");
+  }
+
   @Test
   void capsRecipientCountAndRunAttemptsAtDatabaseBoundary() {
     assertThatThrownBy(
