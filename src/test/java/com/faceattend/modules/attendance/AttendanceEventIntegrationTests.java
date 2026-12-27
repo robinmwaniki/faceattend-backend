@@ -883,7 +883,9 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void concurrentCheckOutsFromDifferentKiosksCloseOnlyOneOpenSession() throws Exception {
-    appendEvent(createChallenge("CHECK_IN").challengeId(), UUID.randomUUID(), null)
+    Challenge checkInChallenge = createChallenge("CHECK_IN");
+    String checkInAssertion = recognitionAssertion(checkInChallenge.challengeId(), employeeId);
+    appendEvent(checkInChallenge.challengeId(), UUID.randomUUID(), checkInAssertion)
         .andExpect(status().isOk());
 
     UUID secondKioskId = UUID.randomUUID();
