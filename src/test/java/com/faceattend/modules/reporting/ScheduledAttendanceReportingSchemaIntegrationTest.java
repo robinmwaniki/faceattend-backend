@@ -65,9 +65,10 @@ class ScheduledAttendanceReportingSchemaIntegrationTest {
         scheduleId);
     assertThat(
             jdbc.queryForObject(
-                "SELECT next_run_at FROM attendance_report_schedule WHERE id = ?",
-                java.sql.Timestamp.class,
-                scheduleId).toInstant())
+                    "SELECT next_run_at FROM attendance_report_schedule WHERE id = ?",
+                    java.sql.Timestamp.class,
+                    scheduleId)
+                .toInstant())
         .isEqualTo(nextRun);
 
     UUID runId = UUID.randomUUID();
@@ -111,7 +112,6 @@ class ScheduledAttendanceReportingSchemaIntegrationTest {
                     actorId))
         .hasMessageContaining("ck_attendance_report_schedule_timezone");
   }
-
 
   @Test
   void rejectsProcessingRunWithoutLease() {
