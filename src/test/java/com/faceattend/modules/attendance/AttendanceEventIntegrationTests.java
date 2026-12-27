@@ -7,11 +7,14 @@ import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.SECRET_HEA
 import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.TIMESTAMP_HEADER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsModels.AttendanceAnalyticsPeriod;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -89,6 +92,7 @@ class AttendanceEventIntegrationTests {
   @Autowired private ObjectMapper mapper;
   @Autowired private NotificationOutboxService notificationOutbox;
   @Autowired private NotificationPreferenceService notificationPreferences;
+  @Autowired private AttendanceAnalyticsService attendanceAnalytics;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -998,6 +1002,44 @@ class AttendanceEventIntegrationTests {
             employeeId);
     assertThat(checkOutEvents).isEqualTo(1);
     assertThat(closedSessions).isEqualTo(1);
+  }
+
+  @Test
+  void analyticsAggregatesPersistedSessionsByBusinessDateAndHistoricalDepartment() throws Exception {
+    Challenge challenge = createChallenge("CHECK_IN");
+    appendEvent(
+            challenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    var result =
+        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+
+    assertThat(result.periods()).hasSize(1);
+    var period = result.periods().getFirst();
+    assertThat(period.periodStart()).isEqualTo(workDate);
+    assertThat(period.totalSessions()).isEqualTo(1);
+    assertThat(period.openSessions()).isEqualTo(1);
+    assertThat(period.closedSessions()).isZero();
+
+    assertThat(result.departments()).hasSize(1);
+    var department = result.departments().getFirst();
+    assertThat(department.periodStart()).isEqualTo(workDate);
+    assertThat(department.departmentReference()).isEqualTo(departmentId);
+    assertThat(department.departmentName()).isEqualTo("Attendance integration");
+    assertThat(department.totalSessions()).isEqualTo(1);
+  }
+
+  @Test
+  void analyticsEndpointRejectsUnauthenticatedRequests() throws Exception {
+    mockMvc
+        .perform(
+            get("/api/v1/admin/attendance-analytics")
+                .param("fromDate", LocalDate.now(BUSINESS_ZONE).toString())
+                .param("toDate", LocalDate.now(BUSINESS_ZONE).toString()))
+        .andExpect(status().isUnauthorized());
   }
 
   private Challenge createChallenge(String action) throws Exception {
