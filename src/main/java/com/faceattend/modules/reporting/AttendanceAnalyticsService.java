@@ -187,7 +187,7 @@ public class AttendanceAnalyticsService {
               SELECT history.new_status
               FROM employee_status_history history
               WHERE history.employee_id = employee.id
-                AND (history.effective_at AT TIME ZONE 'Africa/Nairobi')::date <= days.work_date
+                AND history.effective_at < ((days.work_date::date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
               ORDER BY history.effective_at DESC, history.created_at DESC, history.id DESC
               LIMIT 1
             ),
@@ -195,7 +195,7 @@ public class AttendanceAnalyticsService {
               SELECT history.previous_status
               FROM employee_status_history history
               WHERE history.employee_id = employee.id
-                AND (history.effective_at AT TIME ZONE 'Africa/Nairobi')::date > days.work_date
+                AND history.effective_at >= ((days.work_date::date + 1)::timestamp AT TIME ZONE 'Africa/Nairobi')
                 AND history.previous_status IS NOT NULL
               ORDER BY history.effective_at, history.created_at, history.id
               LIMIT 1
