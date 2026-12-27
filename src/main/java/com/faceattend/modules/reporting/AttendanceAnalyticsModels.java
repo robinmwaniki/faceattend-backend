@@ -30,7 +30,10 @@ public final class AttendanceAnalyticsModels {
       long openSessions,
       long lateSessions,
       long earlyDepartureSessions,
-      long workedSeconds) {}
+      long workedSeconds,
+      long expectedEmployeeDays,
+      long presentEmployeeDays,
+      long absentEmployeeDays) {}
 
   public record DepartmentAggregate(
       LocalDate periodStart,
@@ -42,7 +45,10 @@ public final class AttendanceAnalyticsModels {
       long openSessions,
       long lateSessions,
       long earlyDepartureSessions,
-      long workedSeconds) {}
+      long workedSeconds,
+      long expectedEmployeeDays,
+      long presentEmployeeDays,
+      long absentEmployeeDays) {}
 
   public record AttendanceAnalyticsResponse(
       AttendanceAnalyticsPeriod period,
