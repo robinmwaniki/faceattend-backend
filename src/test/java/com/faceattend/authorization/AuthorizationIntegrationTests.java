@@ -218,6 +218,37 @@ class AuthorizationIntegrationTests {
         .andExpect(status().isForbidden());
   }
 
+  @Test
+  void kioskFleetAggregateIsAvailableToHrAndSuperAdminButNotEmployees() throws Exception {
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/attendance-dashboard/kiosk-fleet")
+                .header("Authorization", "Bearer " + employeeToken))
+        .andExpect(status().isForbidden());
+
+    jdbc.update(
+        "INSERT INTO user_role (user_id, role_id) SELECT ?, id FROM role WHERE code = 'HR_MANAGER'",
+        employeeId);
+    String hrToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/attendance-dashboard/kiosk-fleet")
+                .header("Authorization", "Bearer " + hrToken))
+        .andExpect(status().isOk())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                    "$.totalKiosks")
+                .value(0));
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/attendance-dashboard/kiosk-fleet")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isOk());
+  }
+
   private void insertAccount(UUID id, String username, String roleCode) {
     jdbc.update(
         "INSERT INTO user_account (id, username, username_normalized, password_hash, status) VALUES (?, ?, ?, ?, 'ACTIVE')",
