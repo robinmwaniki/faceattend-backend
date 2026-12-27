@@ -1571,6 +1571,59 @@ paths:
         "409":
           $ref: "#/components/responses/Conflict"
 
+  /api/v1/me/attendance-sessions:
+    get:
+      tags: [Attendance]
+      operationId: listOwnAttendanceSessions
+      summary: List attendance sessions belonging to the authenticated employee
+      description: |
+        Employee-only self-service endpoint. The employee identity is derived
+        from the authenticated account; clients cannot select another employee.
+        Timestamps are UTC instants and workDate follows the Africa/Nairobi business calendar.
+      parameters:
+        - name: fromDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: toDate
+          in: query
+          required: false
+          schema:
+            type: string
+            format: date
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: "#/components/schemas/AttendanceSessionStatus"
+        - $ref: "#/components/parameters/Page"
+        - name: size
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 25
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Paginated sessions belonging only to the authenticated employee
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmployeeAttendanceSessionPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+
   /api/v1/admin/attendance-sessions:
     get:
       tags: [Attendance]
@@ -2824,6 +2877,73 @@ components:
         workedSeconds:
           type: [integer, "null"]
           format: int64
+    EmployeeAttendanceSessionResponse:
+      type: object
+      additionalProperties: false
+      required:
+        - sessionId
+        - workDate
+        - checkInAt
+        - checkOutAt
+        - scheduleStatus
+        - checkInCorrected
+        - checkOutCorrected
+        - status
+      properties:
+        sessionId:
+          type: string
+          format: uuid
+        workDate:
+          type: string
+          format: date
+          description: Africa/Nairobi business date.
+        checkInAt:
+          type: string
+          format: date-time
+          description: Effective check-in UTC instant.
+        checkOutAt:
+          type: [string, "null"]
+          format: date-time
+          description: Effective check-out UTC instant, null while the session remains open.
+        scheduleStatus:
+          type: string
+          enum: [SCHEDULED, HOLIDAY, NON_WORKING_DAY, UNASSIGNED]
+        shiftScheduleCode:
+          type: [string, "null"]
+        lateMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        earlyDepartureMinutes:
+          type: [integer, "null"]
+          minimum: 0
+        checkInCorrected:
+          type: boolean
+        checkOutCorrected:
+          type: boolean
+        status:
+          $ref: "#/components/schemas/AttendanceSessionStatus"
+        workedSeconds:
+          type: [integer, "null"]
+          format: int64
+    EmployeeAttendanceSessionPage:
+      type: object
+      additionalProperties: false
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmployeeAttendanceSessionResponse"
+        page:
+          type: integer
+        size:
+          type: integer
+        totalElements:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+
     AttendanceSessionPage:
       type: object
       additionalProperties: false

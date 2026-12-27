@@ -43,7 +43,8 @@ class OpenApiContractTests {
                         "/api/v1/kiosk/attendance-events",
                         "/api/v1/me/notification-preferences/email",
                         "/api/v1/admin/shift-schedules",
-                        "/api/v1/admin/company-holidays")))
+                        "/api/v1/admin/company-holidays",
+                        "/api/v1/me/attendance-sessions")))
         .isTrue();
 
     Set<String> operationIds = new HashSet<>();
