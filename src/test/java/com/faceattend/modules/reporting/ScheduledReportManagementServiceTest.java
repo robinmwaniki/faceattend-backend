@@ -2,9 +2,15 @@ package com.faceattend.modules.reporting;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
+import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.reporting.ScheduledReportModels.CreateScheduleRequest;
 import com.faceattend.modules.reporting.ScheduledReportModels.ScheduleCadence;
 import com.faceattend.modules.reporting.ScheduledReportModels.ScheduledReportFormat;
@@ -14,6 +20,7 @@ import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
 import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.databind.ObjectMapper;
 
@@ -75,6 +82,31 @@ class ScheduledReportManagementServiceTest {
     assertThatThrownBy(() -> service.create(excessive, null))
         .isInstanceOf(ResponseStatusException.class);
     verifyNoInteractions(jdbc);
+  }
+
+  @Test
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void rejectsRecipientsThatAreNotActiveHrOrSuperAdminAccounts() {
+    CreateScheduleRequest request =
+        new CreateScheduleRequest(
+            "Daily",
+            ScheduleCadence.DAILY,
+            ScheduledReportFormat.PDF,
+            LocalTime.NOON,
+            null,
+            null,
+            List.of("external@example.test"),
+            null);
+    doReturn(List.of()).when(jdbc).query(anyString(), any(RowMapper.class));
+
+    assertThatThrownBy(
+            () ->
+                service.create(
+                    request,
+                    new Principal(
+                        java.util.UUID.randomUUID(), "hr-admin", List.of("HR_MANAGER"))))
+        .isInstanceOf(ResponseStatusException.class);
+    verify(jdbc, never()).update(anyString(), any(Object[].class));
   }
 
   @Test
