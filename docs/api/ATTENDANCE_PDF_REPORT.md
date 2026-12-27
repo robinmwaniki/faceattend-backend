@@ -18,9 +18,9 @@ The endpoint requires an authenticated Super Admin or HR Manager. It returns an 
 
 ## Report contents
 
-The report includes work date, employee number, employee name, effective check-in and check-out timestamps, session status, late minutes, early-departure minutes and worked hours. Timestamps are displayed in `Africa/Nairobi`. The report identifies its generation time, date filters and timezone.
+The report includes work date, employee number, employee name, effective check-in and check-out timestamps, session status, late minutes, early-departure minutes and worked hours. Timestamps are displayed in `Africa/Nairobi`. The report identifies its generation time, date filters and timezone, and includes reconciled totals for open/closed sessions, late minutes, early-departure minutes and worked hours.
 
-Corrected effective timestamps are displayed; original event values and correction history remain in the application's auditable records. No biometric data, recognition payloads, kiosk credentials or secrets are included.
+Corrected effective timestamps are displayed; original event values and correction history remain in the application's auditable records. No biometric data, recognition payloads, kiosk credentials or secrets are included. The built-in PDF font supports standard Western characters; glyphs it cannot encode are replaced with a question mark.
 
 ## Safety limits
 
