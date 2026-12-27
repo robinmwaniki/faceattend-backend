@@ -143,8 +143,13 @@ public class ScheduledReportManagementService {
   }
 
   private static void validateRequest(CreateScheduleRequest request) {
-    if (request == null) {
-      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Schedule request is required");
+    if (request == null
+        || request.name() == null
+        || request.name().isBlank()
+        || request.cadence() == null
+        || request.format() == null
+        || request.localTime() == null) {
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Schedule details are required");
     }
     if (request.cadence() == ScheduleCadence.WEEKLY
         && (request.weeklyDay() == null || request.monthlyDay() != null)) {
