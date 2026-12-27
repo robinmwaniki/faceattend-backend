@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsModels.AttendanceAnalyticsPeriod;
+import com.faceattend.modules.reporting.AttendanceAnalyticsService;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -89,6 +91,7 @@ class AttendanceEventIntegrationTests {
   @Autowired private ObjectMapper mapper;
   @Autowired private NotificationOutboxService notificationOutbox;
   @Autowired private NotificationPreferenceService notificationPreferences;
+  @Autowired private AttendanceAnalyticsService attendanceAnalytics;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -998,6 +1001,81 @@ class AttendanceEventIntegrationTests {
             employeeId);
     assertThat(checkOutEvents).isEqualTo(1);
     assertThat(closedSessions).isEqualTo(1);
+  }
+
+  @Test
+  void staffingAnalyticsCountsOnlyScheduledEmployeeDaysAndReconcilesCheckIn() throws Exception {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    createEmployeeShiftAssignment(workDate);
+
+    var beforeCheckIn =
+        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+    assertThat(beforeCheckIn.periods()).hasSize(1);
+    assertThat(beforeCheckIn.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(beforeCheckIn.periods().getFirst().presentEmployeeDays()).isZero();
+    assertThat(beforeCheckIn.periods().getFirst().absentEmployeeDays()).isEqualTo(1);
+    assertThat(beforeCheckIn.periods().getFirst().totalSessions()).isZero();
+
+    Challenge challenge = createChallenge("CHECK_IN");
+    appendEvent(
+            challenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    var afterCheckIn =
+        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+    assertThat(afterCheckIn.periods()).hasSize(1);
+    assertThat(afterCheckIn.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(afterCheckIn.periods().getFirst().presentEmployeeDays()).isEqualTo(1);
+    assertThat(afterCheckIn.periods().getFirst().absentEmployeeDays()).isZero();
+
+    assertThat(afterCheckIn.departments()).hasSize(1);
+    assertThat(afterCheckIn.departments().getFirst().departmentReference()).isEqualTo(departmentId);
+    assertThat(afterCheckIn.departments().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(afterCheckIn.departments().getFirst().presentEmployeeDays()).isEqualTo(1);
+    assertThat(afterCheckIn.departments().getFirst().absentEmployeeDays()).isZero();
+  }
+
+  private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
+    UUID actorId = UUID.randomUUID();
+    String username = "analytics-operator-" + actorId;
+    jdbc.update(
+        """
+        INSERT INTO user_account (
+          id, username, username_normalized, password_hash, status, failed_login_attempts
+        ) VALUES (?, ?, ?, 'test-only-password-hash', 'ACTIVE', 0)
+        """,
+        actorId,
+        username,
+        username);
+
+    UUID scheduleId = UUID.randomUUID();
+    String scheduleCode = "ANALYTICS-" + scheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, code_normalized, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, created_by_user_id
+        ) VALUES (?, ?, ?, 'Analytics test shift', 'Africa/Nairobi',
+                  TIME '09:00', TIME '17:00', 127, 0, ?)
+        """,
+        scheduleId,
+        scheduleCode,
+        scheduleCode,
+        actorId);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        scheduleId,
+        employeeId,
+        java.sql.Date.valueOf(effectiveFrom),
+        actorId);
   }
 
   private Challenge createChallenge(String action) throws Exception {
