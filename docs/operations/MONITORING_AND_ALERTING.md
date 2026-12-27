@@ -3,7 +3,8 @@
 ## Current in-repository signals
 
 ### Backend
-- Spring Boot Actuator exposes `/actuator/health`, liveness/readiness probe paths, `/actuator/info` and `/actuator/metrics`.
+- Spring Boot Actuator exposes `/actuator/health`, liveness/readiness probe paths, `/actuator/info`, `/actuator/metrics` and `/actuator/prometheus`.
+- The Prometheus registry exports JVM and Spring/Micrometer metrics in scrape format. Both the metrics inspection endpoints and Prometheus scrape endpoint require `ROLE_SUPER_ADMIN`; unauthenticated and employee requests are denied.
 - Health details are hidden. Metrics endpoints require `ROLE_SUPER_ADMIN`; health probe endpoints are intentionally limited to status.
 - Spring Boot's datasource health contributor reports PostgreSQL connectivity through the health endpoint.
 - Micrometer registers `faceattend.kiosks.active` and `faceattend.kiosks.stale`. A kiosk is stale when it is ACTIVE and has no heartbeat in the last five minutes.
@@ -29,7 +30,7 @@
 | SMTP outbox failures | Repeated terminal failures or growing retry backlog | High | Check SMTP connectivity, credentials rotation and provider status; preserve queued messages and do not expose message payloads. |
 | HTTP server errors | Sustained 5xx ratio above 5% for 5 minutes | High | Correlate request IDs, inspect deployment and dependency health, and use the incident runbook. |
 
-These are proposed thresholds, not active alert rules. The repository does not currently provision a Prometheus registry/exporter, external metrics collector, Alertmanager, paging route or on-call schedule. The protected Actuator metrics endpoint is for authorized operational inspection; it is not evidence that external scraping or alert delivery is configured.
+These are proposed thresholds, not active alert rules. The repository now provides the Prometheus registry and a protected scrape endpoint, but does not provision an external metrics collector, Alertmanager, paging route or on-call schedule. A production scraper needs a least-privilege authenticated integration; the current endpoint intentionally does not expose metrics anonymously. The protected Actuator metrics endpoint is for authorized operational inspection; it is not evidence that external scraping or alert delivery is configured.
 
 ## Safe operational response
 
