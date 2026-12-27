@@ -163,8 +163,23 @@ public class AttendancePdfReportService {
       LocalDate toDate,
       UUID employeeReference,
       AttendanceSessionStatus status,
-      int rowCount)
+      List<AttendanceSessionSummaryResponse> rows)
       throws IOException {
+    long openSessions =
+        rows.stream().filter(row -> row.status() == AttendanceSessionStatus.OPEN).count();
+    long closedSessions = rows.size() - openSessions;
+    long lateMinutes =
+        rows.stream()
+            .mapToLong(row -> row.lateMinutes() == null ? 0 : row.lateMinutes())
+            .sum();
+    long earlyMinutes =
+        rows.stream()
+            .mapToLong(row -> row.earlyDepartureMinutes() == null ? 0 : row.earlyDepartureMinutes())
+            .sum();
+    long workedSeconds =
+        rows.stream()
+            .mapToLong(row -> row.workedSeconds() == null ? 0 : row.workedSeconds())
+            .sum();
     drawText(stream, BOLD_FONT, 18, MARGIN, pageHeight - 38, 700, "FaceAttend attendance report");
     drawText(
         stream,
@@ -198,13 +213,30 @@ public class AttendancePdfReportService {
             + " | Status: "
             + (status == null ? "All statuses" : status.name())
             + " | Sessions: "
-            + rowCount);
+            + rows.size());
+    drawText(
+        stream,
+        FONT,
+        9,
+        MARGIN,
+        pageHeight - 106,
+        700,
+        "Totals: open "
+            + openSessions
+            + " | closed "
+            + closedSessions
+            + " | late "
+            + lateMinutes
+            + "m | early "
+            + earlyMinutes
+            + "m | worked "
+            + formatWorked(workedSeconds));
     drawText(
         stream,
         FONT,
         8,
         MARGIN,
-        pageHeight - 105,
+        pageHeight - 122,
         700,
         "Times show effective attendance values; corrections remain auditable in FaceAttend.");
   }
