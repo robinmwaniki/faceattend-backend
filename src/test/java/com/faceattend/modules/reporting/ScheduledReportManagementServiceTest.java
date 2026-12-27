@@ -80,8 +80,50 @@ class ScheduledReportManagementServiceTest {
   }
 
   @Test
-  void timezoneIsFixedToAfricaNairobi() {
-    assertThat(Instant.parse("2026-12-28T02:00:00Z").atZone(java.time.ZoneId.of("Africa/Nairobi")).getHour())
-        .isEqualTo(5);
+  void calculatesDailyNextRunInAfricaNairobiAndSkipsElapsedOccurrence() {
+    CreateScheduleRequest request =
+        new CreateScheduleRequest(
+            "Daily",
+            ScheduleCadence.DAILY,
+            ScheduledReportFormat.PDF,
+            LocalTime.of(5, 0),
+            null,
+            null,
+            List.of("hr@example.test"),
+            null);
+
+    Instant now = Instant.parse("2026-12-28T02:00:00Z");
+    assertThat(ScheduledReportManagementService.calculateNextRun(request, now))
+        .isEqualTo(Instant.parse("2026-12-29T02:00:00Z"));
+  }
+
+  @Test
+  void calculatesWeeklyAndMonthlyNextRunsUsingConfiguredBusinessDay() {
+    CreateScheduleRequest weekly =
+        new CreateScheduleRequest(
+            "Weekly",
+            ScheduleCadence.WEEKLY,
+            ScheduledReportFormat.PDF,
+            LocalTime.of(9, 30),
+            1,
+            null,
+            List.of("hr@example.test"),
+            null);
+    CreateScheduleRequest monthly =
+        new CreateScheduleRequest(
+            "Monthly",
+            ScheduleCadence.MONTHLY,
+            ScheduledReportFormat.XLSX,
+            LocalTime.of(9, 30),
+            null,
+            1,
+            List.of("hr@example.test"),
+            null);
+
+    Instant now = Instant.parse("2026-12-27T06:00:00Z");
+    assertThat(ScheduledReportManagementService.calculateNextRun(weekly, now))
+        .isEqualTo(Instant.parse("2026-12-28T06:30:00Z"));
+    assertThat(ScheduledReportManagementService.calculateNextRun(monthly, now))
+        .isEqualTo(Instant.parse("2027-01-01T06:30:00Z"));
   }
 }
