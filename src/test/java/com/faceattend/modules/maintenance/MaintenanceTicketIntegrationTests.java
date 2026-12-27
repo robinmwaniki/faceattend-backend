@@ -1,5 +1,6 @@
 package com.faceattend.modules.maintenance;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -51,6 +52,8 @@ class MaintenanceTicketIntegrationTests {
 
   private UUID hrId;
   private String hrUsername;
+  private UUID employeeId;
+  private String employeeUsername;
   private final String password = "Strong-test-password-123!";
 
   @BeforeEach
@@ -63,6 +66,11 @@ class MaintenanceTicketIntegrationTests {
   @AfterEach
   void cleanUp() {
     jdbc.update("DELETE FROM maintenance_ticket");
+    if (employeeId != null) {
+      jdbc.update("DELETE FROM user_session WHERE user_id = ?", employeeId);
+      jdbc.update("DELETE FROM user_role WHERE user_id = ?", employeeId);
+      jdbc.update("DELETE FROM user_account WHERE id = ?", employeeId);
+    }
     jdbc.update("DELETE FROM user_session WHERE user_id = ?", hrId);
     jdbc.update("DELETE FROM user_role WHERE user_id = ?", hrId);
     jdbc.update("DELETE FROM user_account WHERE id = ?", hrId);
@@ -112,6 +120,17 @@ class MaintenanceTicketIntegrationTests {
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("CLOSED"))
         .andExpect(jsonPath("$.closedAt").isNotEmpty());
+
+    Integer auditEvents =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*) FROM audit_event
+            WHERE actor_user_id = ? AND target_type = 'MAINTENANCE_TICKET' AND target_id = ?
+            """,
+            Integer.class,
+            hrId,
+            ticketId);
+    assertEquals(4, auditEvents);
   }
 
   @Test
@@ -208,6 +227,31 @@ class MaintenanceTicketIntegrationTests {
 {"title":"Network issue","description":"Switch is offline","priority":"CRITICAL"}
 """))
         .andExpect(status().isUnauthorized());
+  }
+
+  @Test
+  void employeeRoleCannotListOrCreateMaintenanceTickets() throws Exception {
+    employeeId = UUID.randomUUID();
+    employeeUsername = "maintenance-employee-" + UUID.randomUUID();
+    insertAccount(employeeId, employeeUsername, "EMPLOYEE");
+    String token = authService.login(employeeUsername, password).accessToken();
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/maintenance-tickets")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            post("/api/v1/admin/maintenance-tickets")
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    """
+                    {"title":"Unauthorized ticket","description":"Employee must not create tickets","priority":"NORMAL"}
+                    """))
+        .andExpect(status().isForbidden());
   }
 
   private void insertAccount(UUID accountId, String username, String role) {
