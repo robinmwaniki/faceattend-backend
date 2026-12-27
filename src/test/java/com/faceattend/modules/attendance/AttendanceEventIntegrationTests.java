@@ -12,6 +12,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsModels.AttendanceAnalyticsPeriod;
+import com.faceattend.modules.reporting.AttendanceAnalyticsService;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -89,6 +91,7 @@ class AttendanceEventIntegrationTests {
   @Autowired private ObjectMapper mapper;
   @Autowired private NotificationOutboxService notificationOutbox;
   @Autowired private NotificationPreferenceService notificationPreferences;
+  @Autowired private AttendanceAnalyticsService attendanceAnalytics;
 
   private UUID departmentId;
   private UUID employeeId;
@@ -998,6 +1001,139 @@ class AttendanceEventIntegrationTests {
             employeeId);
     assertThat(checkOutEvents).isEqualTo(1);
     assertThat(closedSessions).isEqualTo(1);
+  }
+
+  @Test
+  void staffingAnalyticsCountsScheduledAbsenceOnFutureBusinessDate() {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE).plusDays(1);
+    createEmployeeShiftAssignment(workDate);
+
+    var result = attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+
+    assertThat(result.periods()).hasSize(1);
+    assertThat(result.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(result.periods().getFirst().presentEmployeeDays()).isZero();
+    assertThat(result.periods().getFirst().absentEmployeeDays()).isEqualTo(1);
+    assertThat(result.periods().getFirst().totalSessions()).isZero();
+
+    assertThat(result.departments()).hasSize(1);
+    assertThat(result.departments().getFirst().departmentReference()).isEqualTo(departmentId);
+    assertThat(result.departments().getFirst().expectedEmployeeDays()).isEqualTo(1);
+    assertThat(result.departments().getFirst().absentEmployeeDays()).isEqualTo(1);
+  }
+
+  @Test
+  void analyticsAggregatesRecordedSessionsByBusinessDateAndHistoricalDepartment() throws Exception {
+    Challenge challenge = createChallenge("CHECK_IN");
+    appendEvent(
+            challenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(challenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    var result =
+        attendanceAnalytics.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+
+    Long totalSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ?",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long openSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ? AND status = 'OPEN'",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long closedSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session_summary WHERE work_date = ? AND status = 'CLOSED'",
+            Long.class,
+            java.sql.Date.valueOf(workDate));
+    Long departmentSessions =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM attendance_session_summary session
+            WHERE session.work_date = ?
+              AND EXISTS (
+                SELECT 1 FROM employee_department_history history
+                WHERE history.employee_id = session.employee_id
+                  AND history.department_id = ?
+                  AND history.effective_from <= session.work_date
+                  AND (history.effective_to IS NULL OR history.effective_to >= session.work_date)
+              )
+            """,
+            Long.class,
+            java.sql.Date.valueOf(workDate),
+            departmentId);
+
+    assertThat(result.periods()).hasSize(1);
+    assertThat(result.periods().getFirst().periodStart()).isEqualTo(workDate);
+    assertThat(result.periods().getFirst().totalSessions()).isEqualTo(totalSessions);
+    assertThat(result.periods().getFirst().openSessions()).isEqualTo(openSessions);
+    assertThat(result.periods().getFirst().closedSessions()).isEqualTo(closedSessions);
+
+    var departmentAggregate =
+        result.departments().stream()
+            .filter(item -> departmentId.equals(item.departmentReference()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(departmentAggregate.departmentName()).isEqualTo("Attendance integration");
+    assertThat(departmentAggregate.totalSessions()).isEqualTo(departmentSessions);
+  }
+
+  private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
+    UUID actorId = UUID.randomUUID();
+    String username = "analytics-operator-" + actorId;
+    jdbc.update(
+        """
+        INSERT INTO user_account (
+          id, username, username_normalized, password_hash, status, failed_login_attempts
+        ) VALUES (?, ?, ?, 'test-only-password-hash', 'ACTIVE', 0)
+        """,
+        actorId,
+        username,
+        username);
+
+    UUID scheduleId = UUID.randomUUID();
+    String scheduleCode = "ANALYTICS-" + scheduleId.toString().substring(0, 8).toUpperCase();
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule (
+          id, code, code_normalized, name, time_zone, start_time, end_time,
+          working_days_mask, grace_period_minutes, created_by_user_id
+        ) VALUES (?, ?, ?, 'Analytics test shift', 'Africa/Nairobi',
+                  TIME '09:00', TIME '17:00', 127, 0, ?)
+        """,
+        scheduleId,
+        scheduleCode,
+        scheduleCode,
+        actorId);
+    jdbc.update(
+        """
+        INSERT INTO shift_schedule_assignment (
+          id, shift_schedule_id, employee_id, department_id,
+          effective_from, effective_to, created_by_user_id
+        ) VALUES (?, ?, ?, NULL, ?, NULL, ?)
+        """,
+        UUID.randomUUID(),
+        scheduleId,
+        employeeId,
+        java.sql.Date.valueOf(effectiveFrom),
+        actorId);
+  }
+
+  @Test
+  void analyticsEndpointRejectsUnauthenticatedRequests() throws Exception {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    "/api/v1/admin/attendance-analytics")
+                .param("fromDate", workDate.toString())
+                .param("toDate", workDate.toString()))
+        .andExpect(status().isUnauthorized());
   }
 
   private Challenge createChallenge(String action) throws Exception {
