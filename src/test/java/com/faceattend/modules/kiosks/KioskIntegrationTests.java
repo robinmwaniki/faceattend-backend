@@ -67,6 +67,7 @@ class KioskIntegrationTests {
 
   @AfterEach
   void cleanUp() {
+    jdbc.update("DELETE FROM kiosk_credential");
     jdbc.update("DELETE FROM kiosk");
     jdbc.update("DELETE FROM user_session WHERE user_id IN (?, ?)", adminId, hrId);
     jdbc.update("DELETE FROM user_role WHERE user_id IN (?, ?)", adminId, hrId);
@@ -284,6 +285,86 @@ INSERT INTO kiosk (
     mockMvc
         .perform(
             get("/actuator/metrics/faceattend.kiosks.active")
+                .header("Authorization", "Bearer " + hrToken))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  void superAdminCanListCredentialMetadataButSecretIsReturnedOnlyOnIssueOrRotate() throws Exception {
+    String token = authService.login(adminUsername, password).accessToken();
+    String created =
+        mockMvc
+            .perform(
+                post("/api/v1/kiosks")
+                    .header("Authorization", "Bearer " + token)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(
+                        """
+                        {"deviceId":"CREDENTIAL-01","name":"Credential kiosk","location":"Lobby"}
+                        """))
+            .andExpect(status().isCreated())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String kioskId =
+        created.substring(
+            created.indexOf("\"id\":\"") + 6,
+            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
+
+    String issued =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                    .header("Authorization", "Bearer " + token))
+            .andExpect(status().isCreated())
+            .andExpect(jsonPath("$.secret").isNotEmpty())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String credentialId =
+        issued.substring(
+            issued.indexOf("\"credentialId\":\"") + 16,
+            issued.indexOf("\"", issued.indexOf("\"credentialId\":\"") + 16));
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].credentialId").value(credentialId))
+        .andExpect(jsonPath("$[0].active").value(true))
+        .andExpect(jsonPath("$[0].secret").doesNotExist());
+
+    String rotated =
+        mockMvc
+            .perform(
+                post("/api/v1/admin/kiosks/" + kioskId + "/credentials/" + credentialId + "/rotate")
+                    .header("Authorization", "Bearer " + token))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.secret").isNotEmpty())
+            .andReturn()
+            .getResponse()
+            .getContentAsString();
+    String newCredentialId =
+        rotated.substring(
+            rotated.indexOf("\"credentialId\":\"") + 16,
+            rotated.indexOf("\"", rotated.indexOf("\"credentialId\":\"") + 16));
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$[0].credentialId").value(newCredentialId))
+        .andExpect(jsonPath("$[0].active").value(true))
+        .andExpect(jsonPath("$[1].credentialId").value(credentialId))
+        .andExpect(jsonPath("$[1].active").value(false))
+        .andExpect(jsonPath("$[1].revokedAt").isNotEmpty());
+
+    String hrToken = authService.login(hrUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
                 .header("Authorization", "Bearer " + hrToken))
         .andExpect(status().isForbidden());
   }
