@@ -117,14 +117,7 @@ public class AttendancePdfReportService {
         try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
           float pageHeight = page.getMediaBox().getHeight();
           drawHeader(
-              stream,
-              pageHeight,
-              pageNumber,
-              fromDate,
-              toDate,
-              employeeReference,
-              status,
-              rows);
+              stream, pageHeight, pageNumber, fromDate, toDate, employeeReference, status, rows);
           float y = pageHeight - 140;
           if (rows.isEmpty()) {
             drawText(
@@ -169,17 +162,13 @@ public class AttendancePdfReportService {
         rows.stream().filter(row -> row.status() == AttendanceSessionStatus.OPEN).count();
     long closedSessions = rows.size() - openSessions;
     long lateMinutes =
-        rows.stream()
-            .mapToLong(row -> row.lateMinutes() == null ? 0 : row.lateMinutes())
-            .sum();
+        rows.stream().mapToLong(row -> row.lateMinutes() == null ? 0 : row.lateMinutes()).sum();
     long earlyMinutes =
         rows.stream()
             .mapToLong(row -> row.earlyDepartureMinutes() == null ? 0 : row.earlyDepartureMinutes())
             .sum();
     long workedSeconds =
-        rows.stream()
-            .mapToLong(row -> row.workedSeconds() == null ? 0 : row.workedSeconds())
-            .sum();
+        rows.stream().mapToLong(row -> row.workedSeconds() == null ? 0 : row.workedSeconds()).sum();
     drawText(stream, BOLD_FONT, 18, MARGIN, pageHeight - 38, 700, "FaceAttend attendance report");
     drawText(
         stream,
