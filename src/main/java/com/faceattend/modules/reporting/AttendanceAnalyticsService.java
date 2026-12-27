@@ -182,12 +182,26 @@ public class AttendanceAnalyticsService {
         FROM generate_series(?::date, ?::date, INTERVAL '1 day') AS days(work_date)
         JOIN employee ON employee.hire_date <= days.work_date
         LEFT JOIN LATERAL (
-          SELECT history.new_status
-          FROM employee_status_history history
-          WHERE history.employee_id = employee.id
-            AND (history.effective_at AT TIME ZONE 'Africa/Nairobi')::date <= days.work_date
-          ORDER BY history.effective_at DESC, history.created_at DESC, history.id DESC
-          LIMIT 1
+          SELECT COALESCE(
+            (
+              SELECT history.new_status
+              FROM employee_status_history history
+              WHERE history.employee_id = employee.id
+                AND (history.effective_at AT TIME ZONE 'Africa/Nairobi')::date <= days.work_date
+              ORDER BY history.effective_at DESC, history.created_at DESC, history.id DESC
+              LIMIT 1
+            ),
+            (
+              SELECT history.previous_status
+              FROM employee_status_history history
+              WHERE history.employee_id = employee.id
+                AND (history.effective_at AT TIME ZONE 'Africa/Nairobi')::date > days.work_date
+                AND history.previous_status IS NOT NULL
+              ORDER BY history.effective_at, history.created_at, history.id
+              LIMIT 1
+            ),
+            employee.employment_status
+          ) AS employment_status
         ) status_history ON TRUE
         LEFT JOIN LATERAL (
           SELECT department.id, department.code, department.name
@@ -216,7 +230,7 @@ public class AttendanceAnalyticsService {
             assignment.id DESC
           LIMIT 1
         ) assigned_schedule ON TRUE
-        WHERE COALESCE(status_history.new_status, employee.employment_status) = 'ACTIVE'
+        WHERE status_history.employment_status = 'ACTIVE'
           AND assigned_schedule.working_days_mask IS NOT NULL
           AND (
             assigned_schedule.working_days_mask
