@@ -9,7 +9,6 @@ import com.faceattend.modules.shifts.ShiftScheduleModels.ShiftAssignmentWriteReq
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.sql.Time;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -145,8 +144,23 @@ public class ShiftAssignmentService {
 
     if (assignment == null) {
       return new ResolvedShiftView(
-          employeeId, workDate, BUSINESS_TIME_ZONE, holiday, holidayName, false,
-          false, false, null, null, null, null, null, null, null, 0, false);
+          employeeId,
+          workDate,
+          BUSINESS_TIME_ZONE,
+          holiday,
+          holidayName,
+          false,
+          false,
+          false,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          0,
+          false);
     }
 
     boolean workingDay =
@@ -206,9 +220,9 @@ public class ShiftAssignmentService {
   }
 
   /**
-   * Internal domain-service entry point for trusted attendance processing.
-   * This method is deliberately not exposed by a controller; the kiosk-facing
-   * API continues to authorize through kiosk authentication and challenge binding.
+   * Internal domain-service entry point for trusted attendance processing. This method is
+   * deliberately not exposed by a controller; the kiosk-facing API continues to authorize through
+   * kiosk authentication and challenge binding.
    */
   @PreAuthorize("hasAuthority('ROLE_KIOSK')")
   @Transactional(readOnly = true)
@@ -232,17 +246,16 @@ public class ShiftAssignmentService {
   }
 
   private ShiftAssignmentView findAssignment(UUID assignmentId) {
-    return jdbc.query(
-            ASSIGNMENT_SELECT + " WHERE a.id = ?",
-            (rs, row) -> mapAssignment(rs),
-            assignmentId)
+    return jdbc
+        .query(ASSIGNMENT_SELECT + " WHERE a.id = ?", (rs, row) -> mapAssignment(rs), assignmentId)
         .stream()
         .findFirst()
         .orElseThrow(() -> notFound("Shift assignment not found"));
   }
 
   private AssignmentRecord lockAssignment(UUID assignmentId) {
-    return jdbc.query(
+    return jdbc
+        .query(
             """
             SELECT id, shift_schedule_id, employee_id, department_id, effective_from, effective_to
             FROM shift_schedule_assignment WHERE id = ? FOR UPDATE
@@ -277,8 +290,7 @@ public class ShiftAssignmentService {
     }
   }
 
-  private void lockAssignmentTarget(
-      UUID employeeId, UUID departmentId, LocalDate effectiveFrom) {
+  private void lockAssignmentTarget(UUID employeeId, UUID departmentId, LocalDate effectiveFrom) {
     if (employeeId != null) {
       List<EmployeeAssignmentTarget> targets =
           jdbc.query(
@@ -330,10 +342,7 @@ public class ShiftAssignmentService {
             + " = ? AND effective_from <= ? AND COALESCE(effective_to, DATE '9999-12-31') >= ?";
     List<Object> parameters =
         new ArrayList<>(
-            List.of(
-                targetId,
-                effectiveTo == null ? MAX_DATE : effectiveTo,
-                effectiveFrom));
+            List.of(targetId, effectiveTo == null ? MAX_DATE : effectiveTo, effectiveFrom));
     if (excludeAssignmentId != null) {
       sql += " AND id <> ?";
       parameters.add(excludeAssignmentId);
@@ -364,10 +373,10 @@ public class ShiftAssignmentService {
     if (!historicalDepartment.isEmpty()) {
       return historicalDepartment.getFirst();
     }
-    return jdbc.query(
+    return jdbc
+        .query(
             "SELECT hire_date FROM employee WHERE id = ?",
-            (rs, row) ->
-                new EmployeeScheduleContext(null, rs.getDate("hire_date").toLocalDate()),
+            (rs, row) -> new EmployeeScheduleContext(null, rs.getDate("hire_date").toLocalDate()),
             employeeId)
         .stream()
         .findFirst()
@@ -395,7 +404,8 @@ public class ShiftAssignmentService {
     if (!employeeAssignment.isEmpty()) {
       return employeeAssignment.getFirst();
     }
-    return jdbc.query(
+    return jdbc
+        .query(
             """
             SELECT a.shift_schedule_id, s.code, s.start_time, s.end_time,
                    s.working_days_mask, s.grace_period_minutes
@@ -426,7 +436,8 @@ public class ShiftAssignmentService {
   }
 
   private String findHolidayName(LocalDate workDate, UUID departmentId) {
-    return jdbc.query(
+    return jdbc
+        .query(
             """
             SELECT name FROM company_holiday
             WHERE holiday_date = ? AND active = TRUE

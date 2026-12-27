@@ -24,8 +24,7 @@ class ShiftScheduleCalculatorTest {
     LocalDate workDate = LocalDate.of(2027, 1, 4);
 
     ShiftScheduleCalculator.ShiftWindow window =
-        ShiftScheduleCalculator.calculate(
-            workDate, LocalTime.of(22, 0), LocalTime.of(6, 0), 15);
+        ShiftScheduleCalculator.calculate(workDate, LocalTime.of(22, 0), LocalTime.of(6, 0), 15);
 
     assertThat(window.overnight()).isTrue();
     assertThat(window.startAt().atZone(ShiftScheduleCalculator.BUSINESS_ZONE).toLocalDate())
@@ -40,8 +39,7 @@ class ShiftScheduleCalculatorTest {
     LocalDate workDate = LocalDate.of(2027, 1, 4);
 
     ShiftScheduleCalculator.ShiftWindow window =
-        ShiftScheduleCalculator.calculate(
-            workDate, LocalTime.of(8, 0), LocalTime.of(17, 0), 10);
+        ShiftScheduleCalculator.calculate(workDate, LocalTime.of(8, 0), LocalTime.of(17, 0), 10);
 
     assertThat(window.overnight()).isFalse();
     assertThat(window.startAt().atZone(ShiftScheduleCalculator.BUSINESS_ZONE).toLocalDate())

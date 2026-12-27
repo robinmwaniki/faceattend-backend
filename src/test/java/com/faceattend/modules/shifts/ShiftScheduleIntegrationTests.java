@@ -7,21 +7,19 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faceattend.identity.AuthService;
 import java.time.DayOfWeek;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.time.temporal.TemporalAdjusters;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.time.temporal.TemporalAdjusters;
-import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -38,6 +36,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -132,18 +132,14 @@ class ShiftScheduleIntegrationTests {
   }
 
   @Test
-  void employeeAssignmentOverridesDepartmentAssignmentAndOverlapsAreRejected()
-      throws Exception {
+  void employeeAssignmentOverridesDepartmentAssignmentAndOverlapsAreRejected() throws Exception {
     LocalDate monday = nextMonday();
     UUID departmentSchedule =
         createSchedule("DEPARTMENT_DAY", "08:00:00", "17:00:00", 10, "[1,2,3,4,5]");
     UUID employeeSchedule =
         createSchedule("EMPLOYEE_LATE", "10:00:00", "19:00:00", 5, "[1,2,3,4,5]");
 
-    createAssignment(
-        departmentSchedule,
-        "\"departmentId\":\"" + departmentId + "\"",
-        monday);
+    createAssignment(departmentSchedule, "\"departmentId\":\"" + departmentId + "\"", monday);
     mockMvc
         .perform(
             get("/api/v1/admin/shift-schedules/resolve")
@@ -155,10 +151,7 @@ class ShiftScheduleIntegrationTests {
         .andExpect(jsonPath("$.scheduled").value(true));
 
     LocalDate tuesday = monday.plusDays(1);
-    createAssignment(
-        employeeSchedule,
-        "\"employeeId\":\"" + employeeId + "\"",
-        tuesday);
+    createAssignment(employeeSchedule, "\"employeeId\":\"" + employeeId + "\"", tuesday);
     mockMvc
         .perform(
             get("/api/v1/admin/shift-schedules/resolve")
@@ -208,10 +201,7 @@ class ShiftScheduleIntegrationTests {
   void resolvesOvernightShiftsAndCompanyAndDepartmentHolidays() throws Exception {
     LocalDate monday = nextMonday();
     UUID nightSchedule = createSchedule("NIGHT_SHIFT", "22:00:00", "06:00:00", 15, "[1,2,3,4,5]");
-    createAssignment(
-        nightSchedule,
-        "\"employeeId\":\"" + employeeId + "\"",
-        monday);
+    createAssignment(nightSchedule, "\"employeeId\":\"" + employeeId + "\"", monday);
 
     Instant afterMidnight =
         monday
@@ -289,8 +279,7 @@ class ShiftScheduleIntegrationTests {
         java.sql.Date.valueOf(yesterday),
         employeeId);
 
-    UUID schedule =
-        createSchedule("HISTORICAL_DEPT", "08:00:00", "17:00:00", 5, "[1,2,3,4,5,6,7]");
+    UUID schedule = createSchedule("HISTORICAL_DEPT", "08:00:00", "17:00:00", 5, "[1,2,3,4,5,6,7]");
     jdbc.update(
         """
         INSERT INTO shift_schedule_assignment (
@@ -399,9 +388,7 @@ class ShiftScheduleIntegrationTests {
                     """))
         .andExpect(status().isBadRequest());
 
-    mockMvc
-        .perform(get("/api/v1/admin/shift-schedules"))
-        .andExpect(status().isUnauthorized());
+    mockMvc.perform(get("/api/v1/admin/shift-schedules")).andExpect(status().isUnauthorized());
   }
 
   private int createAssignmentStatus(UUID scheduleId, LocalDate effectiveFrom) throws Exception {

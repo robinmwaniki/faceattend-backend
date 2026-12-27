@@ -325,7 +325,6 @@ class KioskAuthenticationIntegrationTests {
         .andExpect(jsonPath("$.kioskId").value(kioskId.toString()));
   }
 
-
   @Test
   void heartbeatRejectsUnauthenticatedInactiveAndMalformedSoftwareVersions() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();

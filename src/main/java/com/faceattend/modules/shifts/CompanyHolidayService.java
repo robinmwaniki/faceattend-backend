@@ -147,20 +147,16 @@ public class CompanyHolidayService {
   }
 
   private CompanyHolidayView findHoliday(UUID holidayId) {
-    return jdbc.query(
-            HOLIDAY_SELECT + " WHERE id = ?",
-            (rs, row) -> mapHoliday(rs),
-            holidayId)
+    return jdbc
+        .query(HOLIDAY_SELECT + " WHERE id = ?", (rs, row) -> mapHoliday(rs), holidayId)
         .stream()
         .findFirst()
         .orElseThrow(() -> notFound("Company holiday not found"));
   }
 
   private CompanyHolidayView lockHoliday(UUID holidayId) {
-    return jdbc.query(
-            HOLIDAY_SELECT + " WHERE id = ? FOR UPDATE",
-            (rs, row) -> mapHoliday(rs),
-            holidayId)
+    return jdbc
+        .query(HOLIDAY_SELECT + " WHERE id = ? FOR UPDATE", (rs, row) -> mapHoliday(rs), holidayId)
         .stream()
         .findFirst()
         .orElseThrow(() -> notFound("Company holiday not found"));
@@ -183,9 +179,7 @@ public class CompanyHolidayService {
   private void validateDepartmentExists(UUID departmentId) {
     Boolean exists =
         jdbc.queryForObject(
-            "SELECT EXISTS (SELECT 1 FROM department WHERE id = ?)",
-            Boolean.class,
-            departmentId);
+            "SELECT EXISTS (SELECT 1 FROM department WHERE id = ?)", Boolean.class, departmentId);
     if (!Boolean.TRUE.equals(exists)) {
       throw notFound("Department not found");
     }
@@ -231,6 +225,5 @@ public class CompanyHolidayService {
     return new ResponseStatusException(HttpStatus.CONFLICT, message);
   }
 
-  private record NormalizedHoliday(
-      LocalDate holidayDate, String name, UUID departmentId) {}
+  private record NormalizedHoliday(LocalDate holidayDate, String name, UUID departmentId) {}
 }

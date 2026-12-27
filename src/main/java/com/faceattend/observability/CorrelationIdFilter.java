@@ -6,6 +6,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import org.slf4j.MDC;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
@@ -17,6 +18,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class CorrelationIdFilter extends OncePerRequestFilter {
   public static final String HEADER_NAME = "X-Correlation-ID";
   public static final String MDC_KEY = "correlationId";
+  private static final Pattern SAFE_CORRELATION_ID =
+      Pattern.compile("[A-Za-z0-9][A-Za-z0-9._:-]{0,127}");
 
   @Override
   protected void doFilterInternal(
@@ -40,16 +43,8 @@ public class CorrelationIdFilter extends OncePerRequestFilter {
   }
 
   private static String normalizeCorrelationId(String supplied) {
-    if (supplied == null) {
-      return UUID.randomUUID().toString();
-    }
-    try {
-      UUID parsed = UUID.fromString(supplied);
-      if (parsed.toString().equalsIgnoreCase(supplied)) {
-        return parsed.toString();
-      }
-    } catch (IllegalArgumentException ignored) {
-      // Generate a server-owned ID for malformed or unsafe client input.
+    if (supplied != null && SAFE_CORRELATION_ID.matcher(supplied).matches()) {
+      return supplied;
     }
     return UUID.randomUUID().toString();
   }

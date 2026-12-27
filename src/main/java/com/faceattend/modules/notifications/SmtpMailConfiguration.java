@@ -17,7 +17,9 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @Profile("!test")
 @EnableScheduling
 @ConditionalOnProperty(
-    prefix = "faceattend.notifications.smtp", name = "enabled", havingValue = "true")
+    prefix = "faceattend.notifications.smtp",
+    name = "enabled",
+    havingValue = "true")
 public class SmtpMailConfiguration {
   @Bean
   JavaMailSender notificationMailSender(

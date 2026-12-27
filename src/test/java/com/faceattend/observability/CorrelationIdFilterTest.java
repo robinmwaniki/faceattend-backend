@@ -22,15 +22,14 @@ class CorrelationIdFilterTest {
   void preservesSafeCorrelationIdAndRestoresPreviousMdcValue() throws Exception {
     MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
     MockHttpServletResponse response = new MockHttpServletResponse();
-    request.addHeader(CorrelationIdFilter.HEADER_NAME, "b5d7b7a0-4b45-4e13-b8b2-17b7c73bb2f1");
+    request.addHeader(CorrelationIdFilter.HEADER_NAME, "trace-2026.12:attendance-1");
     MDC.put(CorrelationIdFilter.MDC_KEY, "parent-correlation");
     AtomicReference<String> observed = new AtomicReference<>();
 
     filter.doFilter(
         request,
         response,
-        (servletRequest, servletResponse) ->
-            observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+        (servletRequest, servletResponse) -> observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
 
     assertThat(observed.get()).isEqualTo("trace-2026.12:attendance-1");
     assertThat(response.getHeader(CorrelationIdFilter.HEADER_NAME))
@@ -41,8 +40,7 @@ class CorrelationIdFilterTest {
   @Test
   void replacesMissingOrUnsafeCorrelationIdsWithServerGeneratedUuids() throws Exception {
     for (String supplied : new String[] {null, "bad value\r\nInjected"}) {
-      MockHttpServletRequest request =
-          new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
+      MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
       MockHttpServletResponse response = new MockHttpServletResponse();
       if (supplied != null) {
         request.addHeader(CorrelationIdFilter.HEADER_NAME, supplied);
@@ -52,8 +50,7 @@ class CorrelationIdFilterTest {
       filter.doFilter(
           request,
           response,
-          (servletRequest, servletResponse) ->
-              observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+          (servletRequest, servletResponse) -> observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
 
       String responseId = response.getHeader(CorrelationIdFilter.HEADER_NAME);
       assertThat(UUID.fromString(responseId)).isNotNull();

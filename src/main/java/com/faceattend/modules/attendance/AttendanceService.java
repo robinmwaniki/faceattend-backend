@@ -85,8 +85,7 @@ public class AttendanceService {
 
   @PreAuthorize("hasAuthority('ROLE_KIOSK')")
   @Transactional
-  public AttendanceEventResponse appendEvent(
-      AttendanceEventRequest request, KioskPrincipal kiosk) {
+  public AttendanceEventResponse appendEvent(AttendanceEventRequest request, KioskPrincipal kiosk) {
     lockActiveKiosk(kiosk.kioskId());
     String assertionHash = sha256(request.recognitionAssertion());
     ExistingEvent previous = findByIdempotencyKey(kiosk.kioskId(), request.idempotencyKey());
@@ -136,8 +135,7 @@ public class AttendanceService {
 
     // Re-check the short-lived trust window after acquiring the employee/session locks.
     // Lock contention must not allow an expired challenge or assertion to be committed.
-    now = nextEventInstant(
-        challenge.employeeId(), Instant.now().truncatedTo(ChronoUnit.MICROS));
+    now = nextEventInstant(challenge.employeeId(), Instant.now().truncatedTo(ChronoUnit.MICROS));
     if (!challenge.expiresAt().isAfter(now) || !assertion.expiresAt().isAfter(now)) {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Attendance challenge or recognition assertion expired");
@@ -285,7 +283,6 @@ public class AttendanceService {
         lateMinutes,
         earlyDepartureMinutes);
   }
-
 
   private void lockActiveKiosk(UUID kioskId) {
     List<UUID> activeKiosks =

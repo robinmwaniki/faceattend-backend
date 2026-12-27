@@ -35,8 +35,7 @@ public class ShiftScheduleController {
   private final ShiftScheduleService service;
   private final ShiftAssignmentService assignments;
 
-  public ShiftScheduleController(
-      ShiftScheduleService service, ShiftAssignmentService assignments) {
+  public ShiftScheduleController(ShiftScheduleService service, ShiftAssignmentService assignments) {
     this.service = service;
     this.assignments = assignments;
   }
@@ -72,15 +71,13 @@ public class ShiftScheduleController {
 
   @PostMapping("/{scheduleId}/deactivate")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deactivate(
-      @PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
+  public void deactivate(@PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
     service.deactivateSchedule(scheduleId, actor);
   }
 
   @PostMapping("/{scheduleId}/reactivate")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void reactivate(
-      @PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
+  public void reactivate(@PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
     service.reactivateSchedule(scheduleId, actor);
   }
 
@@ -114,8 +111,7 @@ public class ShiftScheduleController {
   }
 
   @GetMapping("/resolve-at")
-  public ResolvedShiftView resolveAt(
-      @RequestParam UUID employeeId, @RequestParam Instant at) {
+  public ResolvedShiftView resolveAt(@RequestParam UUID employeeId, @RequestParam Instant at) {
     return assignments.resolveForInstant(employeeId, at);
   }
 }

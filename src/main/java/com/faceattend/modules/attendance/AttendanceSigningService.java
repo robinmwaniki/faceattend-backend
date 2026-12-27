@@ -1,7 +1,5 @@
 package com.faceattend.modules.attendance;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -20,6 +18,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Component
 public class AttendanceSigningService {
@@ -117,7 +118,7 @@ public class AttendanceSigningService {
         throw invalidAssertion();
       }
       Set<String> headerFields = new HashSet<>();
-      header.fieldNames().forEachRemaining(headerFields::add);
+      headerFields.addAll(propertyNames(header));
       if (!headerFields.equals(Set.of("alg", "typ", "kid"))) {
         throw invalidAssertion();
       }
@@ -137,7 +138,7 @@ public class AttendanceSigningService {
         }
       }
       Set<String> payloadFields = new HashSet<>();
-      payload.fieldNames().forEachRemaining(payloadFields::add);
+      payloadFields.addAll(propertyNames(payload));
       if (!payloadFields.equals(ASSERTION_FIELDS)
           || !"1".equals(payload.path("contractVersion").asText())
           || !"MATCH".equals(payload.path("match").asText())
@@ -154,8 +155,8 @@ public class AttendanceSigningService {
           || !modelVersion.equals(modelVersion.trim())
           || modelVersion.length() > 64
           || java.util.Arrays.stream(allowedModelVersions.split(","))
-                  .map(String::trim)
-                  .noneMatch(modelVersion::equals)) {
+              .map(String::trim)
+              .noneMatch(modelVersion::equals)) {
         throw invalidAssertion();
       }
 
@@ -181,6 +182,15 @@ public class AttendanceSigningService {
     } catch (Exception exception) {
       throw invalidAssertion();
     }
+  }
+
+  private static Set<String> propertyNames(JsonNode node) {
+    if (!(node instanceof ObjectNode objectNode)) {
+      return Set.of();
+    }
+    Set<String> names = new HashSet<>();
+    objectNode.properties().forEach(property -> names.add(property.getKey()));
+    return names;
   }
 
   private String sign(Map<String, Object> claims, String encodedPrivateKey, String keyId) {

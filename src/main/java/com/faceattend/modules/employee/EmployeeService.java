@@ -368,8 +368,7 @@ public class EmployeeService {
         actorId);
   }
 
-  private void recordDepartmentChange(
-      UUID employeeId, UUID nextDepartmentId, UUID actorId) {
+  private void recordDepartmentChange(UUID employeeId, UUID nextDepartmentId, UUID actorId) {
     LocalDate effectiveDate = LocalDate.now(ZoneId.of("Africa/Nairobi"));
     List<DepartmentHistoryRecord> current =
         jdbc.query(

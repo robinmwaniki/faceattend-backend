@@ -13,48 +13,39 @@ class AttendancePolicyCalculatorTest {
   @Test
   void checkInAtOrBeforeGraceDeadlineIsOnTime() {
     assertThat(
-            AttendancePolicyCalculator.lateMinutes(
-                GRACE_DEADLINE, GRACE_DEADLINE.minusSeconds(1)))
+            AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE.minusSeconds(1)))
         .isZero();
-    assertThat(AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE))
-        .isZero();
+    assertThat(AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE)).isZero();
   }
 
   @Test
   void lateMinutesCountOnlyWholeMinutesAfterGraceDeadline() {
     assertThat(
-            AttendancePolicyCalculator.lateMinutes(
-                GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(59)))
+            AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(59)))
         .isZero();
     assertThat(
-            AttendancePolicyCalculator.lateMinutes(
-                GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(60)))
+            AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(60)))
         .isEqualTo(1);
     assertThat(
-            AttendancePolicyCalculator.lateMinutes(
-                GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(179)))
+            AttendancePolicyCalculator.lateMinutes(GRACE_DEADLINE, GRACE_DEADLINE.plusSeconds(179)))
         .isEqualTo(2);
   }
 
   @Test
   void checkOutAtOrAfterScheduledEndIsNotEarly() {
-    assertThat(AttendancePolicyCalculator.earlyDepartureMinutes(SHIFT_END, SHIFT_END))
-        .isZero();
+    assertThat(AttendancePolicyCalculator.earlyDepartureMinutes(SHIFT_END, SHIFT_END)).isZero();
     assertThat(
-            AttendancePolicyCalculator.earlyDepartureMinutes(
-                SHIFT_END, SHIFT_END.plusSeconds(60)))
+            AttendancePolicyCalculator.earlyDepartureMinutes(SHIFT_END, SHIFT_END.plusSeconds(60)))
         .isZero();
   }
 
   @Test
   void earlyDepartureCountsWholeMinutesUntilScheduledEnd() {
     assertThat(
-            AttendancePolicyCalculator.earlyDepartureMinutes(
-                SHIFT_END, SHIFT_END.minusSeconds(59)))
+            AttendancePolicyCalculator.earlyDepartureMinutes(SHIFT_END, SHIFT_END.minusSeconds(59)))
         .isZero();
     assertThat(
-            AttendancePolicyCalculator.earlyDepartureMinutes(
-                SHIFT_END, SHIFT_END.minusSeconds(60)))
+            AttendancePolicyCalculator.earlyDepartureMinutes(SHIFT_END, SHIFT_END.minusSeconds(60)))
         .isEqualTo(1);
     assertThat(
             AttendancePolicyCalculator.earlyDepartureMinutes(

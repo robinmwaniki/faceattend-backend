@@ -28,11 +28,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 @Order(Ordered.HIGHEST_PRECEDENCE + 10)
 public class KioskAuthenticationFilter extends OncePerRequestFilter {
-  static final String DEVICE_HEADER = "X-Kiosk-Device-ID";
-  static final String CREDENTIAL_HEADER = "X-Kiosk-Credential-ID";
-  static final String SECRET_HEADER = "X-Kiosk-Secret";
-  static final String TIMESTAMP_HEADER = "X-Kiosk-Timestamp";
-  static final String NONCE_HEADER = "X-Kiosk-Nonce";
+  public static final String DEVICE_HEADER = "X-Kiosk-Device-ID";
+  public static final String CREDENTIAL_HEADER = "X-Kiosk-Credential-ID";
+  public static final String SECRET_HEADER = "X-Kiosk-Secret";
+  public static final String TIMESTAMP_HEADER = "X-Kiosk-Timestamp";
+  public static final String NONCE_HEADER = "X-Kiosk-Nonce";
 
   private static final Duration REQUEST_WINDOW = Duration.ofMinutes(5);
 

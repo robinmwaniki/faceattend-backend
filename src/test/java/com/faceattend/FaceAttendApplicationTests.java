@@ -83,16 +83,16 @@ class FaceAttendApplicationTests {
 
   @Test
   void callerSuppliedCorrelationIdIsNotTrusted() throws Exception {
-    UUID callerSupplied = UUID.randomUUID();
+    String callerSupplied = "unsafe value\\r\\nInjected";
     mockMvc
-        .perform(get("/actuator/health").header("X-Correlation-ID", callerSupplied.toString()))
+        .perform(get("/actuator/health").header("X-Correlation-ID", callerSupplied))
         .andExpect(status().isOk())
         .andExpect(header().exists("X-Correlation-ID"))
         .andExpect(
             result -> {
               String correlationId = result.getResponse().getHeader("X-Correlation-ID");
-              UUID responseId = UUID.fromString(correlationId);
-              org.junit.jupiter.api.Assertions.assertNotEquals(callerSupplied, responseId);
+              UUID.fromString(correlationId);
+              org.junit.jupiter.api.Assertions.assertNotEquals(callerSupplied, correlationId);
             });
   }
 }

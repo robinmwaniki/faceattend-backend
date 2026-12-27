@@ -41,25 +41,25 @@ public class AttendanceSessionQueryService {
     StringBuilder where = new StringBuilder(" WHERE 1 = 1");
     List<Object> arguments = new ArrayList<>();
     if (fromDate != null) {
-      where.append(" AND work_date >= ?");
+      where.append(" AND s.work_date >= ?");
       arguments.add(java.sql.Date.valueOf(fromDate));
     }
     if (toDate != null) {
-      where.append(" AND work_date <= ?");
+      where.append(" AND s.work_date <= ?");
       arguments.add(java.sql.Date.valueOf(toDate));
     }
     if (employeeReference != null) {
-      where.append(" AND employee_id = ?");
+      where.append(" AND s.employee_id = ?");
       arguments.add(employeeReference);
     }
     if (status != null) {
-      where.append(" AND status = ?");
+      where.append(" AND s.status = ?");
       arguments.add(status.name());
     }
 
     Long total =
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM attendance_session_summary" + where,
+            "SELECT COUNT(*) FROM attendance_session_summary s" + where,
             Long.class,
             arguments.toArray());
     List<Object> pageArguments = new ArrayList<>(arguments);
@@ -70,14 +70,15 @@ public class AttendanceSessionQueryService {
             """
             SELECT s.id, s.employee_id, e.employee_number, e.first_name, e.last_name,
                    s.check_in_event_id, s.check_out_event_id,
-                   original_check_in_at, original_check_out_at,
-                   effective_started_at, effective_ended_at, work_date,
-                   schedule_status, shift_schedule_code, scheduled_start_at,
-                   scheduled_end_at, grace_deadline_at, grace_period_minutes, holiday_name,
-                   raw_late_minutes, late_minutes, raw_early_departure_minutes,
-                   early_departure_minutes, check_in_corrected, check_out_corrected,
-                   status, worked_seconds
-            FROM attendance_session_summary
+                   s.original_check_in_at, s.original_check_out_at,
+                   s.effective_started_at, s.effective_ended_at, s.work_date,
+                   s.schedule_status, s.shift_schedule_code, s.scheduled_start_at,
+                   s.scheduled_end_at, s.grace_deadline_at, s.grace_period_minutes, s.holiday_name,
+                   s.raw_late_minutes, s.late_minutes, s.raw_early_departure_minutes,
+                   s.early_departure_minutes, s.check_in_corrected, s.check_out_corrected,
+                   s.status, s.worked_seconds
+            FROM attendance_session_summary s
+            JOIN employee e ON e.id = s.employee_id
             """
                 + where
                 + " ORDER BY s.work_date DESC, s.effective_started_at DESC, s.id DESC LIMIT ? OFFSET ?",

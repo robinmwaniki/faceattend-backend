@@ -4,13 +4,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.faceattend.identity.AuthModels.Principal;
-import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.AttendanceCorrectionResponse;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionField;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CorrectionStatus;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.CreateAttendanceCorrectionRequest;
 import com.faceattend.modules.attendance.AttendanceCorrectionModels.ReviewAttendanceCorrectionRequest;
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionStatus;
+import com.faceattend.modules.audit.AuditEventService;
 import java.sql.Date;
 import java.sql.Time;
 import java.sql.Timestamp;
@@ -35,12 +35,12 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.web.server.ResponseStatusException;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 
 @Testcontainers(disabledWithoutDocker = true)
 @SpringBootTest
@@ -48,8 +48,7 @@ class AttendanceCorrectionIntegrationTests {
   private static final ZoneId BUSINESS_ZONE = ZoneId.of("Africa/Nairobi");
 
   @Container
-  static final PostgreSQLContainer<?> POSTGRES =
-      new PostgreSQLContainer<>("postgres:16-alpine");
+  static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine");
 
   @DynamicPropertySource
   static void databaseProperties(DynamicPropertyRegistry registry) {
@@ -107,7 +106,7 @@ class AttendanceCorrectionIntegrationTests {
     jdbc.update(
         """
         INSERT INTO employee (
-          id, employee_number, normalized_employee_number, first_name, last_name,
+          id, employee_number, employee_number_normalized, first_name, last_name,
           work_email, department_id, hire_date, active, employment_status
         ) VALUES (?, ?, ?, 'Correction', 'Employee', ?, ?, ?, TRUE, 'ACTIVE')
         """,
@@ -137,11 +136,12 @@ class AttendanceCorrectionIntegrationTests {
     jdbc.update(
         """
         INSERT INTO shift_schedule (
-          id, code, name, time_zone, start_time, end_time,
+          id, code, code_normalized, name, time_zone, start_time, end_time,
           working_days_mask, grace_period_minutes, active, created_by_user_id
-        ) VALUES (?, ?, 'Correction test shift', 'Africa/Nairobi', ?, ?, 127, 10, TRUE, ?)
+        ) VALUES (?, ?, ?, 'Correction test shift', 'Africa/Nairobi', ?, ?, 127, 10, TRUE, ?)
         """,
         scheduleId,
+        "CORR-SHIFT-" + scheduleId.toString().substring(0, 8).toUpperCase(),
         "CORR-SHIFT-" + scheduleId.toString().substring(0, 8).toUpperCase(),
         Time.valueOf(LocalTime.of(8, 0)),
         Time.valueOf(LocalTime.of(17, 0)),
@@ -185,7 +185,8 @@ class AttendanceCorrectionIntegrationTests {
     authenticate(approverId, "HR_MANAGER");
     AttendanceCorrectionResponse approved =
         correctionService.approve(
-            pending.correctionId(), new ReviewAttendanceCorrectionRequest("Verified with manager"),
+            pending.correctionId(),
+            new ReviewAttendanceCorrectionRequest("Verified with manager"),
             principal(approverId));
 
     assertThat(approved.status()).isEqualTo(CorrectionStatus.APPROVED);
@@ -288,9 +289,16 @@ class AttendanceCorrectionIntegrationTests {
                 scheduledStart.plusSeconds(5 * 60L),
                 "First request"),
             principal(requesterId));
-    var pendingPage = correctionService.list(CorrectionStatus.PENDING, 0, 25);
-    assertThat(pendingPage.totalElements()).isEqualTo(1);
-    assertThat(pendingPage.content().getFirst().correctionId()).isEqualTo(first.correctionId());
+    Integer pendingForSession =
+        jdbc.queryForObject(
+            """
+            SELECT COUNT(*)
+            FROM attendance_correction
+            WHERE session_id = ? AND field = 'CHECK_IN' AND status = 'PENDING'
+            """,
+            Integer.class,
+            sessionId);
+    assertThat(pendingForSession).isEqualTo(1);
     assertThat(correctionService.get(first.correctionId()).status())
         .isEqualTo(CorrectionStatus.PENDING);
 
@@ -439,7 +447,8 @@ class AttendanceCorrectionIntegrationTests {
               () -> requestConcurrently(ready, start, scheduledStart.plusSeconds(3 * 60L)));
       assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
       start.countDown();
-      List<Integer> results = List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
+      List<Integer> results =
+          List.of(first.get(15, TimeUnit.SECONDS), second.get(15, TimeUnit.SECONDS));
       assertThat(results).containsExactlyInAnyOrder(200, 409);
       Integer pending =
           jdbc.queryForObject(
@@ -453,8 +462,8 @@ class AttendanceCorrectionIntegrationTests {
     }
   }
 
-  private int requestConcurrently(
-      CountDownLatch ready, CountDownLatch start, Instant requestedAt) throws Exception {
+  private int requestConcurrently(CountDownLatch ready, CountDownLatch start, Instant requestedAt)
+      throws Exception {
     authenticate(requesterId, "HR_MANAGER");
     ready.countDown();
     start.await();
@@ -537,8 +546,7 @@ class AttendanceCorrectionIntegrationTests {
         username.toUpperCase(),
         email,
         email.toLowerCase());
-    UUID roleId =
-        jdbc.queryForObject("SELECT id FROM role WHERE code = 'HR_MANAGER'", UUID.class);
+    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = 'HR_MANAGER'", UUID.class);
     jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
     return userId;
   }
@@ -552,9 +560,7 @@ class AttendanceCorrectionIntegrationTests {
     SecurityContextHolder.getContext()
         .setAuthentication(
             new UsernamePasswordAuthenticationToken(
-                principal,
-                "n/a",
-                List.of(new SimpleGrantedAuthority("ROLE_" + role))));
+                principal, "n/a", List.of(new SimpleGrantedAuthority("ROLE_" + role))));
   }
 
   private Instant sessionStartedAt() {
@@ -580,8 +586,6 @@ class AttendanceCorrectionIntegrationTests {
 
   private String correctionStatus(UUID correctionId) {
     return jdbc.queryForObject(
-        "SELECT status FROM attendance_correction WHERE id = ?",
-        String.class,
-        correctionId);
+        "SELECT status FROM attendance_correction WHERE id = ?", String.class, correctionId);
   }
 }

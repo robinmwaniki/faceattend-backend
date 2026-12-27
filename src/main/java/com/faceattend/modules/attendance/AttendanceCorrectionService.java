@@ -130,9 +130,7 @@ public class AttendanceCorrectionService {
     queryArguments.add(Math.multiplyExact((long) page, size));
     List<AttendanceCorrectionResponse> content =
         jdbc.query(
-            CORRECTION_SELECT
-                + where
-                + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
+            CORRECTION_SELECT + where + " ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?",
             (rs, row) -> mapCorrection(rs),
             queryArguments.toArray());
     long totalElements = total == null ? 0L : total;
@@ -160,7 +158,8 @@ public class AttendanceCorrectionService {
     Instant current = currentValue(correction.field(), session);
     if (!current.equals(correction.beforeValue())) {
       throw new ResponseStatusException(
-          HttpStatus.CONFLICT, "The attendance timestamp changed after this correction was requested");
+          HttpStatus.CONFLICT,
+          "The attendance timestamp changed after this correction was requested");
     }
 
     Instant now = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -279,7 +278,8 @@ public class AttendanceCorrectionService {
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance session not found"));
+            () ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance session not found"));
   }
 
   private EmployeeRecord lockEmployee(UUID employeeId) {
@@ -290,8 +290,7 @@ public class AttendanceCorrectionService {
             employeeId)
         .stream()
         .findFirst()
-        .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Employee not found"));
   }
 
   private SessionRecord lockSession(UUID sessionId) {
@@ -317,7 +316,8 @@ public class AttendanceCorrectionService {
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance session not found"));
+            () ->
+                new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance session not found"));
   }
 
   private CorrectionHeader loadCorrectionHeader(UUID correctionId) {
@@ -333,7 +333,9 @@ public class AttendanceCorrectionService {
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance correction not found"));
+            () ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Attendance correction not found"));
   }
 
   private CorrectionRecord lockCorrection(UUID correctionId) {
@@ -345,19 +347,20 @@ public class AttendanceCorrectionService {
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance correction not found"));
+            () ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Attendance correction not found"));
   }
 
   private AttendanceCorrectionResponse findCorrection(UUID correctionId) {
     return jdbc
-        .query(
-            CORRECTION_SELECT + " WHERE id = ?",
-            (rs, row) -> mapCorrection(rs),
-            correctionId)
+        .query(CORRECTION_SELECT + " WHERE id = ?", (rs, row) -> mapCorrection(rs), correctionId)
         .stream()
         .findFirst()
         .orElseThrow(
-            () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Attendance correction not found"));
+            () ->
+                new ResponseStatusException(
+                    HttpStatus.NOT_FOUND, "Attendance correction not found"));
   }
 
   private Instant loadOriginalEventTime(UUID eventId) {
@@ -387,9 +390,7 @@ public class AttendanceCorrectionService {
   }
 
   private static UUID sourceEventId(CorrectionField field, SessionRecord session) {
-    return field == CorrectionField.CHECK_IN
-        ? session.checkInEventId()
-        : session.checkOutEventId();
+    return field == CorrectionField.CHECK_IN ? session.checkInEventId() : session.checkOutEventId();
   }
 
   private static void validateRequestedAt(Instant requestedAt, Instant now) {
@@ -495,8 +496,8 @@ public class AttendanceCorrectionService {
     }
   }
 
-  private static AttendanceCorrectionResponse mapCorrection(
-      java.sql.ResultSet rs) throws java.sql.SQLException {
+  private static AttendanceCorrectionResponse mapCorrection(java.sql.ResultSet rs)
+      throws java.sql.SQLException {
     return new AttendanceCorrectionResponse(
         rs.getObject("id", UUID.class),
         rs.getObject("session_id", UUID.class),
