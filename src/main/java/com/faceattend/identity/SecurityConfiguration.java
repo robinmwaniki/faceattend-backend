@@ -40,7 +40,7 @@ public class SecurityConfiguration {
                 authorize
                     .requestMatchers("/actuator/health", "/actuator/health/**", "/actuator/info")
                     .permitAll()
-                    .requestMatchers("/actuator/metrics", "/actuator/metrics/**")
+                    .requestMatchers("/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus")
                     .hasAuthority("ROLE_SUPER_ADMIN")
                     .requestMatchers("/api/v1/kiosk/**")
                     .authenticated()
