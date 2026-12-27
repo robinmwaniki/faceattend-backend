@@ -2,9 +2,12 @@ package com.faceattend.modules.kiosks;
 
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.kiosks.KioskModels.KioskCredentialResponse;
+import com.faceattend.modules.kiosks.KioskModels.KioskCredentialView;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -18,6 +21,11 @@ public class KioskCredentialController {
 
   public KioskCredentialController(KioskCredentialService credentialService) {
     this.credentialService = credentialService;
+  }
+
+  @GetMapping
+  public List<KioskCredentialView> list(@PathVariable UUID kioskId) {
+    return credentialService.list(kioskId);
   }
 
   @PostMapping
