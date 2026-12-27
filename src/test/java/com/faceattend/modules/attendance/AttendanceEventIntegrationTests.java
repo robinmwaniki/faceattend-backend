@@ -1029,12 +1029,14 @@ class AttendanceEventIntegrationTests {
     assertThat(afterCheckIn.periods().getFirst().expectedEmployeeDays()).isEqualTo(1);
     assertThat(afterCheckIn.periods().getFirst().presentEmployeeDays()).isEqualTo(1);
     assertThat(afterCheckIn.periods().getFirst().absentEmployeeDays()).isZero();
+    assertThat(afterCheckIn.periods().getFirst().totalSessions()).isEqualTo(1);
 
     assertThat(afterCheckIn.departments()).hasSize(1);
     assertThat(afterCheckIn.departments().getFirst().departmentReference()).isEqualTo(departmentId);
     assertThat(afterCheckIn.departments().getFirst().expectedEmployeeDays()).isEqualTo(1);
     assertThat(afterCheckIn.departments().getFirst().presentEmployeeDays()).isEqualTo(1);
     assertThat(afterCheckIn.departments().getFirst().absentEmployeeDays()).isZero();
+    assertThat(afterCheckIn.departments().getFirst().totalSessions()).isEqualTo(1);
   }
 
   private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
@@ -1076,6 +1078,18 @@ class AttendanceEventIntegrationTests {
         employeeId,
         java.sql.Date.valueOf(effectiveFrom),
         actorId);
+  }
+
+  @Test
+  void analyticsEndpointRejectsUnauthenticatedRequests() throws Exception {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    mockMvc
+        .perform(
+            org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(
+                    "/api/v1/admin/attendance-analytics")
+                .param("fromDate", workDate.toString())
+                .param("toDate", workDate.toString()))
+        .andExpect(status().isUnauthorized());
   }
 
   private Challenge createChallenge(String action) throws Exception {
