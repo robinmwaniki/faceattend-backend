@@ -54,7 +54,7 @@ public class ScheduledReportManagementService {
       throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Employee reference is invalid");
     }
     Instant now = Instant.now();
-    Instant nextRun = nextRun(request, now);
+    Instant nextRun = calculateNextRun(request, now);
     UUID id = UUID.randomUUID();
     try {
       jdbc.update(
@@ -170,7 +170,7 @@ public class ScheduledReportManagementService {
     }
   }
 
-  private Instant nextRun(CreateScheduleRequest request, Instant now) {
+  static Instant calculateNextRun(CreateScheduleRequest request, Instant now) {
     LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
     LocalDate candidateDate;
     if (request.cadence() == ScheduleCadence.DAILY) {
