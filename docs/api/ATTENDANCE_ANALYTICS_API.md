@@ -14,7 +14,7 @@ Requires an authenticated Super Admin or HR Manager. Department managers and emp
 | `toDate` | Yes | Inclusive business work date in ISO-8601 `YYYY-MM-DD` format. |
 | `period` | No | `DAILY`, `WEEKLY` or `MONTHLY`; defaults to `DAILY`. Weeks use PostgreSQL's Monday week boundary. |
 
-The date range must be ordered and cannot exceed 367 inclusive calendar dates (366 days between the endpoints). Work dates are already assigned by the backend using `Africa/Nairobi`; aggregation does not reinterpret UTC instants using the database session timezone.
+The date range must be ordered and cannot exceed 367 inclusive calendar dates (366 days between the endpoints). Periods at the start and end of the requested range may be partial periods. Work dates are already assigned by the backend using `Africa/Nairobi`; aggregation does not reinterpret UTC instants using the database session timezone.
 
 ### Response
 
@@ -24,7 +24,7 @@ The response contains:
 
 Department assignment is resolved from `employee_department_history` as of each session's `work_date`, rather than the employee's current department. Sessions without a matching historical assignment are included under `Unassigned`; they are not silently dropped. A lateral single-row lookup prevents overlapping history rows from multiplying session counts.
 
-Expected employee-days include only employees whose effective employment status is `ACTIVE`, who have been hired by the work date, have an effective employee- or department-level shift assignment, are scheduled to work that ISO weekday, and are not covered by an active company or department holiday. Employee-specific assignments take precedence over department assignments. Present employee-days count scheduled employees with an attendance session on that work date; absent employee-days count scheduled employees without one. An open check-in session counts as present. Employees without an effective shift assignment are not classified as absent. These are employee-day counts, not distinct headcount across a multi-day range.
+Response fields `expectedEmployeeDays`, `presentEmployeeDays` and `absentEmployeeDays` are employee-day counts. Expected employee-days include only employees whose effective employment status is `ACTIVE`, who have been hired by the work date, have an effective employee- or department-level shift assignment, are scheduled to work that ISO weekday, and are not covered by an active company or department holiday. Employee-specific assignments take precedence over department assignments. Present employee-days count scheduled employees with an attendance session on that work date; absent employee-days count scheduled employees without one. An open check-in session counts as present. Employees without an effective shift assignment are not classified as absent. These are employee-day counts, not distinct headcount across a multi-day range.
 
 Worked seconds include closed sessions only; open sessions contribute zero until a checkout closes the session. Late and early-departure counts include only sessions with a positive calculated value. These values are derived from `attendance_session_summary`, which is based on the immutable attendance event ledger and approved corrections.
 
