@@ -55,6 +55,7 @@
                 attempt_count SMALLINT NOT NULL DEFAULT 0,
                 next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 started_at TIMESTAMPTZ,
+                lease_until TIMESTAMPTZ,
                 completed_at TIMESTAMPTZ,
                 failure_code VARCHAR(64),
                 failure_detail VARCHAR(240),
@@ -68,6 +69,9 @@
                     CHECK (status IN ('PENDING', 'PROCESSING', 'SENT', 'RETRY', 'FAILED')),
                 CONSTRAINT ck_attendance_report_run_attempts
                     CHECK (attempt_count BETWEEN 0 AND 5),
+                CONSTRAINT ck_attendance_report_run_lease
+                    CHECK ((status = 'PROCESSING' AND lease_until IS NOT NULL)
+                        OR (status <> 'PROCESSING' AND lease_until IS NULL)),
                 CONSTRAINT ck_attendance_report_run_failure_code
                     CHECK (failure_code IS NULL OR length(failure_code) <= 64),
                 CONSTRAINT ck_attendance_report_run_failure_detail
