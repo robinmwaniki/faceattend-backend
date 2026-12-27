@@ -738,12 +738,18 @@ class AttendanceEventIntegrationTests {
     MockHttpServletRequestBuilder secondChallengeRequest =
         post("/api/v1/kiosk/attendance-challenges")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(mapper.writeValueAsString(Map.of("employeeReference", employeeId, "action", "CHECK_IN")));
+            .content(
+                mapper.writeValueAsString(
+                    Map.of("employeeReference", employeeId, "action", "CHECK_IN")));
     var secondChallengeResult =
-        mockMvc.perform(withKioskHeaders(secondChallengeRequest, secondDeviceId, secondCredentialId, secondSecret))
+        mockMvc
+            .perform(
+                withKioskHeaders(
+                    secondChallengeRequest, secondDeviceId, secondCredentialId, secondSecret))
             .andExpect(status().isOk())
             .andReturn();
-    JsonNode secondChallengeJson = mapper.readTree(secondChallengeResult.getResponse().getContentAsString());
+    JsonNode secondChallengeJson =
+        mapper.readTree(secondChallengeResult.getResponse().getContentAsString());
     Challenge secondChallenge =
         new Challenge(
             UUID.fromString(secondChallengeJson.path("challengeId").asText()),
@@ -761,7 +767,8 @@ class AttendanceEventIntegrationTests {
               () -> {
                 ready.countDown();
                 if (!start.await(5, TimeUnit.SECONDS)) {
-                  throw new IllegalStateException("Timed out waiting to start first attendance request");
+                  throw new IllegalStateException(
+                      "Timed out waiting to start first attendance request");
                 }
                 return appendEvent(firstChallenge.challengeId(), UUID.randomUUID(), firstAssertion)
                     .andReturn()
@@ -773,7 +780,8 @@ class AttendanceEventIntegrationTests {
               () -> {
                 ready.countDown();
                 if (!start.await(5, TimeUnit.SECONDS)) {
-                  throw new IllegalStateException("Timed out waiting to start second attendance request");
+                  throw new IllegalStateException(
+                      "Timed out waiting to start second attendance request");
                 }
                 MockHttpServletRequestBuilder request =
                     post("/api/v1/kiosk/attendance-events")
@@ -785,7 +793,8 @@ class AttendanceEventIntegrationTests {
                                     "idempotencyKey", UUID.randomUUID(),
                                     "recognitionAssertion", secondAssertion)));
                 return mockMvc
-                    .perform(withKioskHeaders(request, secondDeviceId, secondCredentialId, secondSecret))
+                    .perform(
+                        withKioskHeaders(request, secondDeviceId, secondCredentialId, secondSecret))
                     .andReturn()
                     .getResponse()
                     .getStatus();
@@ -822,7 +831,9 @@ class AttendanceEventIntegrationTests {
     UUID idempotencyKey = UUID.randomUUID();
     String assertion = recognitionAssertion(challenge.challengeId(), employeeId);
 
-    jdbc.update("UPDATE kiosk SET status = 'SUSPENDED', suspended_at = CURRENT_TIMESTAMP WHERE id = ?", kioskId);
+    jdbc.update(
+        "UPDATE kiosk SET status = 'SUSPENDED', suspended_at = CURRENT_TIMESTAMP WHERE id = ?",
+        kioskId);
 
     appendEvent(challenge.challengeId(), idempotencyKey, assertion)
         .andExpect(status().isUnauthorized());
@@ -848,7 +859,9 @@ class AttendanceEventIntegrationTests {
     UUID idempotencyKey = UUID.randomUUID();
     String assertion = recognitionAssertion(challenge.challengeId(), employeeId);
 
-    jdbc.update("UPDATE kiosk SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP WHERE id = ?", kioskId);
+    jdbc.update(
+        "UPDATE kiosk SET status = 'REVOKED', revoked_at = CURRENT_TIMESTAMP WHERE id = ?",
+        kioskId);
 
     appendEvent(challenge.challengeId(), idempotencyKey, assertion)
         .andExpect(status().isUnauthorized());
