@@ -290,7 +290,8 @@ INSERT INTO kiosk (
   }
 
   @Test
-  void superAdminCanListCredentialMetadataButSecretIsReturnedOnlyOnIssueOrRotate() throws Exception {
+  void superAdminCanListCredentialMetadataButSecretIsReturnedOnlyOnIssueOrRotate()
+      throws Exception {
     String token = authService.login(adminUsername, password).accessToken();
     String created =
         mockMvc
