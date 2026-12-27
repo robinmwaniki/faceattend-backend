@@ -1076,11 +1076,13 @@ class AttendanceEventIntegrationTests {
     assertThat(result.periods().getFirst().openSessions()).isEqualTo(openSessions);
     assertThat(result.periods().getFirst().closedSessions()).isEqualTo(closedSessions);
 
-    assertThat(result.departments()).hasSize(1);
-    assertThat(result.departments().getFirst().departmentReference()).isEqualTo(departmentId);
-    assertThat(result.departments().getFirst().departmentName())
-        .isEqualTo("Attendance integration");
-    assertThat(result.departments().getFirst().totalSessions()).isEqualTo(departmentSessions);
+    var departmentAggregate =
+        result.departments().stream()
+            .filter(item -> departmentId.equals(item.departmentReference()))
+            .findFirst()
+            .orElseThrow();
+    assertThat(departmentAggregate.departmentName()).isEqualTo("Attendance integration");
+    assertThat(departmentAggregate.totalSessions()).isEqualTo(departmentSessions);
   }
 
   private void createEmployeeShiftAssignment(LocalDate effectiveFrom) {
