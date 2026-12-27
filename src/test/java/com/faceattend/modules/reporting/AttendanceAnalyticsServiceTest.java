@@ -58,10 +58,10 @@ class AttendanceAnalyticsServiceTest {
   @SuppressWarnings({"unchecked", "rawtypes"})
   void returnsPeriodAndDepartmentAggregatesWithoutEmployeePersonalDetails() {
     LocalDate start = LocalDate.of(2026, 12, 1);
-    PeriodAggregate period =
-        new PeriodAggregate(start, 4, 3, 1, 1, 0, 28_800L);
+    PeriodAggregate period = new PeriodAggregate(start, 4, 3, 1, 1, 0, 28_800L);
     DepartmentAggregate department =
-        new DepartmentAggregate(start, UUID.randomUUID(), "ENG", "Engineering", 4, 3, 1, 1, 0, 28_800L);
+        new DepartmentAggregate(
+            start, UUID.randomUUID(), "ENG", "Engineering", 4, 3, 1, 1, 0, 28_800L);
 
     doAnswer(
             invocation -> {
