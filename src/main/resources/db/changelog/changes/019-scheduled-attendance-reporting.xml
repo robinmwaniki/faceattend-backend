@@ -64,7 +64,7 @@
                 CONSTRAINT uq_attendance_report_run_period
                     UNIQUE (schedule_id, period_start, period_end),
                 CONSTRAINT ck_attendance_report_run_period
-                    CHECK (period_start <= period_end),
+                    CHECK (period_start &lt;= period_end),
                 CONSTRAINT ck_attendance_report_run_status
                     CHECK (status IN ('PENDING', 'PROCESSING', 'SENT', 'RETRY', 'FAILED')),
                 CONSTRAINT ck_attendance_report_run_attempts
@@ -73,9 +73,9 @@
                     CHECK ((status = 'PROCESSING' AND lease_until IS NOT NULL)
                         OR (status &lt;&gt; 'PROCESSING' AND lease_until IS NULL)),
                 CONSTRAINT ck_attendance_report_run_failure_code
-                    CHECK (failure_code IS NULL OR length(failure_code) <= 64),
+                    CHECK (failure_code IS NULL OR length(failure_code) &lt;= 64),
                 CONSTRAINT ck_attendance_report_run_failure_detail
-                    CHECK (failure_detail IS NULL OR length(failure_detail) <= 240)
+                    CHECK (failure_detail IS NULL OR length(failure_detail) &lt;= 240)
             );
 
             CREATE INDEX ix_attendance_report_run_due
