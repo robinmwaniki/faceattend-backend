@@ -19,10 +19,12 @@ The date range must be ordered and cannot exceed 367 inclusive calendar dates (3
 ### Response
 
 The response contains:
-- `periods`: total, closed, open, late, early-departure and worked-second aggregates by period.
+- `periods`: total, closed, open, late, early-departure and worked-second aggregates by period, plus expected, present and absent employee-days.
 - `departments`: the same measures grouped by period and the employee's department effective on that work date.
 
 Department assignment is resolved from `employee_department_history` as of each session's `work_date`, rather than the employee's current department. Sessions without a matching historical assignment are included under `Unassigned`; they are not silently dropped. A lateral single-row lookup prevents overlapping history rows from multiplying session counts.
+
+Expected employee-days include only employees whose effective employment status is `ACTIVE`, who have been hired by the work date, have an effective employee- or department-level shift assignment, are scheduled to work that ISO weekday, and are not covered by an active company or department holiday. Employee-specific assignments take precedence over department assignments. Present employee-days count scheduled employees with an attendance session on that work date; absent employee-days count scheduled employees without one. An open check-in session counts as present. Employees without an effective shift assignment are not classified as absent. These are employee-day counts, not distinct headcount across a multi-day range.
 
 Worked seconds include closed sessions only; open sessions contribute zero until a checkout closes the session. Late and early-departure counts include only sessions with a positive calculated value. These values are derived from `attendance_session_summary`, which is based on the immutable attendance event ledger and approved corrections.
 
