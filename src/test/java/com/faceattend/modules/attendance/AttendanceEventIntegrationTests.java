@@ -26,6 +26,11 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -704,6 +709,111 @@ class AttendanceEventIntegrationTests {
     UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
     jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
     return userId;
+  }
+
+  @Test
+  void concurrentCheckInsFromDifferentKiosksCreateOnlyOneOpenSession() throws Exception {
+    UUID secondKioskId = UUID.randomUUID();
+    UUID secondCredentialId = UUID.randomUUID();
+    String secondDeviceId = "ATTEND-" + secondKioskId.toString().toUpperCase();
+    String secondSecret = "test-kiosk-secret-" + UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO kiosk (id, device_id, name, location, status, activated_at)
+        VALUES (?, ?, 'Second attendance kiosk', 'Test lobby two', 'ACTIVE', CURRENT_TIMESTAMP)
+        """,
+        secondKioskId,
+        secondDeviceId);
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        secondKioskId,
+        secondCredentialId,
+        sha256(secondSecret));
+
+    Challenge firstChallenge = createChallenge("CHECK_IN");
+    MockHttpServletRequestBuilder secondChallengeRequest =
+        post("/api/v1/kiosk/attendance-challenges")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(mapper.writeValueAsString(Map.of("employeeReference", employeeId, "action", "CHECK_IN")));
+    var secondChallengeResult =
+        mockMvc.perform(withKioskHeaders(secondChallengeRequest, secondDeviceId, secondCredentialId, secondSecret))
+            .andExpect(status().isOk())
+            .andReturn();
+    JsonNode secondChallengeJson = mapper.readTree(secondChallengeResult.getResponse().getContentAsString());
+    Challenge secondChallenge =
+        new Challenge(
+            UUID.fromString(secondChallengeJson.path("challengeId").asText()),
+            secondChallengeJson.path("challengeToken").asText(),
+            Instant.parse(secondChallengeJson.path("expiresAt").asText()));
+
+    String firstAssertion = recognitionAssertion(firstChallenge.challengeId(), employeeId);
+    String secondAssertion = recognitionAssertion(secondChallenge.challengeId(), employeeId);
+    CountDownLatch ready = new CountDownLatch(2);
+    CountDownLatch start = new CountDownLatch(1);
+    ExecutorService executor = Executors.newFixedThreadPool(2);
+    try {
+      Future<Integer> first =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                  throw new IllegalStateException("Timed out waiting to start first attendance request");
+                }
+                return appendEvent(firstChallenge.challengeId(), UUID.randomUUID(), firstAssertion)
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+      Future<Integer> second =
+          executor.submit(
+              () -> {
+                ready.countDown();
+                if (!start.await(5, TimeUnit.SECONDS)) {
+                  throw new IllegalStateException("Timed out waiting to start second attendance request");
+                }
+                MockHttpServletRequestBuilder request =
+                    post("/api/v1/kiosk/attendance-events")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(
+                            mapper.writeValueAsString(
+                                Map.of(
+                                    "challengeId", secondChallenge.challengeId(),
+                                    "idempotencyKey", UUID.randomUUID(),
+                                    "recognitionAssertion", secondAssertion)));
+                return mockMvc
+                    .perform(withKioskHeaders(request, secondDeviceId, secondCredentialId, secondSecret))
+                    .andReturn()
+                    .getResponse()
+                    .getStatus();
+              });
+
+      assertThat(ready.await(5, TimeUnit.SECONDS)).isTrue();
+      start.countDown();
+      int firstStatus = first.get(20, TimeUnit.SECONDS);
+      int secondStatus = second.get(20, TimeUnit.SECONDS);
+      assertThat(firstStatus).isIn(200, 409);
+      assertThat(secondStatus).isIn(200, 409);
+      assertThat(firstStatus).isNotEqualTo(secondStatus);
+    } finally {
+      executor.shutdownNow();
+    }
+
+    Integer eventCount =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_event WHERE employee_id = ?",
+            Integer.class,
+            employeeId);
+    Integer openSessions =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM attendance_session WHERE employee_id = ? AND status = 'OPEN'",
+            Integer.class,
+            employeeId);
+    assertThat(eventCount).isEqualTo(1);
+    assertThat(openSessions).isEqualTo(1);
   }
 
   private Challenge createChallenge(String action) throws Exception {
