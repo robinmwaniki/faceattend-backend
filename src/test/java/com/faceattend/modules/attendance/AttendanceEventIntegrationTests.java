@@ -11,6 +11,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.faceattend.modules.notifications.NotificationOutboxService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsService;
+import com.faceattend.modules.reporting.AttendanceAnalyticsModels.AttendanceAnalyticsPeriod;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
@@ -88,6 +90,7 @@ class AttendanceEventIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ObjectMapper mapper;
   @Autowired private NotificationOutboxService notificationOutbox;
+  @Autowired private AttendanceAnalyticsService attendanceAnalyticsService;
   @Autowired private NotificationPreferenceService notificationPreferences;
 
   private UUID departmentId;
@@ -150,6 +153,44 @@ class AttendanceEventIntegrationTests {
         kioskId,
         credentialId,
         sha256(kioskSecret));
+  }
+
+  @Test
+  void analyticsAggregateSessionsByDayWeekMonthAndHistoricalDepartment() throws Exception {
+    LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
+    Challenge checkInChallenge = createChallenge("CHECK_IN");
+    appendEvent(
+            checkInChallenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(checkInChallenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    Challenge checkOutChallenge = createChallenge("CHECK_OUT");
+    appendEvent(
+            checkOutChallenge.challengeId(),
+            UUID.randomUUID(),
+            recognitionAssertion(checkOutChallenge.challengeId(), employeeId))
+        .andExpect(status().isOk());
+
+    var daily =
+        attendanceAnalyticsService.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.DAILY);
+    assertThat(daily.periods()).hasSize(1);
+    assertThat(daily.periods().getFirst().totalSessions()).isEqualTo(1);
+    assertThat(daily.periods().getFirst().closedSessions()).isEqualTo(1);
+    assertThat(daily.periods().getFirst().openSessions()).isZero();
+    assertThat(daily.departments()).hasSize(1);
+    assertThat(daily.departments().getFirst().departmentReference()).isEqualTo(departmentId);
+    assertThat(daily.departments().getFirst().departmentName()).isEqualTo("Attendance integration");
+
+    var weekly =
+        attendanceAnalyticsService.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.WEEKLY);
+    assertThat(weekly.periods().getFirst().periodStart())
+        .isEqualTo(workDate.with(java.time.DayOfWeek.MONDAY));
+
+    var monthly =
+        attendanceAnalyticsService.aggregate(workDate, workDate, AttendanceAnalyticsPeriod.MONTHLY);
+    assertThat(monthly.periods().getFirst().periodStart())
+        .isEqualTo(workDate.withDayOfMonth(1));
   }
 
   @Test
