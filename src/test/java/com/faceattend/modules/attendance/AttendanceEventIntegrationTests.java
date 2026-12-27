@@ -1172,15 +1172,19 @@ class AttendanceEventIntegrationTests {
   private String insertAnalyticsLoginAccount(String roleCode, String password) {
     UUID userId = UUID.randomUUID();
     String username = "analytics-" + userId.toString().substring(0, 12);
+    String email = username + "@example.test";
     jdbc.update(
         """
         INSERT INTO user_account (
-          id, username, username_normalized, password_hash, status, failed_login_attempts
-        ) VALUES (?, ?, ?, ?, 'ACTIVE', 0)
+          id, username, username_normalized, email, email_normalized,
+          password_hash, status, failed_login_attempts
+        ) VALUES (?, ?, ?, ?, ?, ?, 'ACTIVE', 0)
         """,
         userId,
         username,
         username.toUpperCase(),
+        email,
+        email.toLowerCase(),
         passwordEncoder.encode(password));
     UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
     jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
