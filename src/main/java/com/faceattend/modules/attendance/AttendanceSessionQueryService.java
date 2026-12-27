@@ -120,6 +120,7 @@ public class AttendanceSessionQueryService {
   }
 
 
+  @PreAuthorize("hasAuthority('ROLE_EMPLOYEE')")
   @Transactional(readOnly = true)
   public EmployeeAttendanceSessionPage listOwn(
       UUID userAccountId,
