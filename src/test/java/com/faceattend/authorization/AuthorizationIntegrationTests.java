@@ -306,8 +306,10 @@ class AuthorizationIntegrationTests {
             org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
                 .contentTypeCompatibleWith(org.springframework.http.MediaType.APPLICATION_PDF))
         .andExpect(
-            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
-                .bytes(org.hamcrest.Matchers.not(org.hamcrest.Matchers.emptyByteArray())));
+            result ->
+                org.assertj.core.api.Assertions.assertThat(
+                        result.getResponse().getContentAsByteArray())
+                    .isNotEmpty());
 
     String adminToken = authService.login(adminUsername, password).accessToken();
     mockMvc
