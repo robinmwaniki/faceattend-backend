@@ -49,6 +49,7 @@ class AttendancePdfReportServiceTest {
               "EMP-1001",
               "Jane Mwaniki",
               "Sessions: 1",
+              "Totals: open 0 | closed 1 | late 0m | early 0m | worked 8.0 h",
               "CLOSED",
               "8.0 h");
     }
