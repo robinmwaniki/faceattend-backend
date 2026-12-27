@@ -41,8 +41,15 @@ public class AttendancePdfReportService {
   private static final PDFont FONT = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
   private static final PDFont BOLD_FONT = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
   private static final String[] HEADERS = {
-    "Work date", "Employee no.", "Employee", "Check-in (EAT)", "Check-out (EAT)",
-    "Status", "Late", "Early", "Worked"
+    "Work date",
+    "Employee no.",
+    "Employee",
+    "Check-in (EAT)",
+    "Check-out (EAT)",
+    "Status",
+    "Late",
+    "Early",
+    "Worked"
   };
   private static final float[] COLUMN_WIDTHS = {62, 78, 118, 94, 94, 48, 48, 52, 70};
 
@@ -79,8 +86,7 @@ public class AttendancePdfReportService {
 
   private static void validateRange(LocalDate fromDate, LocalDate toDate) {
     if (fromDate == null || toDate == null) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST, "fromDate and toDate are required");
+      throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "fromDate and toDate are required");
     }
     if (fromDate.isAfter(toDate)) {
       throw new ResponseStatusException(
@@ -111,10 +117,24 @@ public class AttendancePdfReportService {
         try (PDPageContentStream stream = new PDPageContentStream(document, page)) {
           float pageHeight = page.getMediaBox().getHeight();
           drawHeader(
-              stream, pageHeight, pageNumber, fromDate, toDate, employeeReference, status, rows.size());
+              stream,
+              pageHeight,
+              pageNumber,
+              fromDate,
+              toDate,
+              employeeReference,
+              status,
+              rows.size());
           float y = pageHeight - 118;
           if (rows.isEmpty()) {
-            drawText(stream, FONT, 10, MARGIN, y, 500, "No attendance sessions found for the selected filters.");
+            drawText(
+                stream,
+                FONT,
+                10,
+                MARGIN,
+                y,
+                500,
+                "No attendance sessions found for the selected filters.");
           } else {
             drawTableHeader(stream, y);
             y -= ROW_HEIGHT;
@@ -227,14 +247,7 @@ public class AttendancePdfReportService {
 
   private static void drawFooter(PDPageContentStream stream, float pageWidth, int pageNumber)
       throws IOException {
-    drawText(
-        stream,
-        FONT,
-        8,
-        pageWidth - 90,
-        18,
-        60,
-        "Page " + pageNumber);
+    drawText(stream, FONT, 8, pageWidth - 90, 18, 60, "Page " + pageNumber);
   }
 
   private static void drawText(

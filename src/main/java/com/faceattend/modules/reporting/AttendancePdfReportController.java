@@ -30,8 +30,7 @@ public class AttendancePdfReportController {
       @RequestParam(required = false) UUID employeeReference,
       @RequestParam(required = false) AttendanceSessionStatus status) {
     byte[] pdf = pdfReportService.generate(fromDate, toDate, employeeReference, status);
-    String filename =
-        "faceattend-attendance-" + fromDate + "-to-" + toDate + ".pdf";
+    String filename = "faceattend-attendance-" + fromDate + "-to-" + toDate + ".pdf";
     return ResponseEntity.ok()
         .contentType(MediaType.APPLICATION_PDF)
         .header(
