@@ -14,6 +14,9 @@ public final class KioskModels {
 
   public record KioskCredentialResponse(UUID credentialId, String secret, Instant issuedAt) {}
 
+  public record KioskCredentialView(
+      UUID credentialId, Instant issuedAt, Instant revokedAt, boolean active) {}
+
   public record HeartbeatRequest(
       @Size(max = 100) @Pattern(regexp = "^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$")
           String softwareVersion) {}
