@@ -183,20 +183,17 @@ public class ShiftScheduleService {
   }
 
   private ShiftScheduleView findSchedule(UUID scheduleId) {
-    return jdbc.query(
-            SCHEDULE_SELECT + " WHERE id = ?",
-            (rs, row) -> mapSchedule(rs),
-            scheduleId)
+    return jdbc
+        .query(SCHEDULE_SELECT + " WHERE id = ?", (rs, row) -> mapSchedule(rs), scheduleId)
         .stream()
         .findFirst()
         .orElseThrow(() -> notFound("Shift schedule not found"));
   }
 
   private ShiftScheduleView lockSchedule(UUID scheduleId) {
-    return jdbc.query(
-            SCHEDULE_SELECT + " WHERE id = ? FOR UPDATE",
-            (rs, row) -> mapSchedule(rs),
-            scheduleId)
+    return jdbc
+        .query(
+            SCHEDULE_SELECT + " WHERE id = ? FOR UPDATE", (rs, row) -> mapSchedule(rs), scheduleId)
         .stream()
         .findFirst()
         .orElseThrow(() -> notFound("Shift schedule not found"));

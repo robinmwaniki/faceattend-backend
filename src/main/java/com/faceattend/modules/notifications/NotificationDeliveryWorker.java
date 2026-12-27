@@ -1,7 +1,5 @@
 package com.faceattend.modules.notifications;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import java.time.Instant;
@@ -13,18 +11,22 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.context.annotation.Profile;
 import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 @Profile("!test")
 @ConditionalOnProperty(
-    prefix = "faceattend.notifications.smtp", name = "enabled", havingValue = "true")
+    prefix = "faceattend.notifications.smtp",
+    name = "enabled",
+    havingValue = "true")
 public class NotificationDeliveryWorker {
   private static final Logger LOGGER = LoggerFactory.getLogger(NotificationDeliveryWorker.class);
   private static final ZoneId NAIROBI = ZoneId.of("Africa/Nairobi");
@@ -164,9 +166,7 @@ public class NotificationDeliveryWorker {
       return fallback;
     }
     String normalized = value.replaceAll("[\\p{Cntrl}]", " ").trim();
-    return normalized.length() > maxLength
-        ? normalized.substring(0, maxLength)
-        : normalized;
+    return normalized.length() > maxLength ? normalized.substring(0, maxLength) : normalized;
   }
 
   private static final class InvalidRecipientException extends RuntimeException {}

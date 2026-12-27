@@ -3,8 +3,6 @@ package com.faceattend.modules.attendance;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -16,6 +14,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 class AttendanceSigningServiceTest {
   private final ObjectMapper mapper = new ObjectMapper();
@@ -104,13 +104,11 @@ class AttendanceSigningServiceTest {
             UUID.randomUUID(),
             "approved-model-v1");
     String[] tokenParts = valid.split("\\.");
-    tokenParts[2] =
-        (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
+    tokenParts[2] = (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
     String tampered = String.join(".", tokenParts);
 
     assertThrows(
-        ResponseStatusException.class,
-        () -> signingService.verifyRecognitionAssertion(tampered));
+        ResponseStatusException.class, () -> signingService.verifyRecognitionAssertion(tampered));
 
     String unapproved =
         recognitionAssertion(
@@ -121,8 +119,7 @@ class AttendanceSigningServiceTest {
             UUID.randomUUID(),
             "unapproved-model");
     assertThrows(
-        ResponseStatusException.class,
-        () -> signingService.verifyRecognitionAssertion(unapproved));
+        ResponseStatusException.class, () -> signingService.verifyRecognitionAssertion(unapproved));
   }
 
   private String recognitionAssertion(
@@ -136,21 +133,29 @@ class AttendanceSigningServiceTest {
     Instant issuedAt = Instant.now().minusSeconds(1);
     Map<String, Object> payload =
         Map.of(
-            "contractVersion", "1",
-            "requestId", requestId.toString(),
-            "challengeId", challengeId.toString(),
-            "employeeReference", employeeReference.toString(),
-            "modelVersion", modelVersion,
-            "quality", "PASS",
-            "match", "MATCH",
-            "liveness", "PASS",
-            "issuedAt", issuedAt.toString(),
-            "expiresAt", issuedAt.plusSeconds(20).toString());
-    String header =
-        mapper.writeValueAsString(Map.of("alg", "EdDSA", "typ", "JWT", "kid", keyId));
+            "contractVersion",
+            "1",
+            "requestId",
+            requestId.toString(),
+            "challengeId",
+            challengeId.toString(),
+            "employeeReference",
+            employeeReference.toString(),
+            "modelVersion",
+            modelVersion,
+            "quality",
+            "PASS",
+            "match",
+            "MATCH",
+            "liveness",
+            "PASS",
+            "issuedAt",
+            issuedAt.toString(),
+            "expiresAt",
+            issuedAt.plusSeconds(20).toString());
+    String header = mapper.writeValueAsString(Map.of("alg", "EdDSA", "typ", "JWT", "kid", keyId));
     String encodedHeader = encode(header.getBytes(StandardCharsets.UTF_8));
-    String encodedPayload =
-        encode(mapper.writeValueAsBytes(payload));
+    String encodedPayload = encode(mapper.writeValueAsBytes(payload));
     String input = encodedHeader + "." + encodedPayload;
     Signature signer = Signature.getInstance("Ed25519");
     signer.initSign(keys.getPrivate());

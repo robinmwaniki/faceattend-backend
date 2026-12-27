@@ -54,15 +54,13 @@ public class CompanyHolidayController {
 
   @PostMapping("/{holidayId}/deactivate")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deactivate(
-      @PathVariable UUID holidayId, @AuthenticationPrincipal Principal actor) {
+  public void deactivate(@PathVariable UUID holidayId, @AuthenticationPrincipal Principal actor) {
     service.deactivateHoliday(holidayId, actor);
   }
 
   @PostMapping("/{holidayId}/reactivate")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void reactivate(
-      @PathVariable UUID holidayId, @AuthenticationPrincipal Principal actor) {
+  public void reactivate(@PathVariable UUID holidayId, @AuthenticationPrincipal Principal actor) {
     service.reactivateHoliday(holidayId, actor);
   }
 }

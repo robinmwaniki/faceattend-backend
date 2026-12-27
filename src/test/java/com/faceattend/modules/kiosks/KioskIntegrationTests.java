@@ -256,14 +256,12 @@ INSERT INTO kiosk (
     String adminToken = authService.login(adminUsername, password).accessToken();
     mockMvc
         .perform(
-            get("/api/v1/kiosks/" + recentKioskId)
-                .header("Authorization", "Bearer " + adminToken))
+            get("/api/v1/kiosks/" + recentKioskId).header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.stale").value(false));
     mockMvc
         .perform(
-            get("/api/v1/kiosks/" + staleKioskId)
-                .header("Authorization", "Bearer " + adminToken))
+            get("/api/v1/kiosks/" + staleKioskId).header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.stale").value(true));
 

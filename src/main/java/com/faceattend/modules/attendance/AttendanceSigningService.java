@@ -1,8 +1,5 @@
 package com.faceattend.modules.attendance;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
-import tools.jackson.databind.node.ObjectNode;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
@@ -21,6 +18,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 
 @Component
 public class AttendanceSigningService {
@@ -155,8 +155,8 @@ public class AttendanceSigningService {
           || !modelVersion.equals(modelVersion.trim())
           || modelVersion.length() > 64
           || java.util.Arrays.stream(allowedModelVersions.split(","))
-                  .map(String::trim)
-                  .noneMatch(modelVersion::equals)) {
+              .map(String::trim)
+              .noneMatch(modelVersion::equals)) {
         throw invalidAssertion();
       }
 

@@ -23,8 +23,7 @@ public class NotificationPreferenceController {
   }
 
   @GetMapping("/email")
-  public EmailPreferenceResponse getEmailPreference(
-      @AuthenticationPrincipal Principal principal) {
+  public EmailPreferenceResponse getEmailPreference(@AuthenticationPrincipal Principal principal) {
     return new EmailPreferenceResponse(preferences.emailEnabled(principal.userId()));
   }
 

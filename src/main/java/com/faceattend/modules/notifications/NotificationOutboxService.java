@@ -1,16 +1,16 @@
 package com.faceattend.modules.notifications;
 
-import tools.jackson.core.JacksonException;
-import tools.jackson.databind.ObjectMapper;
 import java.time.Instant;
-import java.util.List;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 
 @Service
 public class NotificationOutboxService {
@@ -29,11 +29,7 @@ public class NotificationOutboxService {
 
   @Transactional
   public void enqueueAttendanceEvent(
-      UUID attendanceEventId,
-      UUID employeeId,
-      UUID kioskId,
-      String action,
-      Instant occurredAt) {
+      UUID attendanceEventId, UUID employeeId, UUID kioskId, String action, Instant occurredAt) {
     if (!"CHECK_IN".equals(action) && !"CHECK_OUT".equals(action)) {
       throw new IllegalArgumentException("Unsupported attendance notification action");
     }
@@ -68,16 +64,11 @@ public class NotificationOutboxService {
     }
 
     EmployeeRecipient recipient = recipients.getFirst();
-    if (!recipient.emailEnabled()
-        || recipient.email() == null
-        || recipient.email().isBlank()) {
+    if (!recipient.emailEnabled() || recipient.email() == null || recipient.email().isBlank()) {
       return;
     }
 
-    String type =
-        "CHECK_IN".equals(action)
-            ? "ATTENDANCE_CHECKED_IN"
-            : "ATTENDANCE_CHECKED_OUT";
+    String type = "CHECK_IN".equals(action) ? "ATTENDANCE_CHECKED_IN" : "ATTENDANCE_CHECKED_OUT";
     Map<String, Object> payload =
         Map.of(
             "employeeName",
@@ -183,12 +174,7 @@ public class NotificationOutboxService {
     }
     payload.put("alertReason", safeReason(reasonCode));
     for (String recipient : recipients) {
-      insertOutbox(
-          eventId,
-          type,
-          recipient.trim(),
-          "FaceAttend attendance alert",
-          payload);
+      insertOutbox(eventId, type, recipient.trim(), "FaceAttend attendance alert", payload);
     }
   }
 

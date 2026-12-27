@@ -17,8 +17,7 @@ public final class ShiftScheduleModels {
   private ShiftScheduleModels() {}
 
   public record ShiftScheduleWriteRequest(
-      @NotBlank @Size(max = 50) @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$")
-          String code,
+      @NotBlank @Size(max = 50) @Pattern(regexp = "^[A-Za-z0-9][A-Za-z0-9_-]{0,49}$") String code,
       @NotBlank @Size(max = 120) String name,
       @NotNull LocalTime startTime,
       @NotNull LocalTime endTime,
@@ -63,9 +62,7 @@ public final class ShiftScheduleModels {
       Instant updatedAt) {}
 
   public record CompanyHolidayWriteRequest(
-      @NotNull LocalDate holidayDate,
-      @NotBlank @Size(max = 120) String name,
-      UUID departmentId) {}
+      @NotNull LocalDate holidayDate, @NotBlank @Size(max = 120) String name, UUID departmentId) {}
 
   public record CompanyHolidayView(
       UUID id,

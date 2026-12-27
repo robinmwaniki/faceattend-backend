@@ -15,8 +15,7 @@ public final class KioskModels {
   public record KioskCredentialResponse(UUID credentialId, String secret, Instant issuedAt) {}
 
   public record HeartbeatRequest(
-      @Size(max = 100)
-          @Pattern(regexp = "^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$")
+      @Size(max = 100) @Pattern(regexp = "^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$")
           String softwareVersion) {}
 
   public record HeartbeatResponse(UUID kioskId, Instant lastSeenAt, String softwareVersion) {}

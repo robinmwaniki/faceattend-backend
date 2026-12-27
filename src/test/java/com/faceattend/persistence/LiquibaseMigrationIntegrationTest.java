@@ -55,7 +55,6 @@ class LiquibaseMigrationIntegrationTest {
     assertThat(accountTable).isEqualTo("user_account");
   }
 
-
   @Test
   void createsAttendanceEventTablesIndexesAndImmutabilityTrigger() {
     Integer tableCount =
@@ -98,7 +97,6 @@ class LiquibaseMigrationIntegrationTest {
     assertThat(indexCount).isEqualTo(7);
     assertThat(triggerCount).isEqualTo(1);
   }
-
 
   @Test
   void createsNotificationPreferenceAndDurableOutboxTables() {

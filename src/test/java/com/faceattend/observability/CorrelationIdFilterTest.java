@@ -29,8 +29,7 @@ class CorrelationIdFilterTest {
     filter.doFilter(
         request,
         response,
-        (servletRequest, servletResponse) ->
-            observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+        (servletRequest, servletResponse) -> observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
 
     assertThat(observed.get()).isEqualTo("trace-2026.12:attendance-1");
     assertThat(response.getHeader(CorrelationIdFilter.HEADER_NAME))
@@ -41,8 +40,7 @@ class CorrelationIdFilterTest {
   @Test
   void replacesMissingOrUnsafeCorrelationIdsWithServerGeneratedUuids() throws Exception {
     for (String supplied : new String[] {null, "bad value\r\nInjected"}) {
-      MockHttpServletRequest request =
-          new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
+      MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/kiosk/session");
       MockHttpServletResponse response = new MockHttpServletResponse();
       if (supplied != null) {
         request.addHeader(CorrelationIdFilter.HEADER_NAME, supplied);
@@ -52,8 +50,7 @@ class CorrelationIdFilterTest {
       filter.doFilter(
           request,
           response,
-          (servletRequest, servletResponse) ->
-              observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
+          (servletRequest, servletResponse) -> observed.set(MDC.get(CorrelationIdFilter.MDC_KEY)));
 
       String responseId = response.getHeader(CorrelationIdFilter.HEADER_NAME);
       assertThat(UUID.fromString(responseId)).isNotNull();

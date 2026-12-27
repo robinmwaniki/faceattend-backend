@@ -7,8 +7,8 @@ public final class AttendancePolicyCalculator {
   private AttendancePolicyCalculator() {}
 
   /**
-   * Returns whole minutes elapsed after the scheduled grace deadline.
-   * Partial minutes are truncated down; arrivals at or before the deadline are on time.
+   * Returns whole minutes elapsed after the scheduled grace deadline. Partial minutes are truncated
+   * down; arrivals at or before the deadline are on time.
    */
   public static int lateMinutes(Instant graceDeadline, Instant checkInAt) {
     if (graceDeadline == null || checkInAt == null) {
@@ -18,8 +18,8 @@ public final class AttendancePolicyCalculator {
   }
 
   /**
-   * Returns whole minutes remaining until the scheduled end.
-   * Partial minutes are truncated down; check-outs at or after the end are not early.
+   * Returns whole minutes remaining until the scheduled end. Partial minutes are truncated down;
+   * check-outs at or after the end are not early.
    */
   public static int earlyDepartureMinutes(Instant scheduledEnd, Instant checkOutAt) {
     if (scheduledEnd == null || checkOutAt == null) {

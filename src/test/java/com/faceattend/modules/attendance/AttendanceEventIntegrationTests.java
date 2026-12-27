@@ -10,8 +10,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.ObjectMapper;
 import com.faceattend.modules.notifications.NotificationOutboxService;
 import com.faceattend.modules.notifications.NotificationPreferenceService;
 import java.nio.charset.StandardCharsets;
@@ -43,6 +41,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -151,8 +151,7 @@ class AttendanceEventIntegrationTests {
   void checkInAndCheckOutAreImmutableAndIdempotent() throws Exception {
     var checkInChallenge = createChallenge("CHECK_IN");
     UUID checkInKey = UUID.randomUUID();
-    String checkInAssertion =
-        recognitionAssertion(checkInChallenge.challengeId(), employeeId);
+    String checkInAssertion = recognitionAssertion(checkInChallenge.challengeId(), employeeId);
     var checkIn =
         appendEvent(checkInChallenge.challengeId(), checkInKey, checkInAssertion)
             .andExpect(status().isOk())
@@ -173,7 +172,8 @@ class AttendanceEventIntegrationTests {
             .andExpect(status().isOk())
             .andReturn();
     assertThat(
-            mapper.readTree(duplicate.getResponse().getContentAsString())
+            mapper
+                .readTree(duplicate.getResponse().getContentAsString())
                 .path("duplicate")
                 .asBoolean())
         .isTrue();
@@ -232,8 +232,7 @@ class AttendanceEventIntegrationTests {
     var challenge = createChallenge("CHECK_IN");
     String valid = recognitionAssertion(challenge.challengeId(), employeeId);
     String[] tokenParts = valid.split("\\.");
-    tokenParts[2] =
-        (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
+    tokenParts[2] = (tokenParts[2].startsWith("A") ? "B" : "A") + tokenParts[2].substring(1);
     String tampered = String.join(".", tokenParts);
 
     appendEvent(challenge.challengeId(), UUID.randomUUID(), tampered)
@@ -259,10 +258,7 @@ class AttendanceEventIntegrationTests {
     Instant issuedAt = Instant.now();
     String assertion =
         recognitionAssertion(
-            challenge.challengeId(),
-            employeeId,
-            issuedAt,
-            challenge.expiresAt().plusSeconds(1));
+            challenge.challengeId(), employeeId, issuedAt, challenge.expiresAt().plusSeconds(1));
 
     appendEvent(challenge.challengeId(), UUID.randomUUID(), assertion)
         .andExpect(status().isUnprocessableEntity());
@@ -286,15 +282,11 @@ class AttendanceEventIntegrationTests {
     var challenge = createChallenge("CHECK_IN");
     UUID key = UUID.randomUUID();
     appendEvent(
-            challenge.challengeId(),
-            key,
-            recognitionAssertion(challenge.challengeId(), employeeId))
+            challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isOk());
 
     appendEvent(
-            challenge.challengeId(),
-            key,
-            recognitionAssertion(challenge.challengeId(), employeeId))
+            challenge.challengeId(), key, recognitionAssertion(challenge.challengeId(), employeeId))
         .andExpect(status().isConflict());
   }
 
@@ -360,12 +352,10 @@ class AttendanceEventIntegrationTests {
         .andExpect(status().isForbidden());
   }
 
-
   @Test
   void optedOutEmployeesDoNotReceiveAttendanceEmail() throws Exception {
     UUID userId =
-        insertUserAccount(
-            "employee-user-" + UUID.randomUUID() + "@example.test", "EMPLOYEE");
+        insertUserAccount("employee-user-" + UUID.randomUUID() + "@example.test", "EMPLOYEE");
     jdbc.update("UPDATE employee SET user_account_id = ? WHERE id = ?", userId, employeeId);
     assertThat(notificationPreferences.emailEnabled(userId)).isTrue();
     notificationPreferences.setEmailEnabled(userId, false);
@@ -434,8 +424,7 @@ class AttendanceEventIntegrationTests {
                 recognitionAssertion(checkInChallenge.challengeId(), employeeId))
             .andExpect(status().isOk())
             .andReturn();
-    JsonNode checkIn =
-        mapper.readTree(checkInResult.getResponse().getContentAsString());
+    JsonNode checkIn = mapper.readTree(checkInResult.getResponse().getContentAsString());
 
     assertThat(checkIn.path("scheduleStatus").asText()).isEqualTo("SCHEDULED");
     assertThat(checkIn.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
@@ -480,8 +469,7 @@ class AttendanceEventIntegrationTests {
                 recognitionAssertion(checkOutChallenge.challengeId(), employeeId))
             .andExpect(status().isOk())
             .andReturn();
-    JsonNode checkOut =
-        mapper.readTree(checkOutResult.getResponse().getContentAsString());
+    JsonNode checkOut = mapper.readTree(checkOutResult.getResponse().getContentAsString());
 
     assertThat(checkOut.path("scheduleStatus").asText()).isEqualTo("SCHEDULED");
     assertThat(checkOut.path("shiftScheduleCode").asText()).isEqualTo(scheduleCode);
@@ -527,7 +515,8 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void holidayCheckInDoesNotCreateLateMinutesOrLateAlert() throws Exception {
-    UUID actor = insertUserAccount("holiday-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID actor =
+        insertUserAccount("holiday-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
     LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
     LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
     createEmployeeSchedule(
@@ -572,7 +561,8 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void nonWorkingDayCheckInDoesNotCreatePunctualityMetrics() throws Exception {
-    UUID actor = insertUserAccount("nonwork-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID actor =
+        insertUserAccount("nonwork-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
     LocalTime localNow = LocalTime.now(BUSINESS_ZONE);
     LocalDate workDate = LocalDate.now(BUSINESS_ZONE);
     int workingDaysMask = 127 & ~(1 << (workDate.getDayOfWeek().getValue() - 1));
@@ -601,12 +591,10 @@ class AttendanceEventIntegrationTests {
 
   @Test
   void policyDrivenLateArrivalAlertsAreQueuedOnlyForActiveHrRecipients() throws Exception {
-    UUID hrUserId =
-        insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
+    UUID hrUserId = insertUserAccount("hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
     UUID disabledHrUserId =
         insertUserAccount("disabled-hr-" + UUID.randomUUID() + "@example.test", "HR_MANAGER");
-    jdbc.update(
-        "UPDATE user_account SET status = 'DISABLED' WHERE id = ?", disabledHrUserId);
+    jdbc.update("UPDATE user_account SET status = 'DISABLED' WHERE id = ?", disabledHrUserId);
     var challenge = createChallenge("CHECK_IN");
     var result =
         appendEvent(
@@ -619,8 +607,7 @@ class AttendanceEventIntegrationTests {
         UUID.fromString(
             mapper.readTree(result.getResponse().getContentAsString()).path("eventId").asText());
 
-    notificationOutbox.enqueueLateArrivalAlert(
-        eventId, "LATE_ARRIVAL");
+    notificationOutbox.enqueueLateArrivalAlert(eventId, "LATE_ARRIVAL");
 
     Integer hrNotifications =
         jdbc.queryForObject(
@@ -714,15 +701,13 @@ class AttendanceEventIntegrationTests {
         username.toUpperCase(),
         email,
         email.toLowerCase());
-    UUID roleId =
-        jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
+    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
     jdbc.update("INSERT INTO user_role (user_id, role_id) VALUES (?, ?)", userId, roleId);
     return userId;
   }
 
   private Challenge createChallenge(String action) throws Exception {
-    var result =
-        challengeRequest(employeeId, action).andExpect(status().isOk()).andReturn();
+    var result = challengeRequest(employeeId, action).andExpect(status().isOk()).andReturn();
     JsonNode response = mapper.readTree(result.getResponse().getContentAsString());
     return new Challenge(
         UUID.fromString(response.path("challengeId").asText()),
@@ -755,8 +740,7 @@ class AttendanceEventIntegrationTests {
     return mockMvc.perform(withKioskHeaders(request));
   }
 
-  private MockHttpServletRequestBuilder withKioskHeaders(
-      MockHttpServletRequestBuilder request) {
+  private MockHttpServletRequestBuilder withKioskHeaders(MockHttpServletRequestBuilder request) {
     return withKioskHeaders(request, deviceId, credentialId, kioskSecret);
   }
 
@@ -790,8 +774,7 @@ class AttendanceEventIntegrationTests {
     return id;
   }
 
-  private String recognitionAssertion(UUID challengeId, UUID employeeReference)
-      throws Exception {
+  private String recognitionAssertion(UUID challengeId, UUID employeeReference) throws Exception {
     Instant issuedAt = Instant.now();
     return recognitionAssertion(challengeId, employeeReference, issuedAt, issuedAt.plusSeconds(20));
   }
@@ -801,19 +784,28 @@ class AttendanceEventIntegrationTests {
       throws Exception {
     Map<String, Object> payload =
         Map.of(
-            "contractVersion", "1",
-            "requestId", UUID.randomUUID().toString(),
-            "challengeId", challengeId.toString(),
-            "employeeReference", employeeReference.toString(),
-            "modelVersion", APPROVED_MODEL,
-            "quality", "PASS",
-            "match", "MATCH",
-            "liveness", "PASS",
-            "issuedAt", issuedAt.toString(),
-            "expiresAt", expiresAt.toString());
+            "contractVersion",
+            "1",
+            "requestId",
+            UUID.randomUUID().toString(),
+            "challengeId",
+            challengeId.toString(),
+            "employeeReference",
+            employeeReference.toString(),
+            "modelVersion",
+            APPROVED_MODEL,
+            "quality",
+            "PASS",
+            "match",
+            "MATCH",
+            "liveness",
+            "PASS",
+            "issuedAt",
+            issuedAt.toString(),
+            "expiresAt",
+            expiresAt.toString());
     String header =
-        mapper.writeValueAsString(
-            Map.of("alg", "EdDSA", "typ", "JWT", "kid", RECOGNITION_KEY_ID));
+        mapper.writeValueAsString(Map.of("alg", "EdDSA", "typ", "JWT", "kid", RECOGNITION_KEY_ID));
     String encodedHeader = encode(header.getBytes(StandardCharsets.UTF_8));
     String encodedPayload = encode(mapper.writeValueAsBytes(payload));
     String input = encodedHeader + "." + encodedPayload;
@@ -841,8 +833,7 @@ class AttendanceEventIntegrationTests {
     try {
       return HexFormat.of()
           .formatHex(
-              MessageDigest.getInstance("SHA-256")
-                  .digest(value.getBytes(StandardCharsets.UTF_8)));
+              MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
     } catch (Exception exception) {
       throw new IllegalStateException(exception);
     }
