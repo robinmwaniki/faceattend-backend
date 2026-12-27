@@ -193,7 +193,6 @@ class AuthorizationIntegrationTests {
     assertFalse(authorizationPolicy.canAccessDepartment(employeeAuthentication, otherDepartmentId));
   }
 
-
   @Test
   void employeeCanReadOwnAttendanceHistoryButAdminCannotUseEmployeeEndpoint() throws Exception {
     String employeeToken = authService.login(employeeUsername, password).accessToken();
@@ -205,16 +204,18 @@ class AuthorizationIntegrationTests {
                 .param("size", "25")
                 .param("employeeReference", UUID.randomUUID().toString()))
         .andExpect(status().isOk())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-            "$.content").isArray())
-        .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
-            "$.totalElements").value(0));
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath("$.content")
+                .isArray())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath(
+                    "$.totalElements")
+                .value(0));
 
     String adminToken = authService.login(adminUsername, password).accessToken();
     mockMvc
         .perform(
-            get("/api/v1/me/attendance-sessions")
-                .header("Authorization", "Bearer " + adminToken))
+            get("/api/v1/me/attendance-sessions").header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isForbidden());
   }
 

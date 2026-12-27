@@ -1,10 +1,10 @@
 package com.faceattend.modules.attendance;
 
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionPage;
-import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionPage;
-import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionResponse;
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionStatus;
 import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionSummaryResponse;
+import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionPage;
+import com.faceattend.modules.attendance.AttendanceSessionModels.EmployeeAttendanceSessionResponse;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -119,7 +119,6 @@ public class AttendanceSessionQueryService {
     return new AttendanceSessionPage(content, page, size, totalElements, totalPages);
   }
 
-
   @PreAuthorize("hasAuthority('ROLE_EMPLOYEE')")
   @Transactional(readOnly = true)
   public EmployeeAttendanceSessionPage listOwn(
@@ -134,9 +133,7 @@ public class AttendanceSessionQueryService {
 
     List<UUID> employeeIds =
         jdbc.queryForList(
-            "SELECT id FROM employee WHERE user_account_id = ?",
-            UUID.class,
-            userAccountId);
+            "SELECT id FROM employee WHERE user_account_id = ?", UUID.class, userAccountId);
     if (employeeIds.isEmpty()) {
       return new EmployeeAttendanceSessionPage(List.of(), page, size, 0L, 0);
     }
@@ -195,8 +192,7 @@ public class AttendanceSessionQueryService {
                     rs.getObject("worked_seconds", Long.class)),
             pageArguments.toArray());
     long totalElements = total == null ? 0L : total;
-    int totalPages =
-        totalElements == 0 ? 0 : Math.toIntExact((totalElements + size - 1) / size);
+    int totalPages = totalElements == 0 ? 0 : Math.toIntExact((totalElements + size - 1) / size);
     return new EmployeeAttendanceSessionPage(content, page, size, totalElements, totalPages);
   }
 
