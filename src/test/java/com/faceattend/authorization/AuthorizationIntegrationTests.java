@@ -278,6 +278,47 @@ class AuthorizationIntegrationTests {
     assertFalse(authorizationPolicy.canReviewAttendance(managerAuthentication));
   }
 
+  @Test
+  void attendancePdfExportIsAvailableOnlyToHrAndSuperAdmin() throws Exception {
+    java.time.LocalDate workDate = java.time.LocalDate.now(java.time.ZoneId.of("Africa/Nairobi"));
+    String employeeToken = authService.login(employeeUsername, password).accessToken();
+
+    mockMvc
+        .perform(
+            get("/api/v1/admin/reports/attendance.pdf")
+                .header("Authorization", "Bearer " + employeeToken)
+                .param("fromDate", workDate.toString())
+                .param("toDate", workDate.toString()))
+        .andExpect(status().isForbidden());
+
+    jdbc.update(
+        "INSERT INTO user_role (user_id, role_id) SELECT ?, id FROM role WHERE code = 'HR_MANAGER'",
+        employeeId);
+    String hrToken = authService.login(employeeUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/reports/attendance.pdf")
+                .header("Authorization", "Bearer " + hrToken)
+                .param("fromDate", workDate.toString())
+                .param("toDate", workDate.toString()))
+        .andExpect(status().isOk())
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .contentTypeCompatibleWith(org.springframework.http.MediaType.APPLICATION_PDF))
+        .andExpect(
+            org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+                .bytes(org.hamcrest.Matchers.not(org.hamcrest.Matchers.emptyByteArray())));
+
+    String adminToken = authService.login(adminUsername, password).accessToken();
+    mockMvc
+        .perform(
+            get("/api/v1/admin/reports/attendance.pdf")
+                .header("Authorization", "Bearer " + adminToken)
+                .param("fromDate", workDate.toString())
+                .param("toDate", workDate.toString()))
+        .andExpect(status().isOk());
+  }
+
   private void insertAccount(UUID id, String username, String roleCode) {
     jdbc.update(
         "INSERT INTO user_account (id, username, username_normalized, password_hash, status) VALUES (?, ?, ?, ?, 'ACTIVE')",
