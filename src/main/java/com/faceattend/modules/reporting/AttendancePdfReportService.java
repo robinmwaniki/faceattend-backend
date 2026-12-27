@@ -124,8 +124,8 @@ public class AttendancePdfReportService {
               toDate,
               employeeReference,
               status,
-              rows.size());
-          float y = pageHeight - 118;
+              rows);
+          float y = pageHeight - 140;
           if (rows.isEmpty()) {
             drawText(
                 stream,
