@@ -279,11 +279,13 @@ class KioskEnrollmentIntegrationTests {
 
   private org.springframework.test.web.servlet.ResultActions redeem(
       String authorization, String suppliedDeviceId) throws Exception {
-    return mockMvc.perform(
-        post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
-            .contentType(MediaType.APPLICATION_JSON)
-            .content("{\"deviceId\":\"" + suppliedDeviceId + "\",\"authorization\":\"" + authorization + "\"}"));
-  }
+    return mockMvc
+        .perform(
+            post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(
+                    "{\"deviceId\":\"" + suppliedDeviceId
+                        + "\",\"authorization\":\"" + authorization + "\"}"));
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
     start.await();
@@ -315,7 +317,9 @@ class KioskEnrollmentIntegrationTests {
 
   private static String sha256(String value) throws Exception {
     return HexFormat.of()
-        .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        .formatHex(
+            MessageDigest.getInstance("SHA-256")
+                .digest(value.getBytes(StandardCharsets.UTF_8)));
   }
 
   private static String extractJsonString(String json, String field) {
