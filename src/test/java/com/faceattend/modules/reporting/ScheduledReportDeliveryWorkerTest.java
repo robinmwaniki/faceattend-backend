@@ -72,8 +72,8 @@ class ScheduledReportDeliveryWorkerTest {
     mimeMessage.saveChanges();
     var multipart = (jakarta.mail.Multipart) mimeMessage.getContent();
     assertThat(multipart.getCount()).isEqualTo(2);
-    assertThat(multipart.getBodyPart(1).getFileName()).isEqualTo(
-        "attendance-report-2026-12-27-to-2026-12-27.pdf");
+    assertThat(multipart.getBodyPart(1).getFileName())
+        .isEqualTo("attendance-report-2026-12-27-to-2026-12-27.pdf");
     assertThat(multipart.getBodyPart(1).getContentType()).contains("application/pdf");
     verify(runs).markSent(run.id(), 1);
   }
@@ -147,8 +147,7 @@ class ScheduledReportDeliveryWorkerTest {
   void rechecksRecipientAuthorityImmediatelyBeforeSending() {
     var run = run("PDF", "[\"hr@example.test\"]");
     when(runs.claimDue(10)).thenReturn(List.of(run));
-    when(runs.currentlyAuthorizedRecipients())
-        .thenReturn(Set.of("hr@example.test"), Set.of());
+    when(runs.currentlyAuthorizedRecipients()).thenReturn(Set.of("hr@example.test"), Set.of());
     when(runs.ownsActiveLease(run.id(), 1)).thenReturn(true);
     when(pdfReports.generate(run.periodStart(), run.periodEnd(), null, null))
         .thenReturn(new byte[] {1});
