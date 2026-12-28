@@ -150,7 +150,12 @@ public class KioskEnrollmentService {
             && enrollment.expiresAt().isAfter(Instant.now())
             && "PENDING".equals(enrollment.kioskStatus());
 
-    if (!tokenMatches || !deviceMatches || !usable) {
+    if (!tokenMatches) {
+      // Unauthenticated guesses must not let an attacker revoke a valid enrollment.
+      deny(kioskId, enrollment.id(), false);
+    }
+    if (!deviceMatches || !usable) {
+      // Only a caller proving possession of the authorization can consume its retry budget.
       deny(kioskId, enrollment.id(), true);
     }
 
