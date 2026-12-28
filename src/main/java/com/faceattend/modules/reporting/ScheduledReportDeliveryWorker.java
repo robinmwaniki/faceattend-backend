@@ -5,7 +5,8 @@ import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -137,6 +138,21 @@ public class ScheduledReportDeliveryWorker {
     }
 
     try {
+      authorizedRecipients = runs.currentlyAuthorizedRecipients();
+    } catch (RuntimeException exception) {
+      runs.markFailure(run.id(), run.attemptCount(), "RECIPIENT_AUTHORIZATION_UNAVAILABLE", false);
+      LOGGER.warn("Scheduled report run {} could not recheck recipient authority", run.id());
+      return;
+    }
+    try {
+      recipients = validateRecipients(run.recipientEmailsJson(), authorizedRecipients);
+    } catch (RuntimeException exception) {
+      runs.markFailure(run.id(), run.attemptCount(), "RECIPIENT_AUTHORIZATION_FAILED", true);
+      LOGGER.warn("Scheduled report run {} lost recipient authorization before delivery", run.id());
+      return;
+    }
+
+    try {
       MimeMessage message = mailSender.createMimeMessage();
       MimeMessageHelper helper =
           new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
@@ -186,19 +202,17 @@ public class ScheduledReportDeliveryWorker {
       if (recipients == null || recipients.length == 0 || recipients.length > 20) {
         throw new IllegalArgumentException("Invalid recipient count");
       }
-      List<String> validated =
-          Arrays.stream(recipients)
-              .map(this::validateAddress)
-              .distinct()
-              .toList();
-      boolean authorized =
-          validated.stream()
-              .map(value -> value.toLowerCase(Locale.ROOT))
-              .allMatch(authorizedEmails::contains);
-      if (!authorized || validated.size() != recipients.length) {
-        throw new IllegalArgumentException("Recipient is not currently authorized");
+      List<String> validated = new ArrayList<>(recipients.length);
+      Set<String> uniqueRecipients = new HashSet<>();
+      for (String recipient : recipients) {
+        String address = validateAddress(recipient);
+        String normalized = address.toLowerCase(Locale.ROOT);
+        if (!uniqueRecipients.add(normalized) || !authorizedEmails.contains(normalized)) {
+          throw new IllegalArgumentException("Recipient is not currently authorized");
+        }
+        validated.add(address);
       }
-      return validated;
+      return List.copyOf(validated);
     } catch (Exception exception) {
       throw new IllegalArgumentException("Scheduled report recipients are invalid", exception);
     }
