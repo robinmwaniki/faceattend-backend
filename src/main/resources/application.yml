@@ -78,3 +78,13 @@ faceattend:
     retry-base-seconds: ${NOTIFICATION_RETRY_BASE_SECONDS:30}
     retry-max-seconds: ${NOTIFICATION_RETRY_MAX_SECONDS:3600}
     processing-lease-seconds: ${NOTIFICATION_PROCESSING_LEASE_SECONDS:300}
+
+  reporting:
+    scheduler:
+      enabled: ${SCHEDULED_REPORTING_ENABLED:false}
+      poll-interval-ms: ${SCHEDULED_REPORT_POLL_INTERVAL_MS:30000}
+      batch-size: ${SCHEDULED_REPORT_BATCH_SIZE:10}
+      max-attempts: ${SCHEDULED_REPORT_MAX_ATTEMPTS:5}
+      retry-base-seconds: ${SCHEDULED_REPORT_RETRY_BASE_SECONDS:60}
+      retry-max-seconds: ${SCHEDULED_REPORT_RETRY_MAX_SECONDS:3600}
+      processing-lease-seconds: ${SCHEDULED_REPORT_PROCESSING_LEASE_SECONDS:900}
