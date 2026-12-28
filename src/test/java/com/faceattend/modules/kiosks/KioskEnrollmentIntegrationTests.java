@@ -150,17 +150,30 @@ class KioskEnrollmentIntegrationTests {
   }
 
   @Test
-  void wrongDeviceAndFiveInvalidAttemptsFailClosedAndRevokeAuthorization() throws Exception {
+  void invalidGuessesDoNotRevokeAuthorizationButProvenWrongDeviceAttemptsDo()
+      throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
     EnrollmentAuthorization authorization = initiate(adminToken);
     String rawAuthorization = authorization.authorization();
 
-    redeem(rawAuthorization, "OTHER-DEVICE")
-        .andExpect(status().isUnauthorized())
-        .andExpect(jsonPath("$.detail").doesNotExist());
-
     for (int attempt = 0; attempt < 5; attempt++) {
       redeem("A".repeat(43), deviceId()).andExpect(status().isUnauthorized());
+    }
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT failed_attempts FROM kiosk_enrollment_authorization WHERE kiosk_id = ?",
+            Integer.class,
+            kioskId));
+    assertEquals(
+        0,
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM kiosk_enrollment_authorization WHERE kiosk_id = ? AND revoked_at IS NOT NULL",
+            Integer.class,
+            kioskId));
+
+    for (int attempt = 0; attempt < 5; attempt++) {
+      redeem(rawAuthorization, "OTHER-DEVICE").andExpect(status().isUnauthorized());
     }
     assertEquals(
         5,
