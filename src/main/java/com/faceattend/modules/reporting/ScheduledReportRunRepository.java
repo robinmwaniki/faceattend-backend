@@ -153,8 +153,7 @@ public class ScheduledReportRunRepository {
   }
 
   @Transactional
-  public boolean markFailure(
-      UUID runId, int attemptCount, String failureCode, boolean permanent) {
+  public boolean markFailure(UUID runId, int attemptCount, String failureCode, boolean permanent) {
     String safeCode = safeFailureCode(failureCode);
     return jdbc.update(
             """
