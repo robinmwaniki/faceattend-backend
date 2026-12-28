@@ -103,8 +103,7 @@ class ScheduledReportManagementServiceTest {
             () ->
                 service.create(
                     request,
-                    new Principal(
-                        java.util.UUID.randomUUID(), "hr-admin", List.of("HR_MANAGER"))))
+                    new Principal(java.util.UUID.randomUUID(), "hr-admin", List.of("HR_MANAGER"))))
         .isInstanceOf(ResponseStatusException.class);
     verify(jdbc, never()).update(anyString(), any(Object[].class));
   }
