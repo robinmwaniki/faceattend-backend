@@ -1,6 +1,5 @@
 package com.faceattend.modules.reporting;
 
-import com.faceattend.modules.attendance.AttendanceSessionModels.AttendanceSessionStatus;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.AddressException;
 import jakarta.mail.internet.InternetAddress;
