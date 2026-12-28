@@ -309,8 +309,8 @@ INSERT INTO kiosk (
             .getContentAsString();
     String kioskId =
         created.substring(
-            created.indexOf("\\\"id\\\":\\\"") + 6,
-            created.indexOf("\\\"", created.indexOf("\\\"id\\\":\\\"") + 6));
+            created.indexOf("\"id\":\"") + 6,
+            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
 
     mockMvc
         .perform(
