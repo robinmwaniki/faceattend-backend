@@ -1,6 +1,5 @@
 package com.faceattend.modules.kiosks;
 
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.DEVICE_HEADER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -334,5 +333,4 @@ class KioskEnrollmentIntegrationTests {
   }
 
   private record EnrollmentAuthorization(UUID authorizationId, String authorization) {}
-
 }
