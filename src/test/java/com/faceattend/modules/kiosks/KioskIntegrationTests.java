@@ -292,8 +292,7 @@ INSERT INTO kiosk (
   }
 
   @Test
-  void superAdminCanListCredentialMetadataAndLegacyIssueRotateAreGone()
-      throws Exception {
+  void superAdminCanListCredentialMetadataAndLegacyIssueRotateAreGone() throws Exception {
     String token = authService.login(adminUsername, password).accessToken();
     String created =
         mockMvc
@@ -328,12 +327,11 @@ INSERT INTO kiosk (
 
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/credentials/"
-                        + UUID.randomUUID()
-                        + "/rotate")
+            post("/api/v1/admin/kiosks/"
+                    + kioskId
+                    + "/credentials/"
+                    + UUID.randomUUID()
+                    + "/rotate")
                 .header("Authorization", "Bearer " + token))
         .andExpect(status().isGone());
 
