@@ -103,6 +103,20 @@ class ScheduledReportDeliveryWorkerTest {
   }
 
   @Test
+  void retriesWhenCurrentRecipientAuthorityCannotBeRead() {
+    var run = run("PDF", "[\"hr@example.test\"]");
+    when(runs.claimDue(10)).thenReturn(List.of(run));
+    when(runs.currentlyAuthorizedRecipients())
+        .thenThrow(new IllegalStateException("private database details"));
+
+    worker.deliverDueReports();
+
+    verify(pdfReports, never()).generate(any(), any(), any(), any());
+    verify(mailSender, never()).send(any(MimeMessage.class));
+    verify(runs).markFailure(run.id(), 1, "RECIPIENT_AUTHORIZATION_UNAVAILABLE", false);
+  }
+
+  @Test
   void retriesTransientSmtpFailuresAndStopsOnAuthenticationFailure() {
     var transientRun = run("PDF", "[\"hr@example.test\"]");
     var authRun = run("PDF", "[\"hr@example.test\"]");
