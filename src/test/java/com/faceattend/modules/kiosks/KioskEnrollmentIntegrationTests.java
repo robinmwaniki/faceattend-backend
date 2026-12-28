@@ -205,10 +205,10 @@ class KioskEnrollmentIntegrationTests {
     mockMvc
         .perform(
             post("/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/enrollment-authorizations/"
-                        + nextId
-                        + "/revoke")
+                    + kioskId
+                    + "/enrollment-authorizations/"
+                    + nextId
+                    + "/revoke")
                 .header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isNoContent());
     redeem(nextToken, deviceId()).andExpect(status().isUnauthorized());
