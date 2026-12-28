@@ -153,8 +153,8 @@ class KioskEnrollmentIntegrationTests {
   @Test
   void wrongDeviceAndFiveInvalidAttemptsFailClosedAndRevokeAuthorization() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    JsonNode authorization = initiate(adminToken);
-    String rawAuthorization = authorization.get("authorization").asText();
+    EnrollmentAuthorization authorization = initiate(adminToken);
+    String rawAuthorization = authorization.authorization();
 
     redeem(rawAuthorization, "OTHER-DEVICE")
         .andExpect(status().isUnauthorized())
