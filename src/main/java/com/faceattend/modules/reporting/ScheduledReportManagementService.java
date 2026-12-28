@@ -7,7 +7,6 @@ import com.faceattend.modules.reporting.ScheduledReportModels.ScheduleView;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.time.temporal.TemporalAdjusters;
 import java.util.HashSet;
@@ -90,9 +89,7 @@ public class ScheduledReportManagementService {
   @PreAuthorize("@authorizationPolicy.canReviewAttendance(authentication)")
   @Transactional(readOnly = true)
   public List<ScheduleView> list() {
-    return jdbc.query(
-        SELECT_COLUMNS + " ORDER BY created_at DESC, id",
-        scheduleRowMapper());
+    return jdbc.query(SELECT_COLUMNS + " ORDER BY created_at DESC, id", scheduleRowMapper());
   }
 
   @PreAuthorize("@authorizationPolicy.canReviewAttendance(authentication)")
@@ -186,7 +183,8 @@ public class ScheduledReportManagementService {
       candidateDate = today;
     } else if (request.cadence() == ScheduleCadence.WEEKLY) {
       candidateDate =
-          today.with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+          today
+              .with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
               .plusDays(request.weeklyDay() - 1L);
     } else {
       candidateDate = today.withDayOfMonth(request.monthlyDay());
