@@ -278,11 +278,11 @@ class KioskEnrollmentIntegrationTests {
         post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
             .contentType(MediaType.APPLICATION_JSON)
             .content(
-                "{\\"deviceId\\":\\""
+                "{\"deviceId\":\""
                     + suppliedDeviceId
-                    + "\\",\\"authorization\\":\\""
+                    + "\",\"authorization\":\""
                     + authorization
-                    + "\\"}"));
+                    + "\"}"));
   }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
