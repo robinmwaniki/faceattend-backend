@@ -182,6 +182,8 @@ class ScheduledReportDeliveryWorkerTest {
     when(runs.ownsActiveLease(transientRun.id(), 1)).thenReturn(true);
     when(runs.ownsActiveLease(authRun.id(), 1)).thenReturn(true);
     when(pdfReports.generate(any(), any(), any(), any())).thenReturn(new byte[] {1});
+    when(mailSender.createMimeMessage())
+        .thenAnswer(invocation -> new MimeMessage(Session.getInstance(new Properties())));
     org.mockito.Mockito.doThrow(new MailSendException("private SMTP details"))
         .doThrow(new MailAuthenticationException("private credentials"))
         .when(mailSender)
