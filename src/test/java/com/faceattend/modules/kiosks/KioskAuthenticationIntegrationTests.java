@@ -256,12 +256,11 @@ class KioskAuthenticationIntegrationTests {
     TestCredential credential = insertCredential();
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/credentials/"
-                        + credential.credentialId()
-                        + "/rotate")
+            post("/api/v1/admin/kiosks/"
+                    + kioskId
+                    + "/credentials/"
+                    + credential.credentialId()
+                    + "/rotate")
                 .header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isGone());
 
