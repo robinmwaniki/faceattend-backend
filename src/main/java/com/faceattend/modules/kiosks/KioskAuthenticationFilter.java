@@ -46,7 +46,7 @@ public class KioskAuthenticationFilter extends OncePerRequestFilter {
 
   @Override
   protected boolean shouldNotFilter(HttpServletRequest request) {
-    return !request.getRequestURI().startsWith("/api/v1/kiosk/");
+    return !request.getRequestURI().startsWith("/api/v1/kiosk/")\n        || "/api/v1/kiosk/enrollment/redeem".equals(request.getRequestURI());
   }
 
   @Override
