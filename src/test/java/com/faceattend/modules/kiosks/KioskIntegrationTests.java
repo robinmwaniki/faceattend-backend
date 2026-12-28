@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faceattend.identity.AuthService;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -307,10 +309,8 @@ INSERT INTO kiosk (
             .andReturn()
             .getResponse()
             .getContentAsString();
-    String kioskId =
-        created.substring(
-            created.indexOf("\"id\":\"") + 6,
-            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
+    JsonNode createdKiosk = new ObjectMapper().readTree(created);
+    String kioskId = createdKiosk.path("id").asText();
 
     mockMvc
         .perform(
