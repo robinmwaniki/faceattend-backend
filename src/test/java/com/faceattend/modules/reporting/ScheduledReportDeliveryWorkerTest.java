@@ -6,6 +6,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import jakarta.mail.Message;
 import jakarta.mail.Session;
 import jakarta.mail.internet.MimeMessage;
 import java.util.List;
@@ -63,8 +64,11 @@ class ScheduledReportDeliveryWorkerTest {
     mimeMessage.saveChanges();
     assertThat(mimeMessage.getSubject())
         .isEqualTo("FaceAttend scheduled attendance report: 2026-12-27 to 2026-12-27");
-    assertThat(mimeMessage.getAllRecipients()).hasSize(1);
-    assertThat(mimeMessage.getAllRecipients()[0].toString()).isEqualTo("hr@example.test");
+    assertThat(mimeMessage.getRecipients(Message.RecipientType.TO)[0].toString())
+        .isEqualTo("reports@example.test");
+    assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)).hasSize(1);
+    assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)[0].toString())
+        .isEqualTo("hr@example.test");
     var multipart = (jakarta.mail.Multipart) mimeMessage.getContent();
     assertThat(multipart.getCount()).isEqualTo(2);
     assertThat(multipart.getBodyPart(1).getFileName()).isEqualTo(
