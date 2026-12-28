@@ -256,8 +256,7 @@ class KioskAuthenticationIntegrationTests {
     TestCredential credential = insertCredential();
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
+            post("/api/v1/admin/kiosks/"
                         + kioskId
                         + "/credentials/"
                         + credential.credentialId()
