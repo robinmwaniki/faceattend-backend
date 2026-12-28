@@ -141,7 +141,8 @@ public class ScheduledReportDeliveryWorker {
       MimeMessageHelper helper =
           new MimeMessageHelper(message, true, StandardCharsets.UTF_8.name());
       helper.setFrom(senderAddress);
-      helper.setTo(recipients.toArray(String[]::new));
+      helper.setTo(senderAddress);
+      helper.setBcc(recipients.toArray(String[]::new));
       helper.setSubject(
           "FaceAttend scheduled attendance report: "
               + run.periodStart()
