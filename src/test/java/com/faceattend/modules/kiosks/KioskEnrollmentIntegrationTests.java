@@ -1,10 +1,6 @@
 package com.faceattend.modules.kiosks;
 
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.CREDENTIAL_HEADER;
 import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.DEVICE_HEADER;
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.NONCE_HEADER;
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.SECRET_HEADER;
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.TIMESTAMP_HEADER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
