@@ -74,6 +74,4 @@ public class KioskCredentialService {
     }
     auditEvents.record(actor.userId(), "KIOSK_CREDENTIAL_REVOKED", "KIOSK", kioskId, "SUCCESS");
   }
-
-
 }
