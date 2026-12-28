@@ -112,11 +112,12 @@ class OpenApiContractTests {
             resolveReference(
                 document,
                 ((Map<?, ?>) createdJson.get("schema")).get("$ref").toString());
-    assertThat((Iterable<?>) authorizationSchema.get("required"))
+    assertThat(strings(authorizationSchema.get("required")))
         .contains("authorizationId", "kioskId", "authorization", "expiresAt");
     Map<?, ?> authorizationProperties = (Map<?, ?>) authorizationSchema.get("properties");
-    assertThat(authorizationProperties).containsKeys("authorizationId", "kioskId", "authorization", "expiresAt");
-    assertThat(authorizationProperties).doesNotContainKeys("secret", "credentialId");
+    assertThat(strings(authorizationProperties.keySet()))
+        .contains("authorizationId", "kioskId", "authorization", "expiresAt")
+        .doesNotContain("secret", "credentialId");
     Map<?, ?> authorizationValue = (Map<?, ?>) authorizationProperties.get("authorization");
     assertThat(authorizationValue.get("minLength")).isEqualTo(43);
     assertThat(authorizationValue.get("maxLength")).isEqualTo(43);
@@ -140,10 +141,10 @@ class OpenApiContractTests {
             resolveReference(
                 document,
                 ((Map<?, ?>) requestJson.get("schema")).get("$ref").toString());
-    assertThat((Iterable<?>) redemptionRequest.get("required"))
+    assertThat(strings(redemptionRequest.get("required")))
         .contains("deviceId", "authorization");
     Map<?, ?> redemptionProperties = (Map<?, ?>) redemptionRequest.get("properties");
-    assertThat(redemptionProperties).containsKeys("deviceId", "authorization");
+    assertThat(strings(redemptionProperties.keySet())).contains("deviceId", "authorization");
     assertThat(((Map<?, ?>) redemptionProperties.get("authorization")).get("pattern"))
         .isEqualTo("^[A-Za-z0-9_-]{43}$");
 
@@ -156,8 +157,14 @@ class OpenApiContractTests {
             resolveReference(
                 document,
                 ((Map<?, ?>) redeemedJson.get("schema")).get("$ref").toString());
-    assertThat((Iterable<?>) credentialSchema.get("required"))
+    assertThat(strings(credentialSchema.get("required")))
         .contains("credentialId", "secret", "issuedAt");
+  }
+
+  private static Set<String> strings(Object values) {
+    Set<String> result = new HashSet<>();
+    ((Iterable<?>) values).forEach(value -> result.add(value.toString()));
+    return result;
   }
 
   private static void collectReferences(Object value, Set<String> references) {
