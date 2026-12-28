@@ -33,15 +33,13 @@ public class ScheduledReportManagementController {
   @PostMapping
   @ResponseStatus(HttpStatus.CREATED)
   public ScheduleView create(
-      @Valid @RequestBody CreateScheduleRequest request,
-      @AuthenticationPrincipal Principal actor) {
+      @Valid @RequestBody CreateScheduleRequest request, @AuthenticationPrincipal Principal actor) {
     return service.create(request, actor);
   }
 
   @PostMapping("/{scheduleId}/deactivate")
   @ResponseStatus(HttpStatus.NO_CONTENT)
-  public void deactivate(
-      @PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
+  public void deactivate(@PathVariable UUID scheduleId, @AuthenticationPrincipal Principal actor) {
     service.deactivate(scheduleId, actor);
   }
 }
