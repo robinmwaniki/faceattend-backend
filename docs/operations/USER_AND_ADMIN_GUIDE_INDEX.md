@@ -8,15 +8,15 @@ This page is the entry point for administrators, HR reviewers, kiosk operators a
 
 ### Super Admin
 
-- [Kiosk fleet administration](../../faceattend-frontend/blob/develop/docs/KIOSK_ADMINISTRATION.md) — register and manage kiosk lifecycle, status and heartbeat visibility.
-- [Kiosk credential provisioning](../../faceattend-frontend/blob/develop/docs/KIOSK_CREDENTIAL_PROVISIONING.md) — issue, rotate and revoke device credentials; handle one-time secret display safely.
+- [Kiosk fleet administration](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/KIOSK_ADMINISTRATION.md) — register and manage kiosk lifecycle, status and heartbeat visibility.
+- [Kiosk credential provisioning](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/KIOSK_CREDENTIAL_PROVISIONING.md) — issue, rotate and revoke device credentials; handle one-time secret display safely.
 - [Kiosk registration API](../api/KIOSK_REGISTRATION.md) — backend registration and lifecycle contract.
 - [Employee lifecycle API](../api/EMPLOYEE_LIFECYCLE.md) — employee records, account linking and non-destructive deactivation/reactivation.
 - [Department management](../api/DEPARTMENT_MANAGEMENT.md) — department administration contract.
 
 ### HR Manager
 
-- [Attendance review and correction workflow](../../faceattend-frontend/blob/develop/docs/ATTENDANCE_REVIEW.md) — review attendance sessions and submit/approve/reject corrections.
+- [Attendance review and correction workflow](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/ATTENDANCE_REVIEW.md) — review attendance sessions and submit/approve/reject corrections.
 - [Attendance correction API](../api/ATTENDANCE_CORRECTION_API.md) — authorization, validation, audit and failure behavior.
 - [Attendance analytics API](../api/ATTENDANCE_ANALYTICS_API.md) — aggregate reporting, date bounds and data semantics.
 - [PDF attendance reports](../api/ATTENDANCE_PDF_REPORT.md) and [Excel attendance reports](../api/ATTENDANCE_EXCEL_REPORT.md) — export behavior and bounds.
@@ -24,8 +24,8 @@ This page is the entry point for administrators, HR reviewers, kiosk operators a
 
 ### Kiosk operator / local support
 
-- [Kiosk administration](../../faceattend-frontend/blob/develop/docs/KIOSK_ADMINISTRATION.md) and [credential provisioning](../../faceattend-frontend/blob/develop/docs/KIOSK_CREDENTIAL_PROVISIONING.md) — controlled setup and handover.
-- [Camera lifecycle](../../faceattend-frontend/blob/develop/docs/KIOSK_CAMERA_LIFECYCLE.md) — permission, start/stop and resource cleanup behavior.
+- [Kiosk administration](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/KIOSK_ADMINISTRATION.md) and [credential provisioning](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/KIOSK_CREDENTIAL_PROVISIONING.md) — controlled setup and handover.
+- [Camera lifecycle](https://github.com/robinmwaniki/faceattend-frontend/blob/develop/docs/KIOSK_CAMERA_LIFECYCLE.md) — permission, start/stop and resource cleanup behavior.
 - [Kiosk heartbeat](../api/KIOSK_HEARTBEAT.md) — device authentication, freshness and failure semantics.
 - [Disaster recovery runbook](DISASTER_RECOVERY.md) — device replacement, network/power outage and manual fallback.
 
