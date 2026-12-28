@@ -290,7 +290,7 @@ INSERT INTO kiosk (
   }
 
   @Test
-  void superAdminCanListCredentialMetadataButSecretIsReturnedOnlyOnIssueOrRotate()
+  void superAdminCanListCredentialMetadataAndLegacyIssueRotateAreGone()
       throws Exception {
     String token = authService.login(adminUsername, password).accessToken();
     String created =
@@ -309,91 +309,33 @@ INSERT INTO kiosk (
             .getContentAsString();
     String kioskId =
         created.substring(
-            created.indexOf("\"id\":\"") + 6,
-            created.indexOf("\"", created.indexOf("\"id\":\"") + 6));
+            created.indexOf("\\\"id\\\":\\\"") + 6,
+            created.indexOf("\\\"", created.indexOf("\\\"id\\\":\\\"") + 6));
 
-    String issued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + token))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.secret").isNotEmpty())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    String credentialId =
-        issued.substring(
-            issued.indexOf("\"credentialId\":\"") + 16,
-            issued.indexOf("\"", issued.indexOf("\"credentialId\":\"") + 16));
+    mockMvc
+        .perform(
+            post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                .header("Authorization", "Bearer " + token))
+        .andExpect(status().isGone());
 
     mockMvc
         .perform(
             get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
                 .header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].credentialId").value(credentialId))
-        .andExpect(jsonPath("$[0].active").value(true))
-        .andExpect(jsonPath("$[0].secret").doesNotExist());
-
-    String rotated =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials/" + credentialId + "/rotate")
-                    .header("Authorization", "Bearer " + token))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.secret").isNotEmpty())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    String newCredentialId =
-        rotated.substring(
-            rotated.indexOf("\"credentialId\":\"") + 16,
-            rotated.indexOf("\"", rotated.indexOf("\"credentialId\":\"") + 16));
+        .andExpect(jsonPath("$").isArray())
+        .andExpect(jsonPath("$").isEmpty());
 
     mockMvc
         .perform(
-            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+            post(
+                    "/api/v1/admin/kiosks/"
+                        + kioskId
+                        + "/credentials/"
+                        + UUID.randomUUID()
+                        + "/rotate")
                 .header("Authorization", "Bearer " + token))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].credentialId").value(newCredentialId))
-        .andExpect(jsonPath("$[0].active").value(true))
-        .andExpect(jsonPath("$[1].credentialId").value(credentialId))
-        .andExpect(jsonPath("$[1].active").value(false))
-        .andExpect(jsonPath("$[1].revokedAt").isNotEmpty());
-
-    mockMvc
-        .perform(
-            post("/api/v1/admin/kiosks/" + kioskId + "/credentials/" + newCredentialId + "/revoke")
-                .header("Authorization", "Bearer " + token))
-        .andExpect(status().isNoContent());
-
-    mockMvc
-        .perform(
-            get("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                .header("Authorization", "Bearer " + token))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$[0].active").value(false))
-        .andExpect(jsonPath("$[1].active").value(false));
-
-    Integer auditEvents =
-        jdbc.queryForObject(
-            """
-            SELECT COUNT(*)
-            FROM audit_event
-            WHERE actor_user_id = ?
-              AND target_type = 'KIOSK'
-              AND target_id = ?
-              AND event_type IN (
-                'KIOSK_CREDENTIAL_ISSUED',
-                'KIOSK_CREDENTIAL_ROTATED',
-                'KIOSK_CREDENTIAL_REVOKED'
-              )
-            """,
-            Integer.class,
-            adminId,
-            UUID.fromString(kioskId));
-    org.assertj.core.api.Assertions.assertThat(auditEvents).isEqualTo(3);
+        .andExpect(status().isGone());
 
     String hrToken = authService.login(hrUsername, password).accessToken();
     mockMvc
