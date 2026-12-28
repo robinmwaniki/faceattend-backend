@@ -60,8 +60,8 @@ public class ScheduledReportRunRepository {
               OR (run.status = 'PROCESSING' AND run.lease_until <= CURRENT_TIMESTAMP)
             )
           ORDER BY run.next_attempt_at, run.created_at, run.id
-          FOR UPDATE OF run SKIP LOCKED
           LIMIT ?
+          FOR UPDATE OF run SKIP LOCKED
         )
         UPDATE attendance_report_run AS run
         SET status = 'PROCESSING',
