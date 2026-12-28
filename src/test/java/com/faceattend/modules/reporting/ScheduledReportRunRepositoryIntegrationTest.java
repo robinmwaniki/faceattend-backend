@@ -3,12 +3,12 @@ package com.faceattend.modules.reporting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalTime;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,7 +73,11 @@ class ScheduledReportRunRepositoryIntegrationTest {
     assertThat(repository.claimDue(10)).isEmpty();
 
     jdbc.update(
-        "UPDATE attendance_report_run SET lease_until = CURRENT_TIMESTAMP - INTERVAL '1 second' WHERE id = ?",
+        """
+        UPDATE attendance_report_run
+        SET lease_until = CURRENT_TIMESTAMP - INTERVAL '1 second'
+        WHERE id = ?
+        """,
         runId);
     var recovered = repository.claimDue(10);
 
@@ -131,7 +135,6 @@ class ScheduledReportRunRepositoryIntegrationTest {
         .isTrue();
   }
 
-
   @Test
   void skipsRunsLockedByAnotherWorkerInsteadOfWaiting() throws Exception {
     UUID runId = createDueRun();
@@ -151,11 +154,13 @@ class ScheduledReportRunRepositoryIntegrationTest {
                           lockAcquired.countDown();
                           try {
                             if (!releaseLock.await(5, TimeUnit.SECONDS)) {
-                              throw new IllegalStateException("Timed out waiting to release row lock");
+                              throw new IllegalStateException(
+                                  "Timed out waiting to release row lock");
                             }
                           } catch (InterruptedException exception) {
                             Thread.currentThread().interrupt();
-                            throw new IllegalStateException("Interrupted while holding row lock", exception);
+                            throw new IllegalStateException(
+                                "Interrupted while holding row lock", exception);
                           }
                         }));
     try {
