@@ -23,4 +23,5 @@
     <include file="db/changelog/changes/017-attendance-schedule-outcomes.xml"/>
     <include file="db/changelog/changes/018-attendance-correction-workflow.xml"/>
     <include file="db/changelog/changes/019-scheduled-attendance-reporting.xml"/>
+    <include file="db/changelog/changes/020-kiosk-enrollment-authorization.xml"/>
 </databaseChangeLog>

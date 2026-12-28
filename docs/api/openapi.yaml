@@ -1195,7 +1195,9 @@ paths:
           $ref: "#/components/responses/NotFound"
     post:
       tags: [Kiosks]
-      operationId: issueKioskCredential
+      operationId: rejectLegacyKioskCredentialIssue
+      deprecated: true
+      summary: Disabled legacy browser credential issuance endpoint
       parameters:
         - name: kioskId
           in: path
@@ -1204,23 +1206,13 @@ paths:
             type: string
             format: uuid
       responses:
-        "201":
+        "410":
           headers:
             X-Correlation-ID:
               $ref: "#/components/headers/CorrelationId"
-          description: Raw kiosk credential issued once
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/KioskCredentialResponse"
+          description: Legacy browser issuance is disabled; use one-time desktop enrollment
         "401":
           $ref: "#/components/responses/Unauthorized"
-        "403":
-          $ref: "#/components/responses/Forbidden"
-        "404":
-          $ref: "#/components/responses/NotFound"
-        "409":
-          $ref: "#/components/responses/Conflict"
   /api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/revoke:
     post:
       tags: [Kiosks]
@@ -1255,7 +1247,9 @@ paths:
   /api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/rotate:
     post:
       tags: [Kiosks]
-      operationId: rotateKioskCredential
+      operationId: rejectLegacyKioskCredentialRotation
+      deprecated: true
+      summary: Disabled legacy browser credential rotation endpoint
       parameters:
         - name: kioskId
           in: path
@@ -1270,15 +1264,35 @@ paths:
             type: string
             format: uuid
       responses:
-        "200":
+        "410":
           headers:
             X-Correlation-ID:
               $ref: "#/components/headers/CorrelationId"
-          description: Replacement credential issued and old credential revoked
+          description: Legacy browser rotation is disabled; use the approved desktop recovery flow
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations:
+    post:
+      tags: [Kiosks]
+      operationId: initiateKioskEnrollment
+      summary: Issue a short-lived single-use authorization for a pending kiosk
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "201":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: One-time enrollment authorization; never contains a kiosk credential
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/KioskCredentialResponse"
+                $ref: "#/components/schemas/KioskEnrollmentAuthorizationResponse"
         "401":
           $ref: "#/components/responses/Unauthorized"
         "403":
@@ -1287,6 +1301,69 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations/{authorizationId}/revoke:
+    post:
+      tags: [Kiosks]
+      operationId: revokeKioskEnrollmentAuthorization
+      summary: Revoke an unused kiosk enrollment authorization
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+        - name: authorizationId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "204":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: Enrollment authorization revoked
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /api/v1/kiosk/enrollment/{kioskId}/redeem:
+    post:
+      tags: [Kiosks]
+      operationId: redeemKioskEnrollment
+      security: []
+      summary: Redeem a single-use enrollment authorization from the installed kiosk main process
+      parameters:
+        - name: kioskId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KioskEnrollmentRedemptionRequest"
+      responses:
+        "200":
+          headers:
+            X-Correlation-ID:
+              $ref: "#/components/headers/CorrelationId"
+          description: One-time kiosk credential delivered to the authenticated desktop main process
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KioskCredentialResponse"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /api/v1/kiosk/session:
     get:
       tags: [Kiosks]
@@ -2689,6 +2766,39 @@ components:
         issuedAt:
           type: string
           format: date-time
+    KioskEnrollmentAuthorizationResponse:
+      type: object
+      required: [authorizationId, kioskId, authorization, expiresAt]
+      additionalProperties: false
+      properties:
+        authorizationId:
+          type: string
+          format: uuid
+        kioskId:
+          type: string
+          format: uuid
+        authorization:
+          type: string
+          format: password
+          minLength: 43
+          maxLength: 43
+          description: High-entropy single-use authorization, valid for five minutes.
+        expiresAt:
+          type: string
+          format: date-time
+    KioskEnrollmentRedemptionRequest:
+      type: object
+      required: [deviceId, authorization]
+      additionalProperties: false
+      properties:
+        deviceId:
+          type: string
+          minLength: 1
+          maxLength: 100
+        authorization:
+          type: string
+          format: password
+          pattern: "^[A-Za-z0-9_-]{43}$"
     KioskSession:
       type: object
       required: [kioskId, deviceId]
