@@ -14,8 +14,16 @@ import java.util.UUID;
 public final class ScheduledReportModels {
   private ScheduledReportModels() {}
 
-  public enum ScheduleCadence { DAILY, WEEKLY, MONTHLY }
-  public enum ScheduledReportFormat { PDF, XLSX }
+  public enum ScheduleCadence {
+    DAILY,
+    WEEKLY,
+    MONTHLY
+  }
+
+  public enum ScheduledReportFormat {
+    PDF,
+    XLSX
+  }
 
   public record CreateScheduleRequest(
       @NotBlank @Size(max = 120) String name,
