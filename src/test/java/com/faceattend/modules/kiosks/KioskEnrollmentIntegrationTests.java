@@ -205,10 +205,10 @@ class KioskEnrollmentIntegrationTests {
     mockMvc
         .perform(
             post("/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/enrollment-authorizations/"
-                        + nextId
-                        + "/revoke")
+                    + kioskId
+                    + "/enrollment-authorizations/"
+                    + nextId
+                    + "/revoke")
                 .header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isNoContent());
     redeem(nextToken, deviceId()).andExpect(status().isUnauthorized());
@@ -301,8 +301,7 @@ class KioskEnrollmentIntegrationTests {
         username,
         username,
         passwordEncoder.encode(password));
-    UUID roleId =
-        jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
+    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
     jdbc.update(
         "INSERT INTO user_role (user_id, role_id, assigned_by_user_id) VALUES (?, ?, NULL)",
         accountId,
@@ -316,8 +315,7 @@ class KioskEnrollmentIntegrationTests {
   private static String sha256(String value) throws Exception {
     return HexFormat.of()
         .formatHex(
-            MessageDigest.getInstance("SHA-256")
-                .digest(value.getBytes(StandardCharsets.UTF_8)));
+            MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
   }
 
   private static String extractJsonString(String json, String field) {
