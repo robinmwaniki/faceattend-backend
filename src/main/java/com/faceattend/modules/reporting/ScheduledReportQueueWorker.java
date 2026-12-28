@@ -27,8 +27,8 @@ class ScheduledReportQueueService {
       FROM attendance_report_schedule
       WHERE active = TRUE AND next_run_at <= CURRENT_TIMESTAMP
       ORDER BY next_run_at, id
-      FOR UPDATE SKIP LOCKED
       LIMIT ?
+      FOR UPDATE SKIP LOCKED
       """;
 
   private final JdbcTemplate jdbc;
