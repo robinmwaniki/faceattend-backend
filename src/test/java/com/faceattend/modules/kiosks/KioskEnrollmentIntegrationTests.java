@@ -286,6 +286,7 @@ class KioskEnrollmentIntegrationTests {
                 .content(
                     "{\"deviceId\":\"" + suppliedDeviceId
                         + "\",\"authorization\":\"" + authorization + "\"}"));
+  }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
     start.await();
