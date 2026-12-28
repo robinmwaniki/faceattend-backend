@@ -35,6 +35,51 @@ The trusted kiosk runtime sends all of these headers over HTTPS:
 
 The timestamp must be within five minutes of backend time. A nonce is single-use for that kiosk. Only an active kiosk with a valid, non-revoked credential is accepted. A kiosk secret must remain in protected kiosk runtime storage; never put it in frontend source, browser local storage, query strings, logs or screenshots. After a timeout, retry with a fresh timestamp and a new nonce.
 
+### Windows kiosk provisioning
+
+The intended installed-Windows flow is:
+
+1. A Super Admin registers a kiosk in the `PENDING` state.
+2. The authorized admin client requests a short-lived, single-use enrollment
+   authorization for that kiosk. The authorization is shown only in the
+   controlled provisioning workflow and must not be written to logs, URLs,
+   browser storage or support tickets.
+3. The operator enters the one-time authorization into the installed kiosk.
+   The React renderer passes it through a narrow preload method; it does not
+   receive or persist the long-lived kiosk credential.
+4. The Electron main process redeems the authorization directly with the
+   backend over TLS. Packaged clients must reject plaintext HTTP, redirects and
+   cross-origin destinations.
+5. The backend returns the kiosk credential once. The Electron main process
+   stores it using Windows DPAPI-backed Electron `safeStorage`. The renderer
+   receives only non-secret enrollment metadata.
+6. The Super Admin separately activates the kiosk. A successfully enrolled
+   device remains `PENDING` until activation; enrollment does not authorize
+   attendance by itself.
+
+Backend implementation is proposed in
+[PR #176](https://github.com/robinmwaniki/faceattend-backend/pull/176).
+Until merged and deployed, the following paths are not a production-available
+contract:
+
+- `POST /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations`
+- `POST /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations/{authorizationId}/revoke`
+- `POST /api/v1/kiosk/enrollment/{kioskId}/redeem`
+
+Authorizations are bound to a pending kiosk/device pair, expire after five
+minutes, and are single-use. Failed arbitrary token guesses do not revoke a
+legitimate authorization; repeated attempts that prove possession of the
+authorization but use the wrong device are bounded and eventually revoke it.
+Responses containing authorization or credential material must be non-cacheable.
+The backend stores digests, not raw values.
+
+The legacy browser credential issue/rotate endpoints return HTTP 410 in PR #176.
+Never restore a browser path that returns a long-lived kiosk secret. If
+protected local persistence fails after redemption, keep the kiosk offline and
+require secure reprovisioning because the one-time credential cannot be fetched
+again. Do not implement session authentication, heartbeat or attendance
+submission in the enrollment step itself.
+
 ## Attendance trust flow
 
 1. The kiosk runtime calls `POST /api/v1/kiosk/attendance-challenges` with an employee UUID and `CHECK_IN` or `CHECK_OUT` action, using kiosk authentication headers.
