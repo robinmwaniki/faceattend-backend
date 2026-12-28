@@ -5,7 +5,7 @@
 - HR Manager and Super Admin users can create, list and deactivate daily, weekly and monthly schedules.
 - Schedule occurrences are materialized into an idempotent run ledger using the schedule and reporting-period unique key.
 - Queue workers claim due schedules and report runs in bounded batches with PostgreSQL row locking and `SKIP LOCKED`.
-- Run claims use leases. Expired leases can be recovered, stale workers are fenced by the run attempt number, and retry attempts are capped at five.
+- Run claims use leases. Expired leases can be recovered, stale workers are fenced from changing run state by the run attempt number, and retry attempts are capped at five.
 - PDF and XLSX attachments are generated through the existing attendance report services, preserving their authoritative query path and 5,000-session limit.
 - Delivery recipients are revalidated at send time and must still be active HR Manager or Super Admin accounts.
 - SMTP authentication failures and invalid recipients are terminal; transient delivery failures use bounded exponential backoff. Failure codes and details are sanitized.
