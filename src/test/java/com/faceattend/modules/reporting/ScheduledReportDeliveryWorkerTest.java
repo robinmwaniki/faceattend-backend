@@ -54,6 +54,7 @@ class ScheduledReportDeliveryWorkerTest {
     when(runs.claimDue(10)).thenReturn(List.of(run));
     when(runs.currentlyAuthorizedRecipients()).thenReturn(Set.of("hr@example.test"));
     when(runs.ownsActiveLease(run.id(), 1)).thenReturn(true);
+    when(runs.markSent(run.id(), 1)).thenReturn(true);
     when(pdfReports.generate(run.periodStart(), run.periodEnd(), null, null)).thenReturn(report);
 
     worker.deliverDueReports();
@@ -74,6 +75,29 @@ class ScheduledReportDeliveryWorkerTest {
     assertThat(multipart.getBodyPart(1).getFileName()).isEqualTo(
         "attendance-report-2026-12-27-to-2026-12-27.pdf");
     assertThat(multipart.getBodyPart(1).getContentType()).contains("application/pdf");
+    verify(runs).markSent(run.id(), 1);
+  }
+
+  @Test
+  void attachesXlsxForXlsxSchedule() throws Exception {
+    var run = run("XLSX", "[\"hr@example.test\"]");
+    when(runs.claimDue(10)).thenReturn(List.of(run));
+    when(runs.currentlyAuthorizedRecipients()).thenReturn(Set.of("hr@example.test"));
+    when(runs.ownsActiveLease(run.id(), 1)).thenReturn(true);
+    when(runs.markSent(run.id(), 1)).thenReturn(true);
+    when(excelReports.generate(run.periodStart(), run.periodEnd(), null, null))
+        .thenReturn(new byte[] {80, 75, 3, 4});
+
+    worker.deliverDueReports();
+
+    verify(excelReports).generate(run.periodStart(), run.periodEnd(), null, null);
+    verify(mailSender).send(mimeMessage);
+    mimeMessage.saveChanges();
+    var multipart = (jakarta.mail.Multipart) mimeMessage.getContent();
+    assertThat(multipart.getBodyPart(1).getFileName())
+        .isEqualTo("attendance-report-2026-12-27-to-2026-12-27.xlsx");
+    assertThat(multipart.getBodyPart(1).getContentType())
+        .contains("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
     verify(runs).markSent(run.id(), 1);
   }
 
