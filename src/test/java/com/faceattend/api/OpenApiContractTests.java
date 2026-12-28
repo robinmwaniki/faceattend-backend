@@ -91,7 +91,6 @@ class OpenApiContractTests {
     }
   }
 
-
   @Test
   void kioskEnrollmentOpenApiKeepsAuthorizationAndCredentialBoundariesExplicit() throws Exception {
     Map<?, ?> document;
@@ -110,8 +109,7 @@ class OpenApiContractTests {
     Map<?, ?> authorizationSchema =
         (Map<?, ?>)
             resolveReference(
-                document,
-                ((Map<?, ?>) createdJson.get("schema")).get("$ref").toString());
+                document, ((Map<?, ?>) createdJson.get("schema")).get("$ref").toString());
     assertThat(strings(authorizationSchema.get("required")))
         .contains("authorizationId", "kioskId", "authorization", "expiresAt");
     Map<?, ?> authorizationProperties = (Map<?, ?>) authorizationSchema.get("properties");
@@ -139,10 +137,8 @@ class OpenApiContractTests {
     Map<?, ?> redemptionRequest =
         (Map<?, ?>)
             resolveReference(
-                document,
-                ((Map<?, ?>) requestJson.get("schema")).get("$ref").toString());
-    assertThat(strings(redemptionRequest.get("required")))
-        .contains("deviceId", "authorization");
+                document, ((Map<?, ?>) requestJson.get("schema")).get("$ref").toString());
+    assertThat(strings(redemptionRequest.get("required"))).contains("deviceId", "authorization");
     Map<?, ?> redemptionProperties = (Map<?, ?>) redemptionRequest.get("properties");
     assertThat(strings(redemptionProperties.keySet())).contains("deviceId", "authorization");
     assertThat(((Map<?, ?>) redemptionProperties.get("authorization")).get("pattern"))
@@ -155,8 +151,7 @@ class OpenApiContractTests {
     Map<?, ?> credentialSchema =
         (Map<?, ?>)
             resolveReference(
-                document,
-                ((Map<?, ?>) redeemedJson.get("schema")).get("$ref").toString());
+                document, ((Map<?, ?>) redeemedJson.get("schema")).get("$ref").toString());
     assertThat(strings(credentialSchema.get("required")))
         .contains("credentialId", "secret", "issuedAt");
   }
