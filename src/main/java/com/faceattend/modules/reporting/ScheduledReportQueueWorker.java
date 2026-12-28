@@ -35,16 +35,14 @@ class ScheduledReportQueueService {
   private final int batchSize;
 
   ScheduledReportQueueService(
-      JdbcTemplate jdbc,
-      @Value("${faceattend.reporting.scheduler.batch-size:20}") int batchSize) {
+      JdbcTemplate jdbc, @Value("${faceattend.reporting.scheduler.batch-size:20}") int batchSize) {
     this.jdbc = jdbc;
     this.batchSize = Math.max(1, Math.min(batchSize, 100));
   }
 
   @Transactional
   public int materializeDueSchedules() {
-    List<DueSchedule> dueSchedules =
-        jdbc.query(DUE_SCHEDULES, dueScheduleRowMapper(), batchSize);
+    List<DueSchedule> dueSchedules = jdbc.query(DUE_SCHEDULES, dueScheduleRowMapper(), batchSize);
     for (DueSchedule schedule : dueSchedules) {
       Period period = periodFor(schedule.cadence(), schedule.nextRunAt());
       jdbc.update(
@@ -92,9 +90,7 @@ class ScheduledReportQueueService {
           case "MONTHLY" -> dueDate.plusMonths(1).withDayOfMonth(schedule.monthlyDay());
           default -> throw new IllegalArgumentException("Unsupported scheduled report cadence");
         };
-    return LocalDateTime.of(nextDate, schedule.localTime())
-        .atZone(BUSINESS_ZONE)
-        .toInstant();
+    return LocalDateTime.of(nextDate, schedule.localTime()).atZone(BUSINESS_ZONE).toInstant();
   }
 
   private static RowMapper<DueSchedule> dueScheduleRowMapper() {
@@ -122,7 +118,9 @@ class ScheduledReportQueueService {
 @Component
 @Profile("!test")
 @ConditionalOnProperty(
-    prefix = "faceattend.reporting.scheduler", name = "enabled", havingValue = "true")
+    prefix = "faceattend.reporting.scheduler",
+    name = "enabled",
+    havingValue = "true")
 class ScheduledReportQueueWorker {
   private final ScheduledReportQueueService queueService;
 
