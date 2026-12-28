@@ -3,7 +3,6 @@ package com.faceattend.modules.kiosks;
 import com.faceattend.identity.AuthModels.Principal;
 import com.faceattend.modules.audit.AuditEventService;
 import com.faceattend.modules.kiosks.KioskModels.KioskCredentialView;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
