@@ -1,6 +1,5 @@
 package com.faceattend.modules.kiosks;
 
-import static com.faceattend.modules.kiosks.KioskAuthenticationFilter.DEVICE_HEADER;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -150,8 +149,7 @@ class KioskEnrollmentIntegrationTests {
   }
 
   @Test
-  void invalidGuessesDoNotRevokeAuthorizationButProvenWrongDeviceAttemptsDo()
-      throws Exception {
+  void invalidGuessesDoNotRevokeAuthorizationButProvenWrongDeviceAttemptsDo() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
     EnrollmentAuthorization authorization = initiate(adminToken);
     String rawAuthorization = authorization.authorization();
@@ -206,12 +204,11 @@ class KioskEnrollmentIntegrationTests {
     UUID nextId = next.authorizationId();
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
-                        + kioskId
-                        + "/enrollment-authorizations/"
-                        + nextId
-                        + "/revoke")
+            post("/api/v1/admin/kiosks/"
+                    + kioskId
+                    + "/enrollment-authorizations/"
+                    + nextId
+                    + "/revoke")
                 .header("Authorization", "Bearer " + adminToken))
         .andExpect(status().isNoContent());
     redeem(nextToken, deviceId()).andExpect(status().isUnauthorized());
@@ -334,5 +331,4 @@ class KioskEnrollmentIntegrationTests {
   }
 
   private record EnrollmentAuthorization(UUID authorizationId, String authorization) {}
-
 }
