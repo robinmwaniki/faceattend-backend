@@ -50,18 +50,27 @@ Attendance-event acceptance and biometric processing remain separate features.
 
 ## Device request authentication
 
-Super Admin may issue a credential for a pending or active kiosk:
+The supported Windows provisioning path is documented in
+[KIOSK_ENROLLMENT.md](./KIOSK_ENROLLMENT.md). Only a Super Admin may initiate
+or revoke a five-minute, single-use enrollment authorization for a pending
+registered kiosk. The Electron main process redeems it over TLS and receives
+the credential directly; the React renderer must never receive the credential.
 
 | Method | Path | Purpose |
 |---|---|---|
-| POST | `/api/v1/admin/kiosks/{kioskId}/credentials` | Issue a one-time raw credential |
+| POST | `/api/v1/admin/kiosks/{kioskId}/enrollment-authorizations` | Create a one-time authorization for a pending kiosk |
+| POST | `/api/v1/admin/kiosks/{kioskId}/enrollment-authorizations/{authorizationId}/revoke` | Revoke an unused authorization |
+| POST | `/api/v1/kiosk/enrollment/{kioskId}/redeem` | Redeem authorization from the Electron main process |
+| GET | `/api/v1/admin/kiosks/{kioskId}/credentials` | List credential metadata only |
 | POST | `/api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/revoke` | Revoke a credential |
-| POST | `/api/v1/admin/kiosks/{kioskId}/credentials/{credentialId}/rotate` | Atomically rotate a credential |
 | GET | `/api/v1/kiosk/session` | Verify kiosk authentication |
 
-Credential issuance returns a raw secret once. The backend stores only a
-SHA-256 digest. The raw secret must be stored by the kiosk runtime in protected
-device storage and must never be committed to source or frontend assets.
+The legacy browser credential issue and rotation endpoints return HTTP 410 and
+must not be used. Credential and enrollment authorization responses carry
+`Cache-Control: no-store`. The backend stores SHA-256 digests, not raw
+authorization or credential values. Enrollment authorizations expire after five
+minutes, are single-use, and are bound to one pending kiosk/device pair.
+Five failed redemption attempts revoke the authorization.
 
 Kiosk requests include `X-Kiosk-Device-ID`, `X-Kiosk-Credential-ID`,
 `X-Kiosk-Secret`, `X-Kiosk-Timestamp`, and `X-Kiosk-Nonce`. Timestamps must be
