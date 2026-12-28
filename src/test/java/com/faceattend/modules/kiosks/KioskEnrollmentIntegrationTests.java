@@ -13,8 +13,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.faceattend.identity.AuthService;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -64,7 +62,6 @@ class KioskEnrollmentIntegrationTests {
   @Autowired private JdbcTemplate jdbc;
   @Autowired private PasswordEncoder passwordEncoder;
   @Autowired private AuthService authService;
-  @Autowired private ObjectMapper objectMapper;
 
   private UUID adminId;
   private UUID hrId;
@@ -107,9 +104,9 @@ class KioskEnrollmentIntegrationTests {
   @Test
   void pendingKioskCanRedeemAuthorizationOnceAndSecretIsNotInMetadata() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    JsonNode authorization = initiate(adminToken);
-    String rawAuthorization = authorization.get("authorization").asText();
-    UUID authorizationId = UUID.fromString(authorization.get("authorizationId").asText());
+    EnrollmentAuthorization authorization = initiate(adminToken);
+    String rawAuthorization = authorization.authorization();
+    UUID authorizationId = authorization.authorizationId();
 
     String storedHash =
         jdbc.queryForObject(
@@ -121,9 +118,9 @@ class KioskEnrollmentIntegrationTests {
 
     MvcResult redeemed =
         redeem(rawAuthorization, deviceId()).andExpect(status().isOk()).andReturn();
-    JsonNode credential = objectMapper.readTree(redeemed.getResponse().getContentAsString());
-    String secret = credential.get("secret").asText();
-    UUID credentialId = UUID.fromString(credential.get("credentialId").asText());
+    String credentialJson = redeemed.getResponse().getContentAsString();
+    String secret = extractJsonString(credentialJson, "secret");
+    UUID credentialId = UUID.fromString(extractJsonString(credentialJson, "credentialId"));
     assertTrue(secret.length() >= 40);
     assertEquals(
         sha256(secret),
@@ -188,18 +185,18 @@ class KioskEnrollmentIntegrationTests {
   @Test
   void expiredAndExplicitlyRevokedAuthorizationsCannotBeRedeemed() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    JsonNode expired = initiate(adminToken);
-    String expiredToken = expired.get("authorization").asText();
-    UUID expiredId = UUID.fromString(expired.get("authorizationId").asText());
+    EnrollmentAuthorization expired = initiate(adminToken);
+    String expiredToken = expired.authorization();
+    UUID expiredId = expired.authorizationId();
     jdbc.update(
         "UPDATE kiosk_enrollment_authorization SET expires_at = ? WHERE id = ?",
         java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
         expiredId);
     redeem(expiredToken, deviceId()).andExpect(status().isUnauthorized());
 
-    JsonNode next = initiate(adminToken);
-    String nextToken = next.get("authorization").asText();
-    UUID nextId = UUID.fromString(next.get("authorizationId").asText());
+    EnrollmentAuthorization next = initiate(adminToken);
+    String nextToken = next.authorization();
+    UUID nextId = next.authorizationId();
     mockMvc
         .perform(
             post(
@@ -236,7 +233,7 @@ class KioskEnrollmentIntegrationTests {
   @Test
   void concurrentRedemptionCreatesExactlyOneCredential() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    String rawAuthorization = initiate(adminToken).get("authorization").asText();
+    String rawAuthorization = initiate(adminToken).authorization();
     CountDownLatch start = new CountDownLatch(1);
     try (var executor = Executors.newFixedThreadPool(2)) {
       var first = executor.submit(() -> redeemConcurrently(start, rawAuthorization));
@@ -256,7 +253,7 @@ class KioskEnrollmentIntegrationTests {
             kioskId));
   }
 
-  private JsonNode initiate(String adminToken) throws Exception {
+  private EnrollmentAuthorization initiate(String adminToken) throws Exception {
     MvcResult result =
         mockMvc
             .perform(
@@ -267,7 +264,10 @@ class KioskEnrollmentIntegrationTests {
             .andExpect(jsonPath("$.authorization").isNotEmpty())
             .andExpect(jsonPath("$.secret").doesNotExist())
             .andReturn();
-    return objectMapper.readTree(result.getResponse().getContentAsString());
+    String body = result.getResponse().getContentAsString();
+    return new EnrollmentAuthorization(
+        UUID.fromString(extractJsonString(body, "authorizationId")),
+        extractJsonString(body, "authorization"));
   }
 
   private org.springframework.test.web.servlet.ResultActions redeem(
@@ -275,9 +275,7 @@ class KioskEnrollmentIntegrationTests {
     return mockMvc.perform(
         post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
             .contentType(MediaType.APPLICATION_JSON)
-            .content(
-                objectMapper.writeValueAsString(
-                    new RedemptionBody(suppliedDeviceId, authorization))));
+            .content("{\"deviceId\":\"" + suppliedDeviceId + "\",\"authorization\":\"" + authorization + "\"}"));
   }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
@@ -313,5 +311,16 @@ class KioskEnrollmentIntegrationTests {
         .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
   }
 
-  private record RedemptionBody(String deviceId, String authorization) {}
+  private static String extractJsonString(String json, String field) {
+    String marker = "\"" + field + "\":\"";
+    int start = json.indexOf(marker);
+    if (start < 0) throw new IllegalArgumentException("Missing JSON field: " + field);
+    start += marker.length();
+    int end = json.indexOf('"', start);
+    if (end < 0) throw new IllegalArgumentException("Malformed JSON field: " + field);
+    return json.substring(start, end);
+  }
+
+  private record EnrollmentAuthorization(UUID authorizationId, String authorization) {}
+
 }
