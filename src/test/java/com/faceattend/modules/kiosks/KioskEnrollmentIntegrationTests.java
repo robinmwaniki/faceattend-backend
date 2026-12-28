@@ -314,8 +314,7 @@ class KioskEnrollmentIntegrationTests {
 
   private static String sha256(String value) throws Exception {
     return HexFormat.of()
-        .formatHex(
-            MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
+        .formatHex(MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
   }
 
   private static String extractJsonString(String json, String field) {
