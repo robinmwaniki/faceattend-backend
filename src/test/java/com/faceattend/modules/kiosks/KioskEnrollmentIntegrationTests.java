@@ -274,12 +274,15 @@ class KioskEnrollmentIntegrationTests {
 
   private org.springframework.test.web.servlet.ResultActions redeem(
       String authorization, String suppliedDeviceId) throws Exception {
-    return mockMvc
-        .perform(
-            post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"deviceId\":\"" + suppliedDeviceId
-                    + "\",\"authorization\":\"" + authorization + "\"}"));
+    return mockMvc.perform(
+        post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"deviceId\":\""
+                    + suppliedDeviceId
+                    + "\",\"authorization\":\""
+                    + authorization
+                    + "\"}"));
   }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
