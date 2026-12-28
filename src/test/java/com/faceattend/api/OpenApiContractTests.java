@@ -91,6 +91,75 @@ class OpenApiContractTests {
     }
   }
 
+
+  @Test
+  void kioskEnrollmentOpenApiKeepsAuthorizationAndCredentialBoundariesExplicit() throws Exception {
+    Map<?, ?> document;
+    try (InputStream input = Files.newInputStream(Path.of("docs/api/openapi.yaml"))) {
+      document = (Map<?, ?>) new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
+    }
+    Map<?, ?> paths = (Map<?, ?>) document.get("paths");
+
+    Map<?, ?> initiatePath =
+        (Map<?, ?>) paths.get("/api/v1/admin/kiosks/{kioskId}/enrollment-authorizations");
+    Map<?, ?> initiate = (Map<?, ?>) initiatePath.get("post");
+    Map<?, ?> initiateResponses = (Map<?, ?>) initiate.get("responses");
+    Map<?, ?> created = (Map<?, ?>) initiateResponses.get("201");
+    Map<?, ?> createdContent = (Map<?, ?>) created.get("content");
+    Map<?, ?> createdJson = (Map<?, ?>) createdContent.get("application/json");
+    Map<?, ?> authorizationSchema =
+        (Map<?, ?>)
+            resolveReference(
+                document,
+                ((Map<?, ?>) createdJson.get("schema")).get("$ref").toString());
+    assertThat((Iterable<?>) authorizationSchema.get("required"))
+        .contains("authorizationId", "kioskId", "authorization", "expiresAt");
+    Map<?, ?> authorizationProperties = (Map<?, ?>) authorizationSchema.get("properties");
+    assertThat(authorizationProperties).containsKeys("authorizationId", "kioskId", "authorization", "expiresAt");
+    assertThat(authorizationProperties).doesNotContainKeys("secret", "credentialId");
+    Map<?, ?> authorizationValue = (Map<?, ?>) authorizationProperties.get("authorization");
+    assertThat(authorizationValue.get("minLength")).isEqualTo(43);
+    assertThat(authorizationValue.get("maxLength")).isEqualTo(43);
+
+    Map<?, ?> revokePath =
+        (Map<?, ?>)
+            paths.get(
+                "/api/v1/admin/kiosks/{kioskId}/enrollment-authorizations/{authorizationId}/revoke");
+    assertThat(((Map<?, ?>) revokePath.get("post")).get("operationId"))
+        .isEqualTo("revokeKioskEnrollmentAuthorization");
+
+    Map<?, ?> redeemPath = (Map<?, ?>) paths.get("/api/v1/kiosk/enrollment/{kioskId}/redeem");
+    Map<?, ?> redeem = (Map<?, ?>) redeemPath.get("post");
+    assertThat(redeem.get("security")).isEqualTo(java.util.List.of());
+    Map<?, ?> requestBody = (Map<?, ?>) redeem.get("requestBody");
+    assertThat(requestBody.get("required")).isEqualTo(Boolean.TRUE);
+    Map<?, ?> requestContent = (Map<?, ?>) requestBody.get("content");
+    Map<?, ?> requestJson = (Map<?, ?>) requestContent.get("application/json");
+    Map<?, ?> redemptionRequest =
+        (Map<?, ?>)
+            resolveReference(
+                document,
+                ((Map<?, ?>) requestJson.get("schema")).get("$ref").toString());
+    assertThat((Iterable<?>) redemptionRequest.get("required"))
+        .contains("deviceId", "authorization");
+    Map<?, ?> redemptionProperties = (Map<?, ?>) redemptionRequest.get("properties");
+    assertThat(redemptionProperties).containsKeys("deviceId", "authorization");
+    assertThat(((Map<?, ?>) redemptionProperties.get("authorization")).get("pattern"))
+        .isEqualTo("^[A-Za-z0-9_-]{43}$");
+
+    Map<?, ?> redeemResponses = (Map<?, ?>) redeem.get("responses");
+    Map<?, ?> redeemed = (Map<?, ?>) redeemResponses.get("200");
+    Map<?, ?> redeemedContent = (Map<?, ?>) redeemed.get("content");
+    Map<?, ?> redeemedJson = (Map<?, ?>) redeemedContent.get("application/json");
+    Map<?, ?> credentialSchema =
+        (Map<?, ?>)
+            resolveReference(
+                document,
+                ((Map<?, ?>) redeemedJson.get("schema")).get("$ref").toString());
+    assertThat((Iterable<?>) credentialSchema.get("required"))
+        .contains("credentialId", "secret", "issuedAt");
+  }
+
   private static void collectReferences(Object value, Set<String> references) {
     if (value instanceof Map<?, ?> map) {
       Object reference = map.get("$ref");
