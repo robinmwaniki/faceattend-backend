@@ -185,8 +185,7 @@ class KioskEnrollmentIntegrationTests {
     String expiredToken = expired.authorization();
     UUID expiredId = expired.authorizationId();
     jdbc.update(
-        "UPDATE kiosk_enrollment_authorization SET expires_at = ? WHERE id = ?",
-        java.sql.Timestamp.from(Instant.now().minusSeconds(1)),
+        "UPDATE kiosk_enrollment_authorization SET expires_at = CURRENT_TIMESTAMP WHERE id = ?",
         expiredId);
     redeem(expiredToken, deviceId()).andExpect(status().isUnauthorized());
 
