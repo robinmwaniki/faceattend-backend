@@ -107,6 +107,35 @@ class ScheduledReportDeliveryWorkerTest {
   }
 
   @Test
+  void rejectsCaseInsensitiveDuplicateRecipients() {
+    var run = run("PDF", "[\"hr@example.test\", \"HR@example.test\"]");
+    when(runs.claimDue(10)).thenReturn(List.of(run));
+    when(runs.currentlyAuthorizedRecipients()).thenReturn(Set.of("hr@example.test"));
+
+    worker.deliverDueReports();
+
+    verify(pdfReports, never()).generate(any(), any(), any(), any());
+    verify(mailSender, never()).send(any(MimeMessage.class));
+    verify(runs).markFailure(run.id(), 1, "RECIPIENT_AUTHORIZATION_FAILED", true);
+  }
+
+  @Test
+  void rechecksRecipientAuthorityImmediatelyBeforeSending() {
+    var run = run("PDF", "[\"hr@example.test\"]");
+    when(runs.claimDue(10)).thenReturn(List.of(run));
+    when(runs.currentlyAuthorizedRecipients())
+        .thenReturn(Set.of("hr@example.test"), Set.of());
+    when(runs.ownsActiveLease(run.id(), 1)).thenReturn(true);
+    when(pdfReports.generate(run.periodStart(), run.periodEnd(), null, null))
+        .thenReturn(new byte[] {1});
+
+    worker.deliverDueReports();
+
+    verify(mailSender, never()).send(any(MimeMessage.class));
+    verify(runs).markFailure(run.id(), 1, "RECIPIENT_AUTHORIZATION_FAILED", true);
+  }
+
+  @Test
   void retriesWhenCurrentRecipientAuthorityCannotBeRead() {
     var run = run("PDF", "[\"hr@example.test\"]");
     when(runs.claimDue(10)).thenReturn(List.of(run));
