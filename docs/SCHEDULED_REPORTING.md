@@ -7,7 +7,7 @@
 - Queue workers claim due schedules and report runs in bounded batches with PostgreSQL row locking and `SKIP LOCKED`.
 - Run claims use leases. Expired leases can be recovered, stale workers are fenced from changing run state by the run attempt number, and retry attempts are capped at five.
 - PDF and XLSX attachments are generated through the existing attendance report services, preserving their authoritative query path and 5,000-session limit.
-- Delivery recipients are revalidated at send time and must still be active HR Manager or Super Admin accounts. Recipient addresses are sent as BCC to avoid disclosing the recipient list.
+- Delivery recipients are revalidated at send time and must still be active HR Manager or Super Admin accounts. Recipient addresses are sent as BCC with an undisclosed-recipient To header, avoiding extra delivery to the sender mailbox and disclosure of the recipient list.
 - SMTP authentication failures and invalid recipients are terminal; transient delivery failures use bounded exponential backoff. Failure codes and details are sanitized.
 - All schedule times and report presentation use `Africa/Nairobi`; persisted instants remain UTC.
 
