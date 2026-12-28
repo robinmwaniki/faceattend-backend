@@ -61,7 +61,6 @@ class ScheduledReportDeliveryWorkerTest {
     verify(pdfReports).generate(run.periodStart(), run.periodEnd(), null, null);
     verify(excelReports, never()).generate(any(), any(), any(), any());
     verify(mailSender).send(mimeMessage);
-    mimeMessage.saveChanges();
     assertThat(mimeMessage.getSubject())
         .isEqualTo("FaceAttend scheduled attendance report: 2026-12-27 to 2026-12-27");
     assertThat(mimeMessage.getRecipients(Message.RecipientType.TO)[0].toString())
@@ -69,6 +68,7 @@ class ScheduledReportDeliveryWorkerTest {
     assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)).hasSize(1);
     assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)[0].toString())
         .isEqualTo("hr@example.test");
+    mimeMessage.saveChanges();
     var multipart = (jakarta.mail.Multipart) mimeMessage.getContent();
     assertThat(multipart.getCount()).isEqualTo(2);
     assertThat(multipart.getBodyPart(1).getFileName()).isEqualTo(
