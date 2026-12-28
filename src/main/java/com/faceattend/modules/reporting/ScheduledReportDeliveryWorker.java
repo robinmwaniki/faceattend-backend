@@ -32,8 +32,7 @@ import tools.jackson.databind.ObjectMapper;
     name = {"faceattend.reporting.scheduler.enabled", "faceattend.notifications.smtp.enabled"},
     havingValue = "true")
 public class ScheduledReportDeliveryWorker {
-  private static final Logger LOGGER =
-      LoggerFactory.getLogger(ScheduledReportDeliveryWorker.class);
+  private static final Logger LOGGER = LoggerFactory.getLogger(ScheduledReportDeliveryWorker.class);
   private static final String PDF = "PDF";
   private static final String XLSX = "XLSX";
   private static final String PDF_CONTENT_TYPE = "application/pdf";
@@ -101,8 +100,7 @@ public class ScheduledReportDeliveryWorker {
     try {
       if (PDF.equals(run.reportFormat())) {
         attachment =
-            pdfReports.generate(
-                run.periodStart(), run.periodEnd(), run.employeeReference(), null);
+            pdfReports.generate(run.periodStart(), run.periodEnd(), run.employeeReference(), null);
         filename = "attendance-report-" + run.periodStart() + "-to-" + run.periodEnd() + ".pdf";
         contentType = PDF_CONTENT_TYPE;
       } else if (XLSX.equals(run.reportFormat())) {
