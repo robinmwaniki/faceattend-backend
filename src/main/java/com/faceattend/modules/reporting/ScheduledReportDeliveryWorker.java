@@ -76,9 +76,18 @@ public class ScheduledReportDeliveryWorker {
   }
 
   private void process(ScheduledReportRunRepository.ClaimedReportRun run) {
+    Set<String> authorizedRecipients;
+    try {
+      authorizedRecipients = runs.currentlyAuthorizedRecipients();
+    } catch (RuntimeException exception) {
+      runs.markFailure(run.id(), run.attemptCount(), "RECIPIENT_AUTHORIZATION_UNAVAILABLE", false);
+      LOGGER.warn("Scheduled report run {} could not verify recipient authority", run.id());
+      return;
+    }
+
     List<String> recipients;
     try {
-      recipients = validateRecipients(run.recipientEmailsJson(), runs.currentlyAuthorizedRecipients());
+      recipients = validateRecipients(run.recipientEmailsJson(), authorizedRecipients);
     } catch (RuntimeException exception) {
       runs.markFailure(run.id(), run.attemptCount(), "RECIPIENT_AUTHORIZATION_FAILED", true);
       LOGGER.warn("Scheduled report run {} has recipients that are no longer authorized", run.id());
