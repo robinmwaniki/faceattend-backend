@@ -252,9 +252,7 @@ class KioskEnrollmentIntegrationTests {
     assertEquals(
         1,
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM kiosk_credential WHERE kiosk_id = ?",
-            Integer.class,
-            kioskId));
+            "SELECT COUNT(*) FROM kiosk_credential WHERE kiosk_id = ?", Integer.class, kioskId));
   }
 
   private EnrollmentAuthorization initiate(String adminToken) throws Exception {
@@ -276,13 +274,15 @@ class KioskEnrollmentIntegrationTests {
 
   private org.springframework.test.web.servlet.ResultActions redeem(
       String authorization, String suppliedDeviceId) throws Exception {
-    return mockMvc
-        .perform(
-            post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"deviceId\":\"" + suppliedDeviceId
-                        + "\",\"authorization\":\"" + authorization + "\"}"));
+    return mockMvc.perform(
+        post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
+            .contentType(MediaType.APPLICATION_JSON)
+            .content(
+                "{\"deviceId\":\""
+                    + suppliedDeviceId
+                    + "\",\"authorization\":\""
+                    + authorization
+                    + "\"}"));
   }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
@@ -301,8 +301,7 @@ class KioskEnrollmentIntegrationTests {
         username,
         username,
         passwordEncoder.encode(password));
-    UUID roleId =
-        jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
+    UUID roleId = jdbc.queryForObject("SELECT id FROM role WHERE code = ?", UUID.class, roleCode);
     jdbc.update(
         "INSERT INTO user_role (user_id, role_id, assigned_by_user_id) VALUES (?, ?, NULL)",
         accountId,
@@ -316,8 +315,7 @@ class KioskEnrollmentIntegrationTests {
   private static String sha256(String value) throws Exception {
     return HexFormat.of()
         .formatHex(
-            MessageDigest.getInstance("SHA-256")
-                .digest(value.getBytes(StandardCharsets.UTF_8)));
+            MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8)));
   }
 
   private static String extractJsonString(String json, String field) {
