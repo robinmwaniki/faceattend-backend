@@ -149,8 +149,7 @@ class KioskEnrollmentIntegrationTests {
   }
 
   @Test
-  void invalidGuessesDoNotRevokeAuthorizationButProvenWrongDeviceAttemptsDo()
-      throws Exception {
+  void invalidGuessesDoNotRevokeAuthorizationButProvenWrongDeviceAttemptsDo() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
     EnrollmentAuthorization authorization = initiate(adminToken);
     String rawAuthorization = authorization.authorization();
@@ -205,8 +204,7 @@ class KioskEnrollmentIntegrationTests {
     UUID nextId = next.authorizationId();
     mockMvc
         .perform(
-            post(
-                    "/api/v1/admin/kiosks/"
+            post("/api/v1/admin/kiosks/"
                         + kioskId
                         + "/enrollment-authorizations/"
                         + nextId
@@ -254,9 +252,7 @@ class KioskEnrollmentIntegrationTests {
     assertEquals(
         1,
         jdbc.queryForObject(
-            "SELECT COUNT(*) FROM kiosk_credential WHERE kiosk_id = ?",
-            Integer.class,
-            kioskId));
+            "SELECT COUNT(*) FROM kiosk_credential WHERE kiosk_id = ?", Integer.class, kioskId));
   }
 
   private EnrollmentAuthorization initiate(String adminToken) throws Exception {
@@ -282,9 +278,8 @@ class KioskEnrollmentIntegrationTests {
         .perform(
             post("/api/v1/kiosk/enrollment/" + kioskId + "/redeem")
                 .contentType(MediaType.APPLICATION_JSON)
-                .content(
-                    "{\"deviceId\":\"" + suppliedDeviceId
-                        + "\",\"authorization\":\"" + authorization + "\"}"));
+                .content("{\"deviceId\":\"" + suppliedDeviceId
+                    + "\",\"authorization\":\"" + authorization + "\"}"));
   }
 
   private int redeemConcurrently(CountDownLatch start, String authorization) throws Exception {
