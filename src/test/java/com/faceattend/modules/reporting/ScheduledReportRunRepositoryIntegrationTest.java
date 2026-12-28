@@ -3,6 +3,11 @@ package com.faceattend.modules.reporting;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalTime;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -10,6 +15,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -36,6 +43,7 @@ class ScheduledReportRunRepositoryIntegrationTest {
 
   @Autowired private JdbcTemplate jdbc;
   @Autowired private ScheduledReportRunRepository repository;
+  @Autowired private PlatformTransactionManager transactionManager;
 
   private UUID actorId;
 
@@ -121,6 +129,45 @@ class ScheduledReportRunRepositoryIntegrationTest {
                 Boolean.class,
                 runId))
         .isTrue();
+  }
+
+
+  @Test
+  void skipsRunsLockedByAnotherWorkerInsteadOfWaiting() throws Exception {
+    UUID runId = createDueRun();
+    CountDownLatch lockAcquired = new CountDownLatch(1);
+    CountDownLatch releaseLock = new CountDownLatch(1);
+    ExecutorService executor = Executors.newSingleThreadExecutor();
+    Future<?> locker =
+        executor.submit(
+            () ->
+                new TransactionTemplate(transactionManager)
+                    .executeWithoutResult(
+                        transaction -> {
+                          jdbc.queryForObject(
+                              "SELECT id FROM attendance_report_run WHERE id = ? FOR UPDATE",
+                              UUID.class,
+                              runId);
+                          lockAcquired.countDown();
+                          try {
+                            if (!releaseLock.await(5, TimeUnit.SECONDS)) {
+                              throw new IllegalStateException("Timed out waiting to release row lock");
+                            }
+                          } catch (InterruptedException exception) {
+                            Thread.currentThread().interrupt();
+                            throw new IllegalStateException("Interrupted while holding row lock", exception);
+                          }
+                        }));
+    try {
+      assertThat(lockAcquired.await(5, TimeUnit.SECONDS)).isTrue();
+      assertThat(repository.claimDue(10)).isEmpty();
+    } finally {
+      releaseLock.countDown();
+      locker.get(10, TimeUnit.SECONDS);
+      executor.shutdownNow();
+    }
+
+    assertThat(repository.claimDue(10)).hasSize(1);
   }
 
   private UUID createDueRun() {
