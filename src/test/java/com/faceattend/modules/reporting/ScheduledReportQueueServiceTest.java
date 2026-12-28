@@ -13,8 +13,7 @@ class ScheduledReportQueueServiceTest {
             ScheduledReportQueueService.periodFor("DAILY", Instant.parse("2026-12-28T02:00:00Z")))
         .isEqualTo(
             new ScheduledReportQueueService.Period(
-                java.time.LocalDate.of(2026, 12, 27),
-                java.time.LocalDate.of(2026, 12, 27)));
+                java.time.LocalDate.of(2026, 12, 27), java.time.LocalDate.of(2026, 12, 27)));
   }
 
   @Test
@@ -23,8 +22,7 @@ class ScheduledReportQueueServiceTest {
             ScheduledReportQueueService.periodFor("WEEKLY", Instant.parse("2026-12-28T06:30:00Z")))
         .isEqualTo(
             new ScheduledReportQueueService.Period(
-                java.time.LocalDate.of(2026, 12, 21),
-                java.time.LocalDate.of(2026, 12, 27)));
+                java.time.LocalDate.of(2026, 12, 21), java.time.LocalDate.of(2026, 12, 27)));
   }
 
   @Test
@@ -33,15 +31,15 @@ class ScheduledReportQueueServiceTest {
             ScheduledReportQueueService.periodFor("MONTHLY", Instant.parse("2027-01-01T06:30:00Z")))
         .isEqualTo(
             new ScheduledReportQueueService.Period(
-                java.time.LocalDate.of(2026, 12, 1),
-                java.time.LocalDate.of(2026, 12, 31)));
+                java.time.LocalDate.of(2026, 12, 1), java.time.LocalDate.of(2026, 12, 31)));
   }
 
   @Test
   void rejectsUnknownCadence() {
     assertThatThrownBy(
             () ->
-                ScheduledReportQueueService.periodFor("YEARLY", Instant.parse("2026-12-28T06:30:00Z")))
+                ScheduledReportQueueService.periodFor(
+                    "YEARLY", Instant.parse("2026-12-28T06:30:00Z")))
         .isInstanceOf(IllegalArgumentException.class);
   }
 }
