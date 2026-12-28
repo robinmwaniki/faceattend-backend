@@ -94,19 +94,9 @@ class KioskAuthenticationIntegrationTests {
   @Test
   void activeKioskCanAuthenticateAndReplayIsRejected() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    String issued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isCreated())
-            .andExpect(jsonPath("$.credentialId").isNotEmpty())
-            .andExpect(jsonPath("$.secret").isNotEmpty())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID credentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
-    String secret = extractJsonString(issued, "secret");
+    TestCredential credential = insertCredential();
+    UUID credentialId = credential.credentialId();
+    String secret = credential.secret();
     String storedHash =
         jdbc.queryForObject(
             "SELECT secret_hash FROM kiosk_credential WHERE credential_id = ?",
@@ -202,17 +192,9 @@ class KioskAuthenticationIntegrationTests {
   @Test
   void revokedCredentialAndInactiveKioskAreRejected() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    String issued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID credentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
-    String secret = extractJsonString(issued, "secret");
+    TestCredential credential = insertCredential();
+    UUID credentialId = credential.credentialId();
+    String secret = credential.secret();
 
     mockMvc
         .perform(
@@ -230,17 +212,9 @@ class KioskAuthenticationIntegrationTests {
                 .header(NONCE_HEADER, UUID.randomUUID().toString()))
         .andExpect(status().isUnauthorized());
 
-    String secondIssued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID secondCredentialId = UUID.fromString(extractJsonString(secondIssued, "credentialId"));
-    String secondSecret = extractJsonString(secondIssued, "secret");
+    TestCredential secondCredential = insertCredential();
+    UUID secondCredentialId = secondCredential.credentialId();
+    String secondSecret = secondCredential.secret();
 
     jdbc.update(
         "UPDATE kiosk SET status = 'SUSPENDED', suspended_at = CURRENT_TIMESTAMP WHERE id = ?",
@@ -271,74 +245,39 @@ class KioskAuthenticationIntegrationTests {
   }
 
   @Test
-  void credentialRotationRevokesOldCredentialAndReturnsReplacement() throws Exception {
+  void legacyBrowserCredentialIssueAndRotationAreDisabled() throws Exception {
     String adminToken = authService.login(adminUsername, password).accessToken();
-    String issued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID oldCredentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
-    String oldSecret = extractJsonString(issued, "secret");
+    mockMvc
+        .perform(
+            post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isGone());
 
-    String rotated =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/"
+    TestCredential credential = insertCredential();
+    mockMvc
+        .perform(
+            post(
+                    "/api/v1/admin/kiosks/"
                         + kioskId
                         + "/credentials/"
-                        + oldCredentialId
+                        + credential.credentialId()
                         + "/rotate")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.credentialId").isNotEmpty())
-            .andExpect(jsonPath("$.secret").isNotEmpty())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID newCredentialId = UUID.fromString(extractJsonString(rotated, "credentialId"));
-    String newSecret = extractJsonString(rotated, "secret");
+                .header("Authorization", "Bearer " + adminToken))
+        .andExpect(status().isGone());
 
-    mockMvc
-        .perform(
-            get("/api/v1/kiosk/session")
-                .header(DEVICE_HEADER, deviceId())
-                .header(CREDENTIAL_HEADER, oldCredentialId.toString())
-                .header(SECRET_HEADER, oldSecret)
-                .header(TIMESTAMP_HEADER, Instant.now().toString())
-                .header(NONCE_HEADER, UUID.randomUUID().toString()))
-        .andExpect(status().isUnauthorized());
-
-    mockMvc
-        .perform(
-            get("/api/v1/kiosk/session")
-                .header(DEVICE_HEADER, deviceId())
-                .header(CREDENTIAL_HEADER, newCredentialId.toString())
-                .header(SECRET_HEADER, newSecret)
-                .header(TIMESTAMP_HEADER, Instant.now().toString())
-                .header(NONCE_HEADER, UUID.randomUUID().toString()))
-        .andExpect(status().isOk())
-        .andExpect(jsonPath("$.kioskId").value(kioskId.toString()));
+    org.junit.jupiter.api.Assertions.assertEquals(
+        1,
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM kiosk_credential WHERE credential_id = ? AND active = TRUE",
+            Integer.class,
+            credential.credentialId()));
   }
 
   @Test
   void heartbeatRejectsUnauthenticatedInactiveAndMalformedSoftwareVersions() throws Exception {
-    String adminToken = authService.login(adminUsername, password).accessToken();
-    String issued =
-        mockMvc
-            .perform(
-                post("/api/v1/admin/kiosks/" + kioskId + "/credentials")
-                    .header("Authorization", "Bearer " + adminToken))
-            .andExpect(status().isCreated())
-            .andReturn()
-            .getResponse()
-            .getContentAsString();
-    UUID credentialId = UUID.fromString(extractJsonString(issued, "credentialId"));
-    String secret = extractJsonString(issued, "secret");
+    TestCredential credential = insertCredential();
+    UUID credentialId = credential.credentialId();
+    String secret = credential.secret();
 
     mockMvc
         .perform(
@@ -389,6 +328,23 @@ class KioskAuthenticationIntegrationTests {
     org.junit.jupiter.api.Assertions.assertEquals(0, lastSeenCount);
   }
 
+  private TestCredential insertCredential() {
+    UUID credentialId = UUID.randomUUID();
+    String secret = "test-kiosk-secret-" + UUID.randomUUID();
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        kioskId,
+        credentialId,
+        sha256(secret));
+    return new TestCredential(credentialId, secret);
+  }
+
+  private record TestCredential(UUID credentialId, String secret) {}
+
   private void insertAccount(UUID accountId, String username) {
     jdbc.update(
         """
@@ -407,20 +363,6 @@ class KioskAuthenticationIntegrationTests {
         "INSERT INTO user_role (user_id, role_id, assigned_by_user_id) VALUES (?, ?, NULL)",
         accountId,
         roleId);
-  }
-
-  private static String extractJsonString(String json, String field) {
-    String marker = "\"" + field + "\":\"";
-    int start = json.indexOf(marker);
-    if (start < 0) {
-      throw new IllegalArgumentException("Missing JSON field: " + field);
-    }
-    start += marker.length();
-    int end = json.indexOf('"', start);
-    if (end < 0) {
-      throw new IllegalArgumentException("Malformed JSON field: " + field);
-    }
-    return json.substring(start, end);
   }
 
   private String deviceId() {
