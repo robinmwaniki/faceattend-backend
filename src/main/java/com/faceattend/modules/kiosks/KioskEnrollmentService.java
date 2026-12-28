@@ -39,7 +39,8 @@ public class KioskEnrollmentService {
   @Transactional
   public KioskEnrollmentAuthorizationResponse initiate(UUID kioskId, Principal actor) {
     String status =
-        jdbc.query(
+        jdbc
+            .query(
                 "SELECT status FROM kiosk WHERE id = ? FOR UPDATE",
                 (rs, row) -> rs.getString("status"),
                 kioskId)
@@ -105,8 +106,7 @@ public class KioskEnrollmentService {
   }
 
   @Transactional(noRollbackFor = ResponseStatusException.class)
-  public KioskCredentialResponse redeem(
-      UUID kioskId, KioskEnrollmentRedemptionRequest request) {
+  public KioskCredentialResponse redeem(UUID kioskId, KioskEnrollmentRedemptionRequest request) {
     List<EnrollmentRow> rows =
         jdbc.query(
             """
@@ -139,9 +139,10 @@ public class KioskEnrollmentService {
       deny(kioskId, null, false);
     }
     EnrollmentRow enrollment = rows.getFirst();
-    boolean tokenMatches = MessageDigest.isEqual(
-        enrollment.authorizationHash().getBytes(StandardCharsets.US_ASCII),
-        sha256(request.authorization()).getBytes(StandardCharsets.US_ASCII));
+    boolean tokenMatches =
+        MessageDigest.isEqual(
+            enrollment.authorizationHash().getBytes(StandardCharsets.US_ASCII),
+            sha256(request.authorization()).getBytes(StandardCharsets.US_ASCII));
     boolean deviceMatches =
         enrollment.deviceId().trim().equalsIgnoreCase(request.deviceId().trim());
     boolean usable =
@@ -194,8 +195,7 @@ public class KioskEnrollmentService {
           HttpStatus.UNAUTHORIZED, "Enrollment authorization is invalid or expired");
     }
 
-    auditEvents.record(
-        null, "KIOSK_ENROLLMENT_REDEEMED", "KIOSK", kioskId, "SUCCESS");
+    auditEvents.record(null, "KIOSK_ENROLLMENT_REDEEMED", "KIOSK", kioskId, "SUCCESS");
     return new KioskCredentialResponse(credentialId, secret, Instant.now());
   }
 
@@ -216,8 +216,7 @@ public class KioskEnrollmentService {
           MAX_FAILED_ATTEMPTS,
           authorizationId);
     }
-    auditEvents.record(
-        null, "KIOSK_ENROLLMENT_REDEMPTION_DENIED", "KIOSK", kioskId, "DENIED");
+    auditEvents.record(null, "KIOSK_ENROLLMENT_REDEMPTION_DENIED", "KIOSK", kioskId, "DENIED");
     throw new ResponseStatusException(
         HttpStatus.UNAUTHORIZED, "Enrollment authorization is invalid or expired");
   }
