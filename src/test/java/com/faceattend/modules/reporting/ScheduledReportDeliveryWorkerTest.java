@@ -65,7 +65,7 @@ class ScheduledReportDeliveryWorkerTest {
     assertThat(mimeMessage.getSubject())
         .isEqualTo("FaceAttend scheduled attendance report: 2026-12-27 to 2026-12-27");
     assertThat(mimeMessage.getRecipients(Message.RecipientType.TO)[0].toString())
-        .isEqualTo("reports@example.test");
+        .isEqualTo("undisclosed-recipients:;");
     assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)).hasSize(1);
     assertThat(mimeMessage.getRecipients(Message.RecipientType.BCC)[0].toString())
         .isEqualTo("hr@example.test");
