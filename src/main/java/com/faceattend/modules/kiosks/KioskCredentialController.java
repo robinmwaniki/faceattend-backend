@@ -5,6 +5,7 @@ import com.faceattend.modules.kiosks.KioskModels.KioskCredentialView;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,6 +30,7 @@ public class KioskCredentialController {
   }
 
   @PostMapping
+  @PreAuthorize("@authorizationPolicy.canManageKiosks(authentication)")
   @ResponseStatus(HttpStatus.GONE)
   public void issue(@PathVariable UUID kioskId) {
     throw new ResponseStatusException(
@@ -46,6 +48,7 @@ public class KioskCredentialController {
   }
 
   @PostMapping("/{credentialId}/rotate")
+  @PreAuthorize("@authorizationPolicy.canManageKiosks(authentication)")
   @ResponseStatus(HttpStatus.GONE)
   public void rotate(@PathVariable UUID kioskId, @PathVariable UUID credentialId) {
     throw new ResponseStatusException(
