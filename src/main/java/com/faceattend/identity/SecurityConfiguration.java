@@ -43,6 +43,8 @@ public class SecurityConfiguration {
                     .requestMatchers(
                         "/actuator/metrics", "/actuator/metrics/**", "/actuator/prometheus")
                     .hasAuthority("ROLE_SUPER_ADMIN")
+                    .requestMatchers(HttpMethod.POST, "/api/v1/kiosk/enrollment/**")
+                    .permitAll()
                     .requestMatchers("/api/v1/kiosk/**")
                     .authenticated()
                     .requestMatchers(

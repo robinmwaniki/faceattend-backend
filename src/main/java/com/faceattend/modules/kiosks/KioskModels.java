@@ -17,6 +17,13 @@ public final class KioskModels {
   public record KioskCredentialView(
       UUID credentialId, Instant issuedAt, Instant revokedAt, boolean active) {}
 
+  public record KioskEnrollmentAuthorizationResponse(
+      UUID authorizationId, UUID kioskId, String authorization, Instant expiresAt) {}
+
+  public record KioskEnrollmentRedemptionRequest(
+      @NotBlank @Size(max = 100) String deviceId,
+      @NotBlank @Pattern(regexp = "^[A-Za-z0-9_-]{43}$") String authorization) {}
+
   public record HeartbeatRequest(
       @Size(max = 100) @Pattern(regexp = "^(?:[A-Za-z0-9][A-Za-z0-9._+-]{0,99})?$")
           String softwareVersion) {}
