@@ -13,6 +13,8 @@ services:
     envVars:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
+      - key: CORS_ALLOWED_ORIGINS
+        value: https://faceattend-staging-frontend.onrender.com
       - key: DATABASE_URL
         fromDatabase:
           name: faceattend-staging-db
