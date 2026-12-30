@@ -109,6 +109,31 @@ class ScheduledReportManagementServiceTest {
   }
 
   @Test
+  @SuppressWarnings({"unchecked", "rawtypes"})
+  void rejectsCaseInsensitiveDuplicateAuthorizedRecipientsBeforeCreatingSchedule() {
+    CreateScheduleRequest request =
+        new CreateScheduleRequest(
+            "Daily",
+            ScheduleCadence.DAILY,
+            ScheduledReportFormat.PDF,
+            LocalTime.NOON,
+            null,
+            null,
+            List.of("hr@example.test", "HR@EXAMPLE.TEST"),
+            null);
+    doReturn(List.of("hr@example.test")).when(jdbc).query(anyString(), any(RowMapper.class));
+
+    assertThatThrownBy(
+            () ->
+                service.create(
+                    request,
+                    new Principal(java.util.UUID.randomUUID(), "hr-admin", List.of("HR_MANAGER"))))
+        .isInstanceOf(ResponseStatusException.class)
+        .hasMessageContaining("recipients must be unique");
+    verify(jdbc, never()).update(anyString(), any(Object[].class));
+  }
+
+  @Test
   void calculatesDailyNextRunInAfricaNairobiAndSkipsElapsedOccurrence() {
     CreateScheduleRequest request =
         new CreateScheduleRequest(
