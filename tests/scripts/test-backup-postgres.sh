@@ -46,7 +46,7 @@ export DATABASE_URL="postgresql://test.invalid/faceattend"
 export BACKUP_AGE_RECIPIENT="age1testrecipient"
 export BACKUP_OUTPUT_DIR="$output"
 
-"$repo_root/scripts/backup-postgres.sh" >/dev/null
+bash "$repo_root/scripts/backup-postgres.sh" >/dev/null
 mapfile -t artifacts < <(find "$output" -maxdepth 1 -type f -print)
 test "${#artifacts[@]}" -eq 2
 encrypted_file="$(find "$output" -maxdepth 1 -name '*.dump.age' -type f -print -quit)"
@@ -63,7 +63,7 @@ cat > "$mock_bin/age" <<'MOCK'
 exit 9
 MOCK
 chmod +x "$mock_bin/age"
-if "$repo_root/scripts/backup-postgres.sh" >/dev/null 2>&1; then
+if bash "$repo_root/scripts/backup-postgres.sh" >/dev/null 2>&1; then
   printf 'Expected encryption failure to fail the backup\n' >&2
   exit 1
 fi
