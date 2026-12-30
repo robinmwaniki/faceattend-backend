@@ -10,27 +10,28 @@ import org.springframework.core.env.PropertySourcesPropertyResolver;
 
 class DataSourceUrlConfigurationTest {
   private static final String DATA_SOURCE_URL =
-      "${DB_URL:jdbc:${DATABASE_URL:postgresql://localhost:5432/faceattend}}";
+      "${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:faceattend}}";
 
   @Test
-  void prefixesRenderPostgresConnectionStringWithJdbcScheme() {
+  void buildsJdbcUrlFromRenderPostgresConnectionProperties() {
     MutablePropertySources sources = new MutablePropertySources();
     sources.addFirst(
         new MapPropertySource(
             "render",
             Map.of(
-                "DATABASE_URL",
-                "postgresql://staging-user:secret@db.internal:5432/faceattend_staging")));
+                "DB_HOST", "dpg-staging.internal",
+                "DB_PORT", "5432",
+                "DB_NAME", "faceattend_staging")));
 
     PropertySourcesPropertyResolver resolver = new PropertySourcesPropertyResolver(sources);
 
     assertEquals(
-        "jdbc:postgresql://staging-user:secret@db.internal:5432/faceattend_staging",
+        "jdbc:postgresql://dpg-staging.internal:5432/faceattend_staging",
         resolver.resolveRequiredPlaceholders(DATA_SOURCE_URL));
   }
 
   @Test
-  void retainsLocalDatabaseFallbackWhenNoRenderUrlIsConfigured() {
+  void retainsLocalDatabaseFallbackWhenNoRenderPropertiesAreConfigured() {
     PropertySourcesPropertyResolver resolver =
         new PropertySourcesPropertyResolver(new MutablePropertySources());
 
