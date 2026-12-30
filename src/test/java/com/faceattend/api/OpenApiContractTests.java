@@ -4,7 +4,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.faceattend.modules.kiosks.KioskModels;
 import com.faceattend.modules.kiosks.KioskSessionController;
-
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -241,16 +240,14 @@ class OpenApiContractTests {
     Set<String> names = new HashSet<>();
     for (Object value : (Iterable<?>) operation.get("parameters")) {
       Map<?, ?> parameter = (Map<?, ?>) value;
-      if ("header".equals(parameter.get("in"))
-          && Boolean.TRUE.equals(parameter.get("required"))) {
+      if ("header".equals(parameter.get("in")) && Boolean.TRUE.equals(parameter.get("required"))) {
         names.add(parameter.get("name").toString());
       }
     }
     return names;
   }
 
-  private static Map<?, ?> responseSchema(
-      Map<?, ?> document, Map<?, ?> operation, String status) {
+  private static Map<?, ?> responseSchema(Map<?, ?> document, Map<?, ?> operation, String status) {
     Map<?, ?> responses = (Map<?, ?>) operation.get("responses");
     Map<?, ?> response = (Map<?, ?>) responses.get(status);
     Map<?, ?> content = (Map<?, ?>) response.get("content");
