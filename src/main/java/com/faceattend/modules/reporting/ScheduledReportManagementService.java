@@ -176,6 +176,32 @@ public class ScheduledReportManagementService {
     }
   }
 
+  static Instant calculateNextRun(CreateScheduleRequest request, Instant now) {
+    LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
+    LocalDate candidateDate;
+    if (request.cadence() == ScheduleCadence.DAILY) {
+      candidateDate = today;
+    } else if (request.cadence() == ScheduleCadence.WEEKLY) {
+      candidateDate =
+          today
+              .with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
+              .plusDays(request.weeklyDay() - 1L);
+    } else {
+      candidateDate = today.withDayOfMonth(request.monthlyDay());
+    }
+    LocalDateTime candidate = LocalDateTime.of(candidateDate, request.localTime());
+    if (!candidate.atZone(BUSINESS_ZONE).toInstant().isAfter(now)) {
+      candidateDate =
+          request.cadence() == ScheduleCadence.DAILY
+              ? candidateDate.plusDays(1)
+              : request.cadence() == ScheduleCadence.WEEKLY
+                  ? candidateDate.plusWeeks(1)
+                  : candidateDate.plusMonths(1);
+      candidate = LocalDateTime.of(candidateDate, request.localTime());
+    }
+    return candidate.atZone(BUSINESS_ZONE).toInstant();
+  }
+
   private void validateRecipients(List<String> recipients) {
     Set<String> approvedRecipients =
         new HashSet<>(
