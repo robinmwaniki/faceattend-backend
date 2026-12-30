@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
@@ -154,6 +155,114 @@ class OpenApiContractTests {
                 document, ((Map<?, ?>) redeemedJson.get("schema")).get("$ref").toString());
     assertThat(strings(credentialSchema.get("required")))
         .contains("credentialId", "secret", "issuedAt");
+  }
+
+  @Test
+  void kioskRuntimeOpenApiMatchesControllerAndDtoContracts() throws Exception {
+    Map<?, ?> document;
+    try (InputStream input = Files.newInputStream(Path.of("docs/api/openapi.yaml"))) {
+      document = (Map<?, ?>) new Yaml(new SafeConstructor(new LoaderOptions())).load(input);
+    }
+    Map<?, ?> paths = (Map<?, ?>) document.get("paths");
+
+    Map<?, ?> sessionPath = (Map<?, ?>) paths.get("/api/v1/kiosk/session");
+    Map<?, ?> sessionOperation = (Map<?, ?>) sessionPath.get("get");
+    assertThat(sessionOperation.get("operationId")).isEqualTo("verifyKioskSession");
+    assertThat(sessionOperation.get("security")).isEqualTo(java.util.List.of());
+    assertThat(requiredKioskHeaders(sessionOperation))
+        .containsExactlyInAnyOrder(
+            "X-Kiosk-Device-ID",
+            "X-Kiosk-Credential-ID",
+            "X-Kiosk-Secret",
+            "X-Kiosk-Timestamp",
+            "X-Kiosk-Nonce");
+    Map<?, ?> sessionSchema =
+        responseSchema(document, sessionOperation, "200");
+    assertThat(propertyNames(sessionSchema))
+        .containsExactlyInAnyOrderElementsOf(
+            recordComponentNames(KioskSessionController.KioskSession.class));
+    assertThat(strings(sessionSchema.get("required"))).containsExactlyInAnyOrder("kioskId", "deviceId");
+
+    Map<?, ?> heartbeatPath = (Map<?, ?>) paths.get("/api/v1/kiosk/heartbeat");
+    Map<?, ?> heartbeatOperation = (Map<?, ?>) heartbeatPath.get("post");
+    assertThat(heartbeatOperation.get("operationId")).isEqualTo("recordKioskHeartbeat");
+    assertThat(heartbeatOperation.get("security")).isEqualTo(java.util.List.of());
+    assertThat(requiredKioskHeaders(heartbeatOperation))
+        .containsExactlyInAnyOrder(
+            "X-Kiosk-Device-ID",
+            "X-Kiosk-Credential-ID",
+            "X-Kiosk-Secret",
+            "X-Kiosk-Timestamp",
+            "X-Kiosk-Nonce");
+
+    Map<?, ?> requestBody = (Map<?, ?>) heartbeatOperation.get("requestBody");
+    assertThat(requestBody.get("required")).isEqualTo(Boolean.FALSE);
+    Map<?, ?> requestContent = (Map<?, ?>) requestBody.get("content");
+    Map<?, ?> requestJson = (Map<?, ?>) requestContent.get("application/json");
+    Map<?, ?> heartbeatRequestSchema =
+        (Map<?, ?>)
+            resolveReference(
+                document, ((Map<?, ?>) requestJson.get("schema")).get("$ref").toString());
+    assertThat(propertyNames(heartbeatRequestSchema))
+        .containsExactlyInAnyOrderElementsOf(
+            recordComponentNames(KioskModels.HeartbeatRequest.class));
+    Map<?, ?> softwareVersionRequest =
+        (Map<?, ?>) ((Map<?, ?>) heartbeatRequestSchema.get("properties")).get("softwareVersion");
+    assertThat(strings(softwareVersionRequest.get("type"))).containsExactlyInAnyOrder("string", "null");
+    assertThat(softwareVersionRequest.get("maxLength")).isEqualTo(100);
+    var softwareVersionField =
+        KioskModels.HeartbeatRequest.class.getDeclaredField("softwareVersion");
+    assertThat(softwareVersionField.getAnnotation(jakarta.validation.constraints.Size.class).max())
+        .isEqualTo(100);
+    assertThat(
+            softwareVersionField
+                .getAnnotation(jakarta.validation.constraints.Pattern.class)
+                .regexp())
+        .isEqualTo(softwareVersionRequest.get("pattern"));
+
+    Map<?, ?> heartbeatResponseSchema = responseSchema(document, heartbeatOperation, "200");
+    assertThat(propertyNames(heartbeatResponseSchema))
+        .containsExactlyInAnyOrderElementsOf(
+            recordComponentNames(KioskModels.HeartbeatResponse.class));
+    assertThat(strings(heartbeatResponseSchema.get("required")))
+        .containsExactlyInAnyOrder("kioskId", "lastSeenAt");
+    Map<?, ?> softwareVersionResponse =
+        (Map<?, ?>) ((Map<?, ?>) heartbeatResponseSchema.get("properties")).get("softwareVersion");
+    assertThat(strings(softwareVersionResponse.get("type"))).containsExactlyInAnyOrder("string", "null");
+    assertThat(softwareVersionResponse.get("maxLength")).isEqualTo(100);
+  }
+
+  private static Set<String> requiredKioskHeaders(Map<?, ?> operation) {
+    Set<String> names = new HashSet<>();
+    for (Object value : (Iterable<?>) operation.get("parameters")) {
+      Map<?, ?> parameter = (Map<?, ?>) value;
+      if ("header".equals(parameter.get("in"))
+          && Boolean.TRUE.equals(parameter.get("required"))) {
+        names.add(parameter.get("name").toString());
+      }
+    }
+    return names;
+  }
+
+  private static Map<?, ?> responseSchema(
+      Map<?, ?> document, Map<?, ?> operation, String status) {
+    Map<?, ?> responses = (Map<?, ?>) operation.get("responses");
+    Map<?, ?> response = (Map<?, ?>) responses.get(status);
+    Map<?, ?> content = (Map<?, ?>) response.get("content");
+    Map<?, ?> json = (Map<?, ?>) content.get("application/json");
+    return (Map<?, ?>)
+        resolveReference(document, ((Map<?, ?>) json.get("schema")).get("$ref").toString());
+  }
+
+  private static Set<String> propertyNames(Map<?, ?> schema) {
+    return strings(((Map<?, ?>) schema.get("properties")).keySet());
+  }
+
+  private static Set<String> recordComponentNames(Class<?> recordType) {
+    Set<String> names = new HashSet<>();
+    Arrays.stream(recordType.getRecordComponents())
+        .forEach(component -> names.add(component.getName()));
+    return names;
   }
 
   private static Set<String> strings(Object values) {
