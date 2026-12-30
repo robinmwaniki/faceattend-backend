@@ -2,7 +2,7 @@ spring:
   application:
     name: faceattend-backend
   datasource:
-    url: ${DB_URL:jdbc:${DATABASE_URL:postgresql://localhost:5432/faceattend}}
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:faceattend}}
     username: ${DB_USERNAME:faceattend_local}
     password: ${DB_PASSWORD:change-this-local-password}
     hikari:
@@ -50,8 +50,10 @@ info:
     name: FaceAttend Backend
     description: Authoritative FaceAttend API
 
-# Attendance remains fail-closed until signing keys and an approved recognition model are provisioned.
 faceattend:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173}
+  # Attendance remains fail-closed until signing keys and an approved recognition model are provisioned.
   attendance:
     challenge:
       key-id: ${ATTENDANCE_CHALLENGE_KEY_ID:}
