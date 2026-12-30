@@ -115,6 +115,23 @@ class KioskIntegrationTests {
         .perform(
             post("/api/v1/kiosks/" + kioskId + "/activate")
                 .header("Authorization", "Bearer " + token))
+        .andExpect(status().isConflict());
+
+    // Activation requires a credential produced by the secure enrollment flow.
+    jdbc.update(
+        """
+        INSERT INTO kiosk_credential (id, kiosk_id, credential_id, secret_hash)
+        VALUES (?, ?, ?, ?)
+        """,
+        UUID.randomUUID(),
+        UUID.fromString(kioskId),
+        UUID.randomUUID(),
+        "a".repeat(64));
+
+    mockMvc
+        .perform(
+            post("/api/v1/kiosks/" + kioskId + "/activate")
+                .header("Authorization", "Bearer " + token))
         .andExpect(status().isOk())
         .andExpect(jsonPath("$.status").value("ACTIVE"));
 

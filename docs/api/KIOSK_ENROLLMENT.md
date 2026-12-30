@@ -30,7 +30,7 @@ The initiation response contains `authorizationId`, `kioskId`, the one-time `aut
 
 ## Device ownership, revocation and recovery
 
-The registered kiosk row binds the authorization to the normalized device identifier and kiosk UUID. A kiosk must remain PENDING until enrollment succeeds and a Super Admin explicitly activates it. If a device is lost or suspected compromised, suspend or revoke the kiosk and revoke active credentials before replacement. A fresh authorization revokes older unused authorizations. A used, expired or revoked authorization cannot be recovered or reissued; issue a new authorization. Credential rotation and kiosk revocation remain audited lifecycle operations.
+The registered kiosk row binds the authorization to the normalized device identifier and kiosk UUID. A kiosk must remain PENDING until enrollment succeeds and a Super Admin explicitly activates it. The activation endpoint independently verifies that the kiosk has an active credential; an administrator cannot activate a merely registered but unenrolled kiosk. If a device is lost or suspected compromised, suspend or revoke the kiosk and revoke active credentials before replacement. A fresh authorization revokes older unused authorizations. A used, expired or revoked authorization cannot be recovered or reissued; issue a new authorization. Credential rotation and kiosk revocation remain audited lifecycle operations.
 
 ## Compatibility and release gates
 

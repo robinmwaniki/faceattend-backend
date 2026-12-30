@@ -135,6 +135,15 @@ public class KioskService {
       throw new ResponseStatusException(
           HttpStatus.CONFLICT, "Only pending kiosks can be activated");
     }
+    Integer activeCredentials =
+        jdbc.queryForObject(
+            "SELECT COUNT(*) FROM kiosk_credential WHERE kiosk_id = ? AND active = TRUE",
+            Integer.class,
+            kioskId);
+    if (activeCredentials == null || activeCredentials == 0) {
+      throw new ResponseStatusException(
+          HttpStatus.CONFLICT, "Kiosk must complete secure enrollment before activation");
+    }
     jdbc.update(
         """
         UPDATE kiosk
