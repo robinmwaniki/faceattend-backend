@@ -217,14 +217,18 @@ public class ScheduledReportManagementService {
                   AND length(trim(ua.email)) > 0
                 """,
                 (rs, row) -> rs.getString(1)));
-    boolean allApproved =
-        recipients.stream()
-            .map(value -> value.trim().toLowerCase(Locale.ROOT))
-            .allMatch(approvedRecipients::contains);
-    if (!allApproved) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          "Recipients must be active HR Manager or Super Admin account email addresses");
+    Set<String> normalizedRecipients = new HashSet<>();
+    for (String recipient : recipients) {
+      String normalized = recipient.trim().toLowerCase(Locale.ROOT);
+      if (!normalizedRecipients.add(normalized)) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST, "Scheduled report recipients must be unique");
+      }
+      if (!approvedRecipients.contains(normalized)) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Recipients must be active HR Manager or Super Admin account email addresses");
+      }
     }
   }
 
