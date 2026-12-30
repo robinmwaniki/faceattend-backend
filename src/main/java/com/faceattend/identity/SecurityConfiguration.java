@@ -31,7 +31,10 @@ public class SecurityConfiguration {
       @Value("${faceattend.cors.allowed-origins}") String allowedOrigins) {
     CorsConfiguration configuration = new CorsConfiguration();
     configuration.setAllowedOrigins(
-        Arrays.stream(allowedOrigins.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList());
+        Arrays.stream(allowedOrigins.split(","))
+            .map(String::trim)
+            .filter(s -> !s.isEmpty())
+            .toList());
     configuration.setAllowedMethods(
         Arrays.asList(
             HttpMethod.GET.name(),
@@ -41,7 +44,17 @@ public class SecurityConfiguration {
             HttpMethod.PATCH.name(),
             HttpMethod.DELETE.name(),
             HttpMethod.OPTIONS.name()));
-    configuration.setAllowedHeaders(Arrays.asList("Accept", "Authorization", "Content-Type", "X-Requested-With"));
+    configuration.setAllowedHeaders(
+        Arrays.asList(
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "X-Requested-With",
+            "X-Kiosk-Device-ID",
+            "X-Kiosk-Credential-ID",
+            "X-Kiosk-Secret",
+            "X-Kiosk-Timestamp",
+            "X-Kiosk-Nonce"));
     configuration.setExposedHeaders(Arrays.asList("Location"));
     configuration.setAllowCredentials(true);
     configuration.setMaxAge(3600L);
