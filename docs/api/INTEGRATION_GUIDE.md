@@ -57,10 +57,16 @@ The intended installed-Windows flow is:
    device remains `PENDING` until activation; enrollment does not authorize
    attendance by itself.
 
-Backend implementation is proposed in
-[PR #176](https://github.com/robinmwaniki/faceattend-backend/pull/176).
-Until merged and deployed, the following paths are not a production-available
-contract:
+The backend enrollment implementation was merged to `develop` in
+[PR #176](https://github.com/robinmwaniki/faceattend-backend/pull/176)
+(commit `6d247074cec6d8e101d869a49df0951ef8a219f5`). The frontend provisioning
+handoff was subsequently merged in
+[PR #61](https://github.com/robinmwaniki/faceattend-frontend/pull/61) and
+[PR #67](https://github.com/robinmwaniki/faceattend-frontend/pull/67).
+The following routes are implemented in the backend `develop` source; their
+production availability is **not confirmed**. Deployment, signed Windows
+packaging, physical DPAPI/safeStorage acceptance, TLS/gateway configuration,
+and independent security review remain release gates:
 
 - `POST /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations`
 - `POST /api/v1/admin/kiosks/{kioskId}/enrollment-authorizations/{authorizationId}/revoke`
