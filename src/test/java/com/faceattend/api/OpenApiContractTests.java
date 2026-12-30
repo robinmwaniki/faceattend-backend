@@ -1,5 +1,8 @@
 package com.faceattend.api;
 
+import com.faceattend.modules.kiosks.KioskModels;
+import com.faceattend.modules.kiosks.KioskSessionController;
+
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.InputStream;
