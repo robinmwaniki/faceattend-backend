@@ -7,9 +7,9 @@ import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
 /**
- * Maps Render's PostgreSQL connection URI into the discrete properties used by
- * the PostgreSQL JDBC driver. Render connection strings are URI-form, not JDBC
- * URLs, and must not be prefixed with "jdbc:" as a whole.
+ * Maps Render's PostgreSQL connection URI into the discrete properties used by the PostgreSQL JDBC
+ * driver. Render connection strings are URI-form, not JDBC URLs, and must not be prefixed with
+ * "jdbc:" as a whole.
  */
 public final class RenderDatabaseUrlEnvironmentPostProcessor {
 
@@ -18,9 +18,7 @@ public final class RenderDatabaseUrlEnvironmentPostProcessor {
 
   private RenderDatabaseUrlEnvironmentPostProcessor() {}
 
-  /**
-   * Applies Render database settings before the application context binds its datasource.
-   */
+  /** Applies Render database settings before the application context binds its datasource. */
   public static void applyEnvironment(ConfigurableEnvironment environment) {
     if (environment.containsProperty("DB_HOST")) {
       return;
@@ -31,30 +29,35 @@ public final class RenderDatabaseUrlEnvironmentPostProcessor {
       return;
     }
 
-    environment.getPropertySources().addFirst(
-        new MapPropertySource(PROPERTY_SOURCE_NAME, parseDatabaseUrl(databaseUrl)));
+    environment
+        .getPropertySources()
+        .addFirst(new MapPropertySource(PROPERTY_SOURCE_NAME, parseDatabaseUrl(databaseUrl)));
   }
 
   static Map<String, Object> parseDatabaseUrl(String databaseUrl) {
     try {
       URI uri = URI.create(databaseUrl);
       String scheme = uri.getScheme();
-      if (!"postgres".equalsIgnoreCase(scheme)
-          && !"postgresql".equalsIgnoreCase(scheme)) {
+      if (!"postgres".equalsIgnoreCase(scheme) && !"postgresql".equalsIgnoreCase(scheme)) {
         throw new IllegalArgumentException("Unsupported PostgreSQL connection URI scheme");
       }
 
       String host = uri.getHost();
       String path = uri.getPath();
       String userInfo = uri.getUserInfo();
-      if (host == null || host.isBlank() || path == null || path.length() < 2
-          || userInfo == null || userInfo.isBlank()) {
+      if (host == null
+          || host.isBlank()
+          || path == null
+          || path.length() < 2
+          || userInfo == null
+          || userInfo.isBlank()) {
         throw new IllegalArgumentException("Incomplete PostgreSQL connection URI");
       }
 
       int separator = userInfo.indexOf(':');
       if (separator <= 0 || separator == userInfo.length() - 1) {
-        throw new IllegalArgumentException("PostgreSQL connection URI has no username/password pair");
+        throw new IllegalArgumentException(
+            "PostgreSQL connection URI has no username/password pair");
       }
 
       String database = path.substring(1);
