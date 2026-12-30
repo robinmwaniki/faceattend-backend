@@ -36,6 +36,7 @@ This page is the entry point for administrators, HR reviewers, kiosk operators a
 - [Structured observability](STRUCTURED_OBSERVABILITY.md) — correlation IDs, log fields and sensitive-data exclusions.
 - [Disaster recovery](DISASTER_RECOVERY.md) — incident roles, recovery sequence and evidence template.
 - [Dependency security](../DEPENDENCY_SECURITY.md) — vulnerability triage and exception process.
+- [Privacy request handling](PRIVACY_REQUEST_HANDLING.md) — intake, verification, restricted record search, escalation and closure checklist; requires privacy-owner and legal review before operational use.
 - [Notifications](../NOTIFICATIONS.md) — SMTP outbox behavior and safe troubleshooting.
 - [Integration guide](../api/INTEGRATION_GUIDE.md) — service trust boundaries, authentication and retry contracts.
 
