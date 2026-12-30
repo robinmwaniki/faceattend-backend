@@ -7,13 +7,13 @@ tmp_root="$(mktemp -d)"
 trap 'rm -rf "$tmp_root"' EXIT
 mock_bin="$tmp_root/bin"
 backup_dir="$tmp_root/backups"
-mkdir -p "$mock_bin" "$backup_dir"
+export TMPDIR="$tmp_root/tmp"
+mkdir -p "$mock_bin" "$backup_dir" "$TMPDIR"
 export PATH="$mock_bin:$PATH"
 export BACKUP_AGE_IDENTITY_FILE="$tmp_root/recovery-identity.txt"
 printf 'synthetic private identity\n' > "$BACKUP_AGE_IDENTITY_FILE"
 backup_file="$backup_dir/synthetic.dump.age"
 printf 'synthetic encrypted archive\n' > "$backup_file"
-sha256sum "$(basename "$backup_file")" > "$backup_file.sha256" 2>/dev/null || true
 (cd "$backup_dir" && sha256sum "$(basename "$backup_file")" > "$(basename "$backup_file").sha256")
 
 cat > "$mock_bin/age" <<'MOCK'
