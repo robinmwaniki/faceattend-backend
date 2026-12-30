@@ -2,7 +2,7 @@ spring:
   application:
     name: faceattend-backend
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/faceattend}
+    url: ${DB_URL:jdbc:${DATABASE_URL:postgresql://localhost:5432/faceattend}}
     username: ${DB_USERNAME:faceattend_local}
     password: ${DB_PASSWORD:change-this-local-password}
     hikari:
