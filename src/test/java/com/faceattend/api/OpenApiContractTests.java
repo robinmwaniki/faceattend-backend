@@ -1,9 +1,9 @@
 package com.faceattend.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import com.faceattend.modules.kiosks.KioskModels;
 import com.faceattend.modules.kiosks.KioskSessionController;
-
-import static org.assertj.core.api.Assertions.assertThat;
 
 import java.io.InputStream;
 import java.nio.file.Files;
@@ -179,12 +179,12 @@ class OpenApiContractTests {
             "X-Kiosk-Secret",
             "X-Kiosk-Timestamp",
             "X-Kiosk-Nonce");
-    Map<?, ?> sessionSchema =
-        responseSchema(document, sessionOperation, "200");
+    Map<?, ?> sessionSchema = responseSchema(document, sessionOperation, "200");
     assertThat(propertyNames(sessionSchema))
         .containsExactlyInAnyOrderElementsOf(
             recordComponentNames(KioskSessionController.KioskSession.class));
-    assertThat(strings(sessionSchema.get("required"))).containsExactlyInAnyOrder("kioskId", "deviceId");
+    assertThat(strings(sessionSchema.get("required")))
+        .containsExactlyInAnyOrder("kioskId", "deviceId");
 
     Map<?, ?> heartbeatPath = (Map<?, ?>) paths.get("/api/v1/kiosk/heartbeat");
     Map<?, ?> heartbeatOperation = (Map<?, ?>) heartbeatPath.get("post");
@@ -211,7 +211,8 @@ class OpenApiContractTests {
             recordComponentNames(KioskModels.HeartbeatRequest.class));
     Map<?, ?> softwareVersionRequest =
         (Map<?, ?>) ((Map<?, ?>) heartbeatRequestSchema.get("properties")).get("softwareVersion");
-    assertThat(strings(softwareVersionRequest.get("type"))).containsExactlyInAnyOrder("string", "null");
+    assertThat(strings(softwareVersionRequest.get("type")))
+        .containsExactlyInAnyOrder("string", "null");
     assertThat(softwareVersionRequest.get("maxLength")).isEqualTo(100);
     var softwareVersionField =
         KioskModels.HeartbeatRequest.class.getDeclaredField("softwareVersion");
@@ -231,7 +232,8 @@ class OpenApiContractTests {
         .containsExactlyInAnyOrder("kioskId", "lastSeenAt");
     Map<?, ?> softwareVersionResponse =
         (Map<?, ?>) ((Map<?, ?>) heartbeatResponseSchema.get("properties")).get("softwareVersion");
-    assertThat(strings(softwareVersionResponse.get("type"))).containsExactlyInAnyOrder("string", "null");
+    assertThat(strings(softwareVersionResponse.get("type")))
+        .containsExactlyInAnyOrder("string", "null");
     assertThat(softwareVersionResponse.get("maxLength")).isEqualTo(100);
   }
 
