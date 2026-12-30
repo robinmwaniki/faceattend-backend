@@ -59,6 +59,7 @@ test -z "$(find "$output" -maxdepth 1 -type f ! -name '*.dump.age' ! -name '*.du
 test -z "$(find "$output" -mindepth 1 -type d -name '.faceattend-backup.*' -print -quit)"
 
 # Encryption failure must leave no published backup or plaintext residue.
+rm -f -- "$output"/*.dump.age "$output"/*.dump.age.sha256
 cat > "$mock_bin/age" <<'MOCK'
 #!/usr/bin/env bash
 exit 9
