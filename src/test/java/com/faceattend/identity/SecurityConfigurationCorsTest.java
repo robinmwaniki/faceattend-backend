@@ -26,6 +26,8 @@ class SecurityConfigurationCorsTest {
     assertThat(configuration.checkOrigin("https://untrusted.example")).isNull();
     assertThat(configuration.getAllowedOrigins())
         .containsExactly("https://faceattend-staging-frontend.onrender.com");
+    assertThat(configuration.getAllowedHeaders())
+        .contains("X-Kiosk-Device-ID", "X-Kiosk-Credential-ID", "X-Kiosk-Secret");
     assertThat(configuration.getAllowCredentials()).isTrue();
   }
 }
