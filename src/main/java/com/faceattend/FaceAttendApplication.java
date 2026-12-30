@@ -12,8 +12,8 @@ public class FaceAttendApplication {
   public static void main(String[] args) {
     SpringApplication application = new SpringApplication(FaceAttendApplication.class);
     application.addInitializers(
-        context -> RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(
-            context.getEnvironment()));
+        context ->
+            RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(context.getEnvironment()));
     application.run(args);
   }
 }
