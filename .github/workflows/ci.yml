@@ -26,6 +26,9 @@ jobs:
       - name: Test encrypted PostgreSQL backup utility
         run: bash tests/scripts/test-backup-postgres.sh
 
+      - name: Test encrypted PostgreSQL backup verification
+        run: bash tests/scripts/test-verify-postgres-backup.sh
+
       - name: Set up Java 21
         uses: actions/setup-java@v4
         with:
