@@ -8,9 +8,6 @@ import org.springframework.mock.env.MockEnvironment;
 
 class RenderDatabaseUrlEnvironmentPostProcessorTest {
 
-  private final RenderDatabaseUrlEnvironmentPostProcessor processor =
-      new RenderDatabaseUrlEnvironmentPostProcessor();
-
   @Test
   void mapsRenderPostgresUriIntoDiscreteJdbcProperties() {
     MockEnvironment environment =
@@ -19,7 +16,7 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
                 "DATABASE_URL",
                 "postgresql://staging-user:secret%40value@db.internal:5432/faceattend_staging");
 
-    processor.postProcessEnvironment(environment, null);
+    RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(environment);
 
     assertThat(environment.getProperty("DB_HOST")).isEqualTo("db.internal");
     assertThat(environment.getProperty("DB_PORT")).isEqualTo("5432");
@@ -34,7 +31,7 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
         new MockEnvironment()
             .withProperty("DATABASE_URL", "postgres://staging-user:secret@db.internal/faceattend");
 
-    processor.postProcessEnvironment(environment, null);
+    RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(environment);
 
     assertThat(environment.getProperty("DB_PORT")).isEqualTo("5432");
   }
@@ -46,7 +43,7 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
             .withProperty("DATABASE_URL", "postgres://ignored:ignored@db.internal/faceattend")
             .withProperty("DB_HOST", "explicit.internal");
 
-    processor.postProcessEnvironment(environment, null);
+    RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(environment);
 
     assertThat(environment.getProperty("DB_HOST")).isEqualTo("explicit.internal");
     assertThat(environment.getProperty("DB_USERNAME")).isNull();
@@ -56,7 +53,8 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
   void rejectsMalformedUrisWithoutEchoingCredentials() {
     String invalidUrl = "postgresql://staging-user:top-secret@/missing-host";
 
-    assertThatThrownBy(() -> RenderDatabaseUrlEnvironmentPostProcessor.parseDatabaseUrl(invalidUrl))
+    assertThatThrownBy(
+            () -> RenderDatabaseUrlEnvironmentPostProcessor.parseDatabaseUrl(invalidUrl))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("DATABASE_URL must be a valid PostgreSQL connection URI.")
         .hasNoCause();
