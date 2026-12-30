@@ -176,32 +176,6 @@ public class ScheduledReportManagementService {
     }
   }
 
-  static Instant calculateNextRun(CreateScheduleRequest request, Instant now) {
-    LocalDate today = now.atZone(BUSINESS_ZONE).toLocalDate();
-    LocalDate candidateDate;
-    if (request.cadence() == ScheduleCadence.DAILY) {
-      candidateDate = today;
-    } else if (request.cadence() == ScheduleCadence.WEEKLY) {
-      candidateDate =
-          today
-              .with(TemporalAdjusters.previousOrSame(java.time.DayOfWeek.MONDAY))
-              .plusDays(request.weeklyDay() - 1L);
-    } else {
-      candidateDate = today.withDayOfMonth(request.monthlyDay());
-    }
-    LocalDateTime candidate = LocalDateTime.of(candidateDate, request.localTime());
-    if (!candidate.atZone(BUSINESS_ZONE).toInstant().isAfter(now)) {
-      candidateDate =
-          request.cadence() == ScheduleCadence.DAILY
-              ? candidateDate.plusDays(1)
-              : request.cadence() == ScheduleCadence.WEEKLY
-                  ? candidateDate.plusWeeks(1)
-                  : candidateDate.plusMonths(1);
-      candidate = LocalDateTime.of(candidateDate, request.localTime());
-    }
-    return candidate.atZone(BUSINESS_ZONE).toInstant();
-  }
-
   private void validateRecipients(List<String> recipients) {
     Set<String> approvedRecipients =
         new HashSet<>(
@@ -217,14 +191,18 @@ public class ScheduledReportManagementService {
                   AND length(trim(ua.email)) > 0
                 """,
                 (rs, row) -> rs.getString(1)));
-    boolean allApproved =
-        recipients.stream()
-            .map(value -> value.trim().toLowerCase(Locale.ROOT))
-            .allMatch(approvedRecipients::contains);
-    if (!allApproved) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          "Recipients must be active HR Manager or Super Admin account email addresses");
+    Set<String> normalizedRecipients = new HashSet<>();
+    for (String recipient : recipients) {
+      String normalized = recipient.trim().toLowerCase(Locale.ROOT);
+      if (!normalizedRecipients.add(normalized)) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST, "Scheduled report recipients must be unique");
+      }
+      if (!approvedRecipients.contains(normalized)) {
+        throw new ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Recipients must be active HR Manager or Super Admin account email addresses");
+      }
     }
   }
 
