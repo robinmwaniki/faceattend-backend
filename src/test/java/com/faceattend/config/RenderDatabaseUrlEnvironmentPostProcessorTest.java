@@ -29,7 +29,8 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
   void defaultsPostgresPortWhenRenderUriOmitsIt() {
     MockEnvironment environment =
         new MockEnvironment()
-            .withProperty("DATABASE_URL", "postgres://staging-user:secret@db.internal/faceattend");
+            .withProperty(
+                "DATABASE_URL", "postgres://staging-user:secret@db.internal/faceattend");
 
     RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(environment);
 
