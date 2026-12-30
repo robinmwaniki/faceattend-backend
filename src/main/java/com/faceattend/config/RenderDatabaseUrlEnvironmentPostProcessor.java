@@ -3,8 +3,6 @@ package com.faceattend.config;
 import java.net.URI;
 import java.util.LinkedHashMap;
 import java.util.Map;
-import org.springframework.boot.SpringApplication;
-import org.springframework.boot.env.EnvironmentPostProcessor;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.core.env.MapPropertySource;
 
@@ -13,15 +11,17 @@ import org.springframework.core.env.MapPropertySource;
  * the PostgreSQL JDBC driver. Render connection strings are URI-form, not JDBC
  * URLs, and must not be prefixed with "jdbc:" as a whole.
  */
-public final class RenderDatabaseUrlEnvironmentPostProcessor
-    implements EnvironmentPostProcessor {
+public final class RenderDatabaseUrlEnvironmentPostProcessor {
 
   private static final String DATABASE_URL = "DATABASE_URL";
   private static final String PROPERTY_SOURCE_NAME = "renderDatabaseConnection";
 
-  @Override
-  public void postProcessEnvironment(
-      ConfigurableEnvironment environment, SpringApplication application) {
+  private RenderDatabaseUrlEnvironmentPostProcessor() {}
+
+  /**
+   * Applies Render database settings before the application context binds its datasource.
+   */
+  public static void applyEnvironment(ConfigurableEnvironment environment) {
     if (environment.containsProperty("DB_HOST")) {
       return;
     }
