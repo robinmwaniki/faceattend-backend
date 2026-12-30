@@ -26,7 +26,7 @@ Set these environment variables through the host's secret manager/runtime config
 Then run:
 
 ```bash
-scripts/backup-postgres.sh
+bash scripts/backup-postgres.sh
 ```
 
 The script creates a PostgreSQL custom-format dump in a mode-0700 temporary directory, encrypts it before publication, writes a SHA-256 checksum for the encrypted artifact, and removes temporary plaintext on success or failure. The destination directory and final artifacts are restricted to the invoking account. The script does not print connection strings or key material.
