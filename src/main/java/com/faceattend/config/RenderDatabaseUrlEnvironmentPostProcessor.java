@@ -69,10 +69,9 @@ public final class RenderDatabaseUrlEnvironmentPostProcessor
       properties.put("DB_USERNAME", userInfo.substring(0, separator));
       properties.put("DB_PASSWORD", userInfo.substring(separator + 1));
       return properties;
-    } catch (RuntimeException exception) {
-      // Do not include the connection URI in the exception; it contains credentials.
-      throw new IllegalStateException(
-          "DATABASE_URL must be a valid PostgreSQL connection URI.", exception);
+    } catch (RuntimeException ignored) {
+      // Never retain or log the source URI because it contains database credentials.
+      throw new IllegalStateException("DATABASE_URL must be a valid PostgreSQL connection URI.");
     }
   }
 }
