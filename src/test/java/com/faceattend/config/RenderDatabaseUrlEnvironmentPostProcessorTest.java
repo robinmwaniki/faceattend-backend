@@ -29,8 +29,7 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
   void defaultsPostgresPortWhenRenderUriOmitsIt() {
     MockEnvironment environment =
         new MockEnvironment()
-            .withProperty(
-                "DATABASE_URL", "postgres://staging-user:secret@db.internal/faceattend");
+            .withProperty("DATABASE_URL", "postgres://staging-user:secret@db.internal/faceattend");
 
     RenderDatabaseUrlEnvironmentPostProcessor.applyEnvironment(environment);
 
@@ -54,8 +53,7 @@ class RenderDatabaseUrlEnvironmentPostProcessorTest {
   void rejectsMalformedUrisWithoutEchoingCredentials() {
     String invalidUrl = "postgresql://staging-user:top-secret@/missing-host";
 
-    assertThatThrownBy(
-            () -> RenderDatabaseUrlEnvironmentPostProcessor.parseDatabaseUrl(invalidUrl))
+    assertThatThrownBy(() -> RenderDatabaseUrlEnvironmentPostProcessor.parseDatabaseUrl(invalidUrl))
         .isInstanceOf(IllegalStateException.class)
         .hasMessage("DATABASE_URL must be a valid PostgreSQL connection URI.")
         .hasNoCause();
